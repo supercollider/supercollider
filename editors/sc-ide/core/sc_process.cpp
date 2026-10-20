@@ -133,6 +133,7 @@ void ScProcess::startLanguage(void) {
     QString workingDirectory = settings->value("runtimeDir").toString();
     QString configFile = settings->value("configFile").toString();
     QString languagePort = settings->value("sclangPort").toString();
+    bool quitWithIDE = settings->value("quitWithIDE").toBool();
 
     settings->endGroup();
 
@@ -146,8 +147,12 @@ void ScProcess::startLanguage(void) {
     QStringList sclangArguments;
     if (!configFile.isEmpty())
         sclangArguments << "-l" << configFile;
+
     sclangArguments << "-i"
                     << "scqt";
+
+    if (quitWithIDE)
+        sclangArguments << "--parent-pid" << QString::number(QCoreApplication::applicationPid());
 
     if (!languagePort.isEmpty()) {
         sclangArguments << "--port" << languagePort;

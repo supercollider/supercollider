@@ -1008,6 +1008,8 @@ void World_Start(World* inWorld) {
     inWorld->mRunning = true;
 }
 
+void World_Quit(World* world) { world->hw->mQuitProgram->post(); }
+
 void World_Cleanup(World* world, bool unloadPlugins) {
     if (!world)
         return;
