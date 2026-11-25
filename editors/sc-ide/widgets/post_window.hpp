@@ -66,10 +66,10 @@ public:
 
     void mouseReleaseEvent(QMouseEvent* e) override;
 
+    void mouseMoveEvent(QMouseEvent* e) override;
+
 signals:
     void scrollToBottomRequest();
-    void handleClickedURL(const QString& command, bool silent, const QString* filePath = nullptr, int lineNumber = 0,
-                          int column = 0);
 
 public slots:
     void post(const QString& text);
@@ -104,6 +104,7 @@ private:
     void zoomFont(int steps);
     void zoomFont(float scaler);
     QTextCharFormat formatForPostLine(QString line);
+    void openLink(const QUrl& url);
 
     QAction* mActions[ActionCount];
     /*
