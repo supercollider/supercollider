@@ -88,6 +88,17 @@ struct BufWr : public Unit {
     SndBuf* m_buf;
 };
 
+struct BufRdArray : public Unit {
+    float m_fbufnum;
+    float m_failedBufNum;
+    SndBuf* m_buf;
+};
+
+struct BufWrArray : public Unit {
+    float m_fbufnum;
+    SndBuf* m_buf;
+};
+
 struct RecordBuf : public Unit {
     float m_fbufnum;
     SndBuf* m_buf;
@@ -95,12 +106,6 @@ struct RecordBuf : public Unit {
     float m_recLevel, m_preLevel;
     float m_prevtrig;
     float** mIn;
-};
-
-struct BufRdArray : public Unit {
-    float m_fbufnum;
-    float m_failedBufNum;
-    SndBuf* m_buf;
 };
 
 struct Pitch : public Unit {
@@ -278,13 +283,16 @@ void BufRd_next_1(BufRd* unit, int inNumSamples);
 void BufWr_Ctor(BufWr* unit);
 void BufWr_next(BufWr* unit, int inNumSamples);
 
+void BufRdArray_Ctor(BufRdArray* unit);
+void BufRdArray_next(BufRdArray* unit, int inNumSamples);
+
+void BufWrArray_Ctor(BufWrArray* unit);
+void BufWrArray_next(BufWrArray* unit, int inNumSamples);
+
 void RecordBuf_Ctor(RecordBuf* unit);
 void RecordBuf_Dtor(RecordBuf* unit);
 void RecordBuf_next(RecordBuf* unit, int inNumSamples);
 void RecordBuf_next_10(RecordBuf* unit, int inNumSamples);
-
-void BufRdArray_Ctor(BufRdArray* unit);
-void BufRdArray_next(BufRdArray* unit, int inNumSamples);
 
 void Pitch_Ctor(Pitch* unit);
 void Pitch_next_a(Pitch* unit, int inNumSamples);
@@ -1225,6 +1233,95 @@ void BufWr_next(BufWr* unit, int inNumSamples) {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void BufRdArray_Ctor(BufRdArray* unit) {
+    unit->m_fbufnum = -1e9f;
+    unit->m_failedBufNum = -1e9f;
+
+    SETCALC(BufRdArray_next);
+    BufRdArray_next(unit, 1);
+}
+
+void BufRdArray_next(BufRdArray* unit, int inNumSamples) {
+    GET_BUF_SHARED
+    if (!bufData) {
+        if (unit->mWorld->mVerbosity > -1 && (unit->m_failedBufNum != fbufnum)) {
+            Print("BufRdArray: no buffer data\n");
+            unit->m_failedBufNum = fbufnum;
+        }
+        ClearUnitOutputs(unit, inNumSamples);
+        return;
+    }
+
+    uint32 numOutputs = unit->mNumOutputs;
+    for (uint32 i = 0; i < inNumSamples; ++i) {
+        float inChannel = INRATE(1) == calc_FullRate ? IN(1)[i] : IN0(1);
+        int32 channel;
+        // read as flat array if channel < 0
+        if (inChannel < 0) {
+            bufChannels = 1;
+            bufFrames = bufSamples;
+            channel = 0;
+        } else {
+            bufChannels = buf->channels;
+            bufFrames = buf->frames;
+            channel = sc_mod(static_cast<int32>(inChannel), bufChannels);
+        }
+        float inFrame = INRATE(2) == calc_FullRate ? IN(2)[i] : IN0(2);
+        int32 bufFrame = static_cast<int32>(inFrame);
+        for (uint32 outCh = 0; outCh < numOutputs; outCh++, bufFrame++) {
+            bufFrame = sc_mod(bufFrame, bufFrames);
+            OUT(outCh)[i] = bufData[bufFrame * bufChannels + channel];
+        }
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void BufWrArray_Ctor(BufWrArray* unit) {
+    SETCALC(BufWrArray_next);
+
+    unit->m_fbufnum = -1e9f;
+
+    ClearUnitOutputs(unit, 1);
+}
+
+void BufWrArray_next(BufWrArray* unit, int inNumSamples) {
+    GET_BUF
+    if (!bufData) {
+        if (unit->mWorld->mVerbosity > -1) {
+            Print("BufRdArray: no buffer data\n");
+        }
+        ClearUnitOutputs(unit, inNumSamples);
+        return;
+    }
+
+    uint32 numInputChannels = unit->mNumInputs - 3;
+    float** inData = &IN(3);
+    for (uint32 i = 0; i < inNumSamples; ++i) {
+        float inChannel = INRATE(1) == calc_FullRate ? IN(1)[i] : IN0(1);
+        int32 channel;
+        // read as flat array if channel < 0
+        if (inChannel < 0) {
+            bufChannels = 1;
+            bufFrames = bufSamples;
+            channel = 0;
+        } else {
+            bufChannels = buf->channels;
+            bufFrames = buf->frames;
+            channel = sc_mod(static_cast<int32>(inChannel), bufChannels);
+        }
+        float inFrame = INRATE(2) == calc_FullRate ? IN(2)[i] : IN0(2);
+        int32 bufFrame = static_cast<int32>(inFrame);
+        for (uint32 inCh = 0; inCh < numInputChannels; inCh++, bufFrame++) {
+            bufFrame = sc_mod(bufFrame, bufFrames);
+            bufData[bufFrame * bufChannels + channel] = inData[inCh][i];
+        }
+    }
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 // bufnum=0, offset=0.0, recLevel=1.0, preLevel=0.0, run=1.0, loop=1.0, trigger=1.0
 
 void RecordBuf_Ctor(RecordBuf* unit) {
@@ -1604,61 +1701,6 @@ void RecordBuf_next_10(RecordBuf* unit, int inNumSamples) {
     unit->m_writepos = writepos;
 }
 
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-void BufRdArray_Ctor(BufRdArray* unit) {
-    unit->m_fbufnum = -1e9f;
-    unit->m_failedBufNum = -1e9f;
-
-    SETCALC(BufRdArray_next);
-    BufRdArray_next(unit, 1);
-}
-
-void BufIn_next(BufRdArray* unit, int inNumSamples) {
-    GET_BUF_SHARED
-    const uint32 numOutputs = unit->mNumOutputs;
-    const uint32 bufSize = buf->samples;
-    int channel = static_cast<int>(ZIN0(1));
-    int offset = static_cast<int>(ZIN0(2));
-    if (offset < 0)
-        offset = 0;
-
-    if (!bufData) {
-        if (unit->mWorld->mVerbosity > -1 && !unit->mDone && (unit->m_failedBufNum != fbufnum)) {
-            Print("BufRdArray: no buffer data\n");
-            unit->m_failedBufNum = fbufnum;
-        }
-        ClearUnitOutputs(unit, inNumSamples);
-        return;
-    }
-
-    if (channel > buf->channels) {
-        Print("BufRdArray: requested channel %d, but buffer %d has only %d channels\n", channel,
-              static_cast<int>(fbufnum), buf->channels);
-        ClearUnitOutputs(unit, inNumSamples);
-        return;
-    }
-
-    // channels < 0: output all channels interleaved
-    // channels >= 0: output only selected channel
-    const uint32 channelHop = channel < 0 ? 1 : buf->channels;
-
-    uint32 bufSamp = (offset * buf->channels) + (channel < 0 ? 0 : channel);
-    uint32 outCh = 0;
-    for (; outCh < numOutputs && bufSamp < bufSize; outCh++) {
-        const float val = bufData[bufSamp];
-        for (uint32 outSamp = 0; outSamp < inNumSamples; ++outSamp)
-            OUT(outCh)[outSamp] = val;
-        bufSamp += channelHop;
-    }
-
-    // zero eventual extra channels
-    for (; outCh < numOutputs; outCh++) {
-        for (uint32 outSamp = 0; outSamp < inNumSamples; ++outSamp)
-            OUT(outCh)[outSamp] = 0;
-    }
-}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -6989,6 +7031,7 @@ PluginLoad(Delay) {
     DefineSimpleUnit(BufRd);
     DefineSimpleUnit(BufWr);
     DefineSimpleUnit(BufRdArray);
+    DefineSimpleUnit(BufWrArray);
     DefineDtorUnit(Pitch);
 
     DefineSimpleUnit(BufDelayN);

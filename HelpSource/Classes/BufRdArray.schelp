@@ -1,6 +1,6 @@
 class:: BufRdArray
-summary:: Reads Buffer samples as flat array
-related:: Classes/BufRd, Classes/Index
+summary:: Reads multiple Buffer frames from a single channel
+related:: Classes/BufWrArray, Classes/BufRd, Classes/Index
 categories:: UGens>Buffer
 
 Description::
@@ -8,11 +8,32 @@ Outputs the contents of a buffer as a control signal, reading a number of
 consecutive samples as separate channels. Like link::Classes/Index::, but
 for multiple indices as the same time, saving the overhead of making multiple UGens.
 
-In comparison to link::Classes/BufRd:::
-BufRd has a single reading head that moves through buffer samples, BufRdArray has
-multiple heads, each staying still on a different sample.
+subsection:: In comparison to BufRd
 
-For multi-channel buffers, BufRdArray defaults to reading a single channel, but can
+link::Classes/BufRd:: reads multiple channels from a single frame, while
+BufRdArray reads multiple frames from a single channel. One can imagine BufRd as
+a single reading head moving through frames, and BufRdArray as multiple heads,
+each staying still on a different frame.
+
+It provides an optimization when multiple indices needs to be read at the same
+time:
+code::
+b = Buffer.loadCollection(s, [1,2,3,4,5,6]);
+{ BufRdArray.kr(6, b) } // outputs [1,2,3,4,5,6]
+::
+The same results would require creating 6 BufRd or Index UGens:
+code::
+{ BufRd.kr(1, b, (0..5)) }
+{ Index.kr(b, (0..5)) }
+::
+This optimization, requiring fewer UGens to read multiple frames, becomes
+significative for instance when dealing with analysis buffers where hundreds of
+frames need to be read at the same time.
+
+subsection:: Reading buffers as flat arrays
+
+For multi-channel buffers, BufRdArray defaults to reading a single channel, but
+it can
 also read all of them as a flat, interleaved sequence of values, by setting the
 channel argument to -1. Note that the provided number of outputs has to take
 this into account, e.g. to read 2 frames of a 2-channel buffer,
@@ -24,22 +45,23 @@ private:: categories
 method:: ar, kr
 
 argument::numOutputs
-Number of output channels, i.e. number of consecutive samples to read from the
+Number of output channels, i.e. number of consecutive frames to read from the
 buffer.
 note::
-It doesn't have to match the Buffer's number of samples. If the
-buffer has less samples than requested, the exceeding output channels will return 0.::
+It doesn't have to match the Buffer's number of frames. If the
+buffer has less frames than requested, the exceeding output channels will wrap.::
 
 argument::bufnum
 The index of the buffer to use.
 
+argument::startFrame
+The frame index to start reading from. Exceeding the buffer's number of
+frames will wrap.
+
 argument::channel
 Select which channel to read, or teletype::-1:: for reading all of them as an
-interleaved flat series (see link::examples:: below).
-
-argument::offset
-The sample index to start reading from. Exceeding the buffer's number of
-channels will results in zeros being returned.
+interleaved flat series (see link::examples:: below). Wraps around buffer
+channels.
 
 returns::
 An array of output channels, corresponding to the requested buffer samples.
