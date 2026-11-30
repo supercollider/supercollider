@@ -468,7 +468,7 @@ Buffer {
 		server.listSendMsg(msg)
 	}
 
-	getnMsg { arg index, count, action;
+	getnMsg { arg index, count;
 		if(bufnum.isNil) { Error("Cannot 'getn' values from a % that has been freed".format(this.class.name)).throw };
 		^[\b_getn, bufnum, index.asInteger, count.asInteger]
 	}
