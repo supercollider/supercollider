@@ -27,6 +27,7 @@
 
 #include "sc_align.hpp"
 
+static const float uninitializedControl = std::numeric_limits<float>::quiet_NaN();
 
 const int kMAXMEDIANSIZE = 32;
 
@@ -284,10 +285,16 @@ void BufWr_Ctor(BufWr* unit);
 void BufWr_next(BufWr* unit, int inNumSamples);
 
 void BufRdArray_Ctor(BufRdArray* unit);
-void BufRdArray_next(BufRdArray* unit, int inNumSamples);
+void BufRdArray_next_aa(BufRdArray* unit, int inNumSamples);
+void BufRdArray_next_ka(BufRdArray* unit, int inNumSamples);
+void BufRdArray_next_ak(BufRdArray* unit, int inNumSamples);
+void BufRdArray_next_kk(BufRdArray* unit, int inNumSamples);
 
 void BufWrArray_Ctor(BufWrArray* unit);
-void BufWrArray_next(BufWrArray* unit, int inNumSamples);
+void BufWrArray_next_aa(BufWrArray* unit, int inNumSamples);
+void BufWrArray_next_ka(BufWrArray* unit, int inNumSamples);
+void BufWrArray_next_ak(BufWrArray* unit, int inNumSamples);
+void BufWrArray_next_kk(BufWrArray* unit, int inNumSamples);
 
 void RecordBuf_Ctor(RecordBuf* unit);
 void RecordBuf_Dtor(RecordBuf* unit);
@@ -1234,14 +1241,26 @@ void BufWr_next(BufWr* unit, int inNumSamples) {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void BufRdArray_Ctor(BufRdArray* unit) {
-    unit->m_fbufnum = -1e9f;
-    unit->m_failedBufNum = -1e9f;
+    unit->m_fbufnum = uninitializedControl;
+    unit->m_failedBufNum = uninitializedControl;
 
-    SETCALC(BufRdArray_next);
-    BufRdArray_next(unit, 1);
+    const bool channelIsAudioRate = INRATE(1) == calc_FullRate;
+    const bool startFrameIsAudioRate = INRATE(2) == calc_FullRate;
+
+    if (channelIsAudioRate && startFrameIsAudioRate) {
+        SETCALC(BufRdArray_next_aa);
+    } else if (channelIsAudioRate) {
+        SETCALC(BufRdArray_next_ak);
+    } else if (startFrameIsAudioRate) {
+        SETCALC(BufRdArray_next_ka);
+    } else {
+        SETCALC(BufRdArray_next_kk);
+    }
+    unit->mCalcFunc(unit, 1);
 }
 
-void BufRdArray_next(BufRdArray* unit, int inNumSamples) {
+template <bool channelIsAudioRate, bool startFrameIsAudioRate>
+inline void BufRdArray_calc(BufRdArray* unit, int inNumSamples) {
     GET_BUF_SHARED
     if (!bufData) {
         if (unit->mWorld->mVerbosity > -1 && (unit->m_failedBufNum != fbufnum)) {
@@ -1253,21 +1272,39 @@ void BufRdArray_next(BufRdArray* unit, int inNumSamples) {
     }
 
     uint32 numOutputs = unit->mNumOutputs;
-    for (uint32 i = 0; i < inNumSamples; ++i) {
-        float inChannel = INRATE(1) == calc_FullRate ? IN(1)[i] : IN0(1);
-        int32 channel;
+
+    int32 channel, bufFrame;
+    if constexpr (!channelIsAudioRate) {
+        float inChannel = IN0(1);
         // read as flat array if channel < 0
         if (inChannel < 0) {
             bufChannels = 1;
             bufFrames = bufSamples;
             channel = 0;
         } else {
-            bufChannels = buf->channels;
-            bufFrames = buf->frames;
             channel = sc_mod(static_cast<int32>(inChannel), bufChannels);
         }
-        float inFrame = INRATE(2) == calc_FullRate ? IN(2)[i] : IN0(2);
-        int32 bufFrame = static_cast<int32>(inFrame);
+    }
+    if constexpr (!startFrameIsAudioRate) {
+        bufFrame = static_cast<int32>(IN0(2));
+    }
+
+    for (uint32 i = 0; i < inNumSamples; ++i) {
+        if constexpr (channelIsAudioRate) {
+            float inChannel = IN(1)[i];
+            if (inChannel < 0) {
+                bufChannels = 1;
+                bufFrames = bufSamples;
+                channel = 0;
+            } else {
+                bufChannels = buf->channels;
+                bufFrames = buf->frames;
+                channel = sc_mod(static_cast<int32>(inChannel), bufChannels);
+            }
+        }
+        if constexpr (startFrameIsAudioRate) {
+            bufFrame = static_cast<int32>(IN(2)[i]);
+        }
         for (uint32 outCh = 0; outCh < numOutputs; outCh++, bufFrame++) {
             bufFrame = sc_mod(bufFrame, bufFrames);
             OUT(outCh)[i] = bufData[bufFrame * bufChannels + channel];
@@ -1275,31 +1312,46 @@ void BufRdArray_next(BufRdArray* unit, int inNumSamples) {
     }
 }
 
+void BufRdArray_next_kk(BufRdArray* unit, int numSamples) { BufRdArray_calc<false, false>(unit, numSamples); }
+void BufRdArray_next_ak(BufRdArray* unit, int numSamples) { BufRdArray_calc<true, false>(unit, numSamples); }
+void BufRdArray_next_ka(BufRdArray* unit, int numSamples) { BufRdArray_calc<false, true>(unit, numSamples); }
+void BufRdArray_next_aa(BufRdArray* unit, int numSamples) { BufRdArray_calc<true, true>(unit, numSamples); }
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void BufWrArray_Ctor(BufWrArray* unit) {
-    SETCALC(BufWrArray_next);
+    const bool channelIsAudioRate = INRATE(1) == calc_FullRate;
+    const bool startFrameIsAudioRate = INRATE(2) == calc_FullRate;
 
-    unit->m_fbufnum = -1e9f;
+    if (channelIsAudioRate && startFrameIsAudioRate) {
+        SETCALC(BufWrArray_next_aa);
+    } else if (channelIsAudioRate) {
+        SETCALC(BufWrArray_next_ak);
+    } else if (startFrameIsAudioRate) {
+        SETCALC(BufWrArray_next_ka);
+    } else {
+        SETCALC(BufWrArray_next_kk);
+    }
+
+    unit->m_fbufnum = uninitializedControl;
 
     ClearUnitOutputs(unit, 1);
 }
 
-void BufWrArray_next(BufWrArray* unit, int inNumSamples) {
+template <bool channelIsAudioRate, bool startFrameIsAudioRate>
+inline void BufWrArray_calc(BufWrArray* unit, int inNumSamples) {
     GET_BUF
     if (!bufData) {
         if (unit->mWorld->mVerbosity > -1) {
-            Print("BufRdArray: no buffer data\n");
+            Print("BufWrArray: no buffer data\n");
         }
         ClearUnitOutputs(unit, inNumSamples);
         return;
     }
 
-    uint32 numInputChannels = unit->mNumInputs - 3;
-    float** inData = &IN(3);
-    for (uint32 i = 0; i < inNumSamples; ++i) {
-        float inChannel = INRATE(1) == calc_FullRate ? IN(1)[i] : IN0(1);
-        int32 channel;
+    int32 channel, bufFrame;
+    if constexpr (!channelIsAudioRate) {
+        float inChannel = IN0(1);
         // read as flat array if channel < 0
         if (inChannel < 0) {
             bufChannels = 1;
@@ -1310,14 +1362,41 @@ void BufWrArray_next(BufWrArray* unit, int inNumSamples) {
             bufFrames = buf->frames;
             channel = sc_mod(static_cast<int32>(inChannel), bufChannels);
         }
-        float inFrame = INRATE(2) == calc_FullRate ? IN(2)[i] : IN0(2);
-        int32 bufFrame = static_cast<int32>(inFrame);
+    }
+    if constexpr (!startFrameIsAudioRate) {
+        bufFrame = static_cast<int32>(IN0(2));
+    }
+
+    uint32 numInputChannels = unit->mNumInputs - 3;
+    float** inData = &IN(3);
+    for (uint32 i = 0; i < inNumSamples; ++i) {
+        if constexpr (channelIsAudioRate) {
+            float inChannel = IN(1)[i];
+            // read as flat array if channel < 0
+            if (inChannel < 0) {
+                bufChannels = 1;
+                bufFrames = bufSamples;
+                channel = 0;
+            } else {
+                bufChannels = buf->channels;
+                bufFrames = buf->frames;
+                channel = sc_mod(static_cast<int32>(inChannel), bufChannels);
+            }
+        }
+        if constexpr (startFrameIsAudioRate) {
+            bufFrame = static_cast<int32>(IN(2)[i]);
+        }
         for (uint32 inCh = 0; inCh < numInputChannels; inCh++, bufFrame++) {
             bufFrame = sc_mod(bufFrame, bufFrames);
             bufData[bufFrame * bufChannels + channel] = inData[inCh][i];
         }
     }
 }
+
+void BufWrArray_next_kk(BufWrArray* unit, int numSamples) { BufWrArray_calc<false, false>(unit, numSamples); }
+void BufWrArray_next_ak(BufWrArray* unit, int numSamples) { BufWrArray_calc<true, false>(unit, numSamples); }
+void BufWrArray_next_ka(BufWrArray* unit, int numSamples) { BufWrArray_calc<false, true>(unit, numSamples); }
+void BufWrArray_next_aa(BufWrArray* unit, int numSamples) { BufWrArray_calc<true, true>(unit, numSamples); }
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
