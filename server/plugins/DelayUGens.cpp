@@ -1273,16 +1273,18 @@ inline void BufRdArray_calc(BufRdArray* unit, int inNumSamples) {
 
     uint32 numOutputs = unit->mNumOutputs;
 
-    int32 channel, bufFrame;
+    int32 channel, bufFrame, numChannels, numFrames;
     if constexpr (!channelIsAudioRate) {
         float inChannel = IN0(1);
         // read as flat array if channel < 0
         if (inChannel < 0) {
-            bufChannels = 1;
-            bufFrames = bufSamples;
+            numChannels = 1;
+            numFrames = bufSamples;
             channel = 0;
         } else {
-            channel = sc_mod(static_cast<int32>(inChannel), bufChannels);
+            numChannels = bufChannels;
+            numFrames = bufFrames;
+            channel = sc_mod(static_cast<int32>(inChannel), numChannels);
         }
     }
     if constexpr (!startFrameIsAudioRate) {
@@ -1293,21 +1295,21 @@ inline void BufRdArray_calc(BufRdArray* unit, int inNumSamples) {
         if constexpr (channelIsAudioRate) {
             float inChannel = IN(1)[i];
             if (inChannel < 0) {
-                bufChannels = 1;
-                bufFrames = bufSamples;
+                numChannels = 1;
+                numFrames = bufSamples;
                 channel = 0;
             } else {
-                bufChannels = buf->channels;
-                bufFrames = buf->frames;
-                channel = sc_mod(static_cast<int32>(inChannel), bufChannels);
+                numChannels = bufChannels;
+                numFrames = bufFrames;
+                channel = sc_mod(static_cast<int32>(inChannel), numChannels);
             }
         }
         if constexpr (startFrameIsAudioRate) {
             bufFrame = static_cast<int32>(IN(2)[i]);
         }
         for (uint32 outCh = 0; outCh < numOutputs; outCh++, bufFrame++) {
-            bufFrame = sc_mod(bufFrame, bufFrames);
-            OUT(outCh)[i] = bufData[bufFrame * bufChannels + channel];
+            bufFrame = sc_mod(bufFrame, numFrames);
+            OUT(outCh)[i] = bufData[bufFrame * numChannels + channel];
         }
     }
 }
@@ -1349,18 +1351,18 @@ inline void BufWrArray_calc(BufWrArray* unit, int inNumSamples) {
         return;
     }
 
-    int32 channel, bufFrame;
+    int32 channel, bufFrame, numChannels, numFrames;
     if constexpr (!channelIsAudioRate) {
         float inChannel = IN0(1);
         // read as flat array if channel < 0
         if (inChannel < 0) {
-            bufChannels = 1;
-            bufFrames = bufSamples;
+            numChannels = 1;
+            numFrames = bufSamples;
             channel = 0;
         } else {
-            bufChannels = buf->channels;
-            bufFrames = buf->frames;
-            channel = sc_mod(static_cast<int32>(inChannel), bufChannels);
+            numChannels = buf->channels;
+            numFrames = buf->frames;
+            channel = sc_mod(static_cast<int32>(inChannel), numChannels);
         }
     }
     if constexpr (!startFrameIsAudioRate) {
@@ -1374,21 +1376,21 @@ inline void BufWrArray_calc(BufWrArray* unit, int inNumSamples) {
             float inChannel = IN(1)[i];
             // read as flat array if channel < 0
             if (inChannel < 0) {
-                bufChannels = 1;
-                bufFrames = bufSamples;
+                numChannels = 1;
+                numFrames = bufSamples;
                 channel = 0;
             } else {
-                bufChannels = buf->channels;
-                bufFrames = buf->frames;
-                channel = sc_mod(static_cast<int32>(inChannel), bufChannels);
+                numChannels = buf->channels;
+                numFrames = buf->frames;
+                channel = sc_mod(static_cast<int32>(inChannel), numChannels);
             }
         }
         if constexpr (startFrameIsAudioRate) {
             bufFrame = static_cast<int32>(IN(2)[i]);
         }
         for (uint32 inCh = 0; inCh < numInputChannels; inCh++, bufFrame++) {
-            bufFrame = sc_mod(bufFrame, bufFrames);
-            bufData[bufFrame * bufChannels + channel] = inData[inCh][i];
+            bufFrame = sc_mod(bufFrame, numFrames);
+            bufData[bufFrame * numChannels + channel] = inData[inCh][i];
         }
     }
 }
