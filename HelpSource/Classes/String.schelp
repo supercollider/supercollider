@@ -903,6 +903,7 @@ Return this path as an absolute path by prefixing it with link::Classes/File#*ge
 
 method::asRelativePath
 Return this path as relative to the specified path.
+note:: On Windows the returned path will use backslash (code::"\"::) as the relative path separator.::
 argument::relativeTo
 The path to make this path relative to.
 

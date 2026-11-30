@@ -57,6 +57,8 @@ myPath.pathOnly.postln;
 method::isAbsolutePath, asAbsolutePath, isRelativePath, asRelativePath
 you MUST have correctly initialized the scroot classvar for this to know what it is relative to !
 
+note:: On Windows the path returned from code::asRelativePath:: will use backslash (code::"\"::) as the relative path separator.::
+
 method::folderName
 returns only the name of the folder that the file is in; i.e. everything in between the last but one and the last slash.
 code::
