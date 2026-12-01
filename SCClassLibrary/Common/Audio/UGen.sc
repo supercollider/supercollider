@@ -283,7 +283,7 @@ UGen : AbstractFunction {
 		)
 	}
 
-	a2k { ^if (this.rate != \audio) { K2A.ar(this) } { this } }
+	k2a { ^if (this.rate != \audio) { K2A.ar(this) } { this } }
 	splay2 { ^this ! 2 }
 	scan { arg which; ^this }
 
