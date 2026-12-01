@@ -284,19 +284,17 @@ UGen : AbstractFunction {
 	}
 
 	k2a { arg ugen;
-		^switch(ugen.rate,
-			\audio, ugen,
-			\control, K2A.kr(ugen),
-			\scalar, DC.ar(ugen)
-		)
+		^switch(ugen.rate)
+		{ \audio } { ugen }
+		{ \control} { K2A.kr(ugen) }
+		{ \scalar } { DC.ar(ugen) }
 	}
 
 	a2k { arg ugen;
-		^switch(ugen.rate,
-			\audio, A2K.kr(ugen),
-			\control, ugen,
-			\scalar, DC.kr(ugen)
-		)
+		^switch(ugen.rate)
+			{ \audio } { A2K.kr(ugen) },
+			{ \control } { ugen },
+			{ \scalar } { DC.kr(ugen) }
 	}
 
 	splay2 { ^this ! 2 }
