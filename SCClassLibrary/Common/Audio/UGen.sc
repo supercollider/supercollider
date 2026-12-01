@@ -283,20 +283,7 @@ UGen : AbstractFunction {
 		)
 	}
 
-	k2a { arg ugen;
-		^switch(ugen.rate)
-		{ \audio } { ugen }
-		{ \control} { K2A.ar(ugen) }
-		{ \scalar } { DC.ar(ugen) }
-	}
-
-	a2k { arg ugen;
-		^switch(ugen.rate)
-		{ \audio } { A2K.kr(ugen) },
-		{ \control } { ugen },
-		{ \scalar } { DC.kr(ugen) }
-	}
-
+	a2k { ^if (this.rate != \audio) { K2A.ar(this) } { this } }
 	splay2 { ^this ! 2 }
 	scan { arg which; ^this }
 
