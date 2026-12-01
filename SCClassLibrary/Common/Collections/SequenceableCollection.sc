@@ -685,7 +685,6 @@ SequenceableCollection : Collection {
 
 	// UGen operations
 	k2a { ^this.collect(_.k2a) }
-	a2k { ^this.collect(_.a2k) }
 
 	splay2 {
 		var selector = UGen.methodSelectorForRate(this.first.rate);
