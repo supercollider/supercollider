@@ -2703,10 +2703,10 @@ template <bool realtime> void handle_b_close(ReceivedMessage const& msg, endpoin
 template <bool realtime> void handle_b_get(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
 
-    // <index> (int32), <value> (float32)
-    const size_t elem_size = sizeof(int) + sizeof(float);
+    // <index> (int32), <value> (float32) + typetags
+    const size_t elem_size = sizeof(int32) + sizeof(float) + 2;
     const size_t index_count = msg.ArgumentCount() - 1;
-    const size_t alloc_size = index_count * elem_size + 128; /* hopefully enough */
+    const size_t alloc_size = index_count * elem_size + 128; // extra space for address, bufnum and padding
 
     sized_array<char, rt_pool_allocator<char>> buffer(alloc_size);
 
@@ -2758,54 +2758,37 @@ template <bool realtime> void handle_b_getn(ReceivedMessage const& msg, endpoint
 
     const uint32_t buf_samples = buf->samples;
 
-    using getn_pair = std::pair<osc::int32, osc::int32>;
-    std::vector<getn_pair, rt_pool_allocator<getn_pair>> return_args;
-    return_args.reserve(4);
-    std::vector<float, rt_pool_allocator<sample>> return_samples;
-    return_samples.reserve(16);
-
+    size_t alloc_size = 128; // extra space for pattern and padding
     while (!args.Eos()) {
-        // use original (signed) value because we pass it to the reply
         osc::int32 start, count;
         args >> start >> count;
         if (count < 0) {
             log_printf("/b_getn: bad count argument (%d)\n", count);
             return;
         }
-        return_args.emplace_back(start, count);
-
-        for (int32_t i = 0; i < count; ++i) {
-            uint32_t index = start + i;
-            if (index < buf_samples)
-                return_samples.push_back(data[index]);
-            else
-                return_samples.push_back(0.f);
-        }
-    }
-
-    size_t alloc_size = 128; // includes padding for typetag string
-    for (auto& [start, count] : return_args) {
-        assert(count >= 0);
-        // start (int32), count (int32), data (float)... + typetags
-        alloc_size += 2 * (sizeof(int) + 1) + count * (sizeof(float) + 1);
+        // <index> (int32), <count> (int32), <values...> (float32) + typetags
+        alloc_size += 2 * sizeof(int32) + count * sizeof(float) + count + 2;
     }
 
     sized_array<char, rt_pool_allocator<char>> buffer(alloc_size);
 
     osc::OutboundPacketStream p(buffer.data(), buffer.size());
-    p << osc::BeginMessage("/b_setn") << bufnum;
+    p << osc::BeginMessage("/b_setn");
 
-    const float* samples = return_samples.data();
-    for (auto& [start, count] : return_args) {
-        assert(count >= 0);
-        assert((samples + count - return_samples.data()) <= return_samples.size());
+    args = msg.ArgumentStream(); // rewind
+    args >> bufnum; // skip bufnum
 
-        p << osc::int32(start) << osc::int32(count);
-
-        for (int32_t i = 0; i < count; ++i)
-            p << samples[i];
-
-        samples += count;
+    while (!args.Eos()) {
+        osc::int32 start, count;
+        args >> start >> count;
+        p << start << count;
+        for (int32_t i = 0; i < count; ++i) {
+            uint32_t index = start + i;
+            if (index < buf_samples)
+                p << data[index];
+            else
+                p << 0.f;
+        }
     }
 
     p << osc::EndMessage;
@@ -2900,10 +2883,10 @@ void handle_c_fill(ReceivedMessage const& msg) {
 
 template <bool realtime> void handle_c_get(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
-    // <index> (int32), <value> (float32)
-    const size_t elem_size = sizeof(int) + sizeof(float);
+    // <index> (int32), <value> (float32) + typetags
+    const size_t elem_size = sizeof(int32) + sizeof(float) + 2;
     const size_t index_count = msg.ArgumentCount();
-    const size_t alloc_size = index_count * elem_size + 128; /* hopefully enough */
+    const size_t alloc_size = index_count * elem_size + 128; // extra space for address and padding
 
     sized_array<char, rt_pool_allocator<char>> buffer(alloc_size);
 
@@ -2926,21 +2909,31 @@ template <bool realtime> void handle_c_get(ReceivedMessage const& msg, endpoint_
 template <bool realtime> void handle_c_getn(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
 
-    /* we pessimize, but better to allocate too much than too little */
-    const size_t alloc_size = 128 + (2 * sizeof(int) + 128 * sizeof(float)) * msg.ArgumentCount();
+    size_t alloc_size = 128; // extra space for pattern and padding
+    while (!args.Eos()) {
+        osc::int32 index, count;
+        args >> index >> count;
+        if (count < 0) {
+            log_printf("/c_getn: bad count argument (%d)\n", count);
+            return;
+        }
+        // <index> (int32), <count> (int32), <values...> (float32) + typetags
+        alloc_size += 2 * sizeof(int32) + count * sizeof(float) + count + 2;
+    }
 
     sized_array<char, rt_pool_allocator<char>> buffer(alloc_size);
 
     osc::OutboundPacketStream p(buffer.data(), buffer.size());
     p << osc::BeginMessage("/c_setn");
 
+    args = msg.ArgumentStream(); // rewind
     while (!args.Eos()) {
-        osc::int32 bus_index, bus_count;
-        args >> bus_index >> bus_count;
-        p << bus_index << bus_count;
+        osc::int32 index, count;
+        args >> index >> count;
+        p << index << count;
 
-        for (int i = 0; i != bus_count; ++i) {
-            float value = sc_factory->controlbus_get(bus_index + i);
+        for (int i = 0; i < count; ++i) {
+            float value = sc_factory->controlbus_get(index + i);
             p << value;
         }
     }
