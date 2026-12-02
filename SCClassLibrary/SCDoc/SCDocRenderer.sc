@@ -559,7 +559,7 @@ SCDocHTMLRenderer {
 	}
 
 	*renderSubTree {|stream, node|
-		var f, z, img;
+		var f, z, img, imagePath;
 		switch(node.id,
 			\PROSE, {
 				if(noParBreak) {
@@ -625,8 +625,10 @@ SCDocHTMLRenderer {
 			},
 			\IMAGE, {
 				f = node.text.split($#);
+				imagePath = currDoc.fullPath.dirname +/+ f[0];
 				stream << "<div class='image'>";
 				img = "<img src='" ++ f[0] ++ "'/>";
+				if(File.exists(imagePath).not) { "SCDoc: The file '%' does not exist.".format(imagePath).warn };
 				if(f[2].isNil) {
 					stream << img;
 				} {
