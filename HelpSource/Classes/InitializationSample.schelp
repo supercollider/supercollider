@@ -26,9 +26,9 @@ Examples::
 
 code::
 (
-{ 
+{
 	var ugen = Impulse.kr(0);
-	[InitializationSample.ir(ugen), ugen] 
+	[InitializationSample.ir(ugen), ugen]
 }.plot(0.01, maxval: 2)
 )
 ::
