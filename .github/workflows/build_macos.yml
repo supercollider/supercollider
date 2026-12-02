@@ -229,7 +229,7 @@ jobs:
         run: cd $BUILD_PATH/Help && zip --symlinks -r Help.zip .
 
       - name: upload help artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: matrix.build-help
         with:
           name: SuperCollider-${{ inputs.sc-version }}-RenderedHelp.zip
