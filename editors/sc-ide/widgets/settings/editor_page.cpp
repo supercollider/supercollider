@@ -96,6 +96,7 @@ void EditorPage::load(Manager* s) {
     ui->inactiveEditorFadeAlpha->setValue(s->value("inactiveEditorFadeAlpha").toInt());
     ui->useComboBox->setChecked(s->value("useComboBox").toBool());
     ui->useComboBoxWhenSplitting->setChecked(s->value("useComboBoxWhenSplitting").toBool());
+    ui->syncDocTheme->setChecked(s->value("syncThemeWithDocs").toBool());
 
     s->beginGroup("font");
     QString fontFamily = s->value("family").toString();
@@ -270,6 +271,7 @@ void EditorPage::store(Manager* s) {
     s->setValue("inactiveEditorFadeAlpha", ui->inactiveEditorFadeAlpha->value());
     s->setValue("useComboBox", ui->useComboBox->isChecked());
     s->setValue("useComboBoxWhenSplitting", ui->useComboBoxWhenSplitting->isChecked());
+    s->setValue("syncThemeWithDocs", ui->syncDocTheme->isChecked());
 
     s->setValue("blinkDuration", ui->blinkDuration->value());
 
