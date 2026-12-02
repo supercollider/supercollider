@@ -2776,7 +2776,8 @@ template <bool realtime> void handle_b_getn(ReceivedMessage const& msg, endpoint
     p << osc::BeginMessage("/b_setn");
 
     args = msg.ArgumentStream(); // rewind
-    args >> bufnum; // skip bufnum
+    args >> bufnum; // read the bufnum again!
+    p << bufnum;
 
     while (!args.Eos()) {
         osc::int32 start, count;
