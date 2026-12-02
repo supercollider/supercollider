@@ -16,4 +16,11 @@ TestPathName : UnitTest {
 			this.assert(PathName("\\test").isAbsolutePath.not, "path starting with \\ is relative (to the current drive)");
 		}
 	}
+
+	test_asRelativePath_mixedSeparators {
+		var rootPath = "/path";
+		var relativePath = "with/mixed" +/+ "separators.txt";
+		var fullPath = rootPath ++ "/" ++ relativePath;
+		this.assert(PathName(fullPath).asRelativePath(rootPath) == relativePath.tr($/, Platform.pathSeparator), "asRelativePath should be resolved");
+	}
 }
