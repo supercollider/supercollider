@@ -10,7 +10,7 @@ Download : QObject {
 	*qtClass { ^'QtDownload' }
 
 	init {|requestedURL, localPath, argfinFunc, argerrFunc, argprogFunc|
-		localPath = localPath ?? { Platform.defaultTempDir +/+ "download" };
+		localPath = localPath ?? { Platform.tempDir +/+ "download" };
 		finishedFunc = argfinFunc;
 		errorFunc = argerrFunc;
 		progressFunc = argprogFunc;

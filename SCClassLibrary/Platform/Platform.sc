@@ -76,8 +76,18 @@ Platform {
 
 	*recordingsDir { ^thisProcess.platform.recordingsDir }
 
-	defaultTempDir { ^this.subclassResponsibility() }
-	*defaultTempDir { ^thisProcess.platform.defaultTempDir }
+	tempDir { ^this.subclassResponsibility() }
+	*tempDir { ^thisProcess.platform.tempDir }
+
+	prTempDir { |tmpRoot|
+		var fullDir = tmpRoot +/+ "supercollider";
+		if(File.exists(fullDir).not) {
+			if(File.mkdir(fullDir).not) {
+				Error("Could not create temporary directory: %".format(fullDir)).throw
+			}
+		};
+		^fullDir;
+	}
 
 	// The "ideName" is for ide-dependent compilation.
 	// From SC.app, the value is "scapp" meaning "scide_scapp" folders will be compiled and other "scide_*" ignored.
@@ -294,11 +304,8 @@ UnixPlatform : Platform {
 		"killall -% %".format(force.if({"KILL"}, {"TERM"}), cmdLineArgs).unixCmd;
 	}
 
-	defaultTempDir {
-		// +/+ "" looks funny but ensures trailing slash
-		^["/tmp/", this.userAppSupportDir +/+ ""].detect({ |path|
-			File.exists(path);
-		});
+	tempDir {
+		^super.prTempDir("TMPDIR".getenv  ?? {"/tmp"});
 	}
 
 	formatPathForCmdLine { |path|
