@@ -32,6 +32,7 @@
 #include "utilities/branch_hints.hpp"
 #include "cpu_time_info.hpp"
 #include "SC_PaUtils.hpp"
+#include "SC_RealtimeSanitizer.h"
 
 #include "simd_binary_arithmetic.hpp"
 
@@ -274,7 +275,7 @@ public:
 private:
     template <bool IsClipping>
     int perform(const void* inputBuffer, void* outputBuffer, unsigned long frames,
-                const PaStreamCallbackTimeInfo* timeInfo, PaStreamCallbackFlags statusFlags) {
+                const PaStreamCallbackTimeInfo* timeInfo, PaStreamCallbackFlags statusFlags) SC_RTSAN_NONBLOCKING {
         if (unlikely(!engine_initialized)) {
             engine_functor::init_thread();
             engine_functor::sync_clock();

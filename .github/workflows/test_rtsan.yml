@@ -2,13 +2,13 @@ name: RealtimeSanitizer
 on:
   workflow_call:
 
-# Builds scsynth with RealtimeSanitizer and runs the class library tests against it.
+# Builds scsynth and supernova with RealtimeSanitizer and runs the class library tests against them.
 # Test failures are ignored here (test_linux.yml reports them); the job fails only
 # when RealtimeSanitizer reports a blocking call on the audio thread.
 jobs:
   test-rtsan:
     runs-on: ubuntu-26.04
-    name: scsynth RealtimeSanitizer
+    name: scsynth and supernova RealtimeSanitizer
     env:
       BUILD_PATH: ${{ github.workspace }}/build
       INSTALL_PATH: ${{ github.workspace }}/build/Install
@@ -20,7 +20,7 @@ jobs:
       TEST_LIST_PROTO: ${{ github.workspace }}/testsuite/scripts/test_run_proto_gha.scd
       TEST_LIST_RESULT: ${{ github.workspace }}/testsuite/scripts/run/gha_result.scxtar
       SCRIPT_RUN_TESTS: ${{ github.workspace }}/testsuite/scripts/sclang_test_runner.scd
-      RTSAN_LOG_DIR: ${{ github.workspace }}/build/rtsan
+      TEST_OUTPUT: ${{ github.workspace }}/build/test-output.log
 
     steps:
       - uses: actions/checkout@v7
@@ -63,7 +63,7 @@ jobs:
           # after the build: jackd1 replaces libjack-jackd2-dev, which configure needs
           sudo apt-get install --yes xvfb jackd1 socat
 
-          # add bin to PATH so that scsynth can be found
+          # add bin to PATH so that scsynth and supernova can be found
           echo "$INSTALL_PATH/bin" >> $GITHUB_PATH
 
           # llvm-symbolizer, for function names and lines in reports
@@ -77,32 +77,25 @@ jobs:
           echo "DISPLAY=$DISPLAY" >> $GITHUB_ENV
           Xvfb $DISPLAY -screen 0 1024x768x16 &
 
-          mkdir -p $RTSAN_LOG_DIR
-
       - name: Run tests
         shell: bash
         env:
           QTWEBENGINE_CHROMIUM_FLAGS: "--no-sandbox --disable-gpu"
           LIBGL_ALWAYS_SOFTWARE: "1"
-          # one file per process: rtsan.<pid>
-          RTSAN_OPTIONS: "halt_on_error=false:log_path=${{ env.RTSAN_LOG_DIR }}/rtsan"
+          # reports go to the server's stderr (log_path is ignored), which ends up in sclang's output
+          RTSAN_OPTIONS: "halt_on_error=false"
         continue-on-error: true
         run: |
-          timeout 20m $SCLANG --include-path $TESTS_PATH --include-path $COMPILER_TESTS_PATH $SCRIPT_RUN_TESTS $TEST_LIST_PROTO $TEST_LIST_RESULT
+          timeout 20m $SCLANG --include-path $TESTS_PATH --include-path $COMPILER_TESTS_PATH $SCRIPT_RUN_TESTS $TEST_LIST_PROTO $TEST_LIST_RESULT 2>&1 | tee $TEST_OUTPUT
 
       - name: Check RealtimeSanitizer reports
         shell: bash
         run: |
-          shopt -s nullglob
-          reports=($RTSAN_LOG_DIR/rtsan*)
-          if (( ${#reports[@]} == 0 )); then
+          count=$(grep -c 'ERROR: RealtimeSanitizer' $TEST_OUTPUT || true)
+          if (( count == 0 )); then
             echo "No RealtimeSanitizer reports"
             exit 0
           fi
-          for report in "${reports[@]}"; do
-            echo "::group::$(basename $report)"
-            cat "$report"
-            echo "::endgroup::"
-          done
-          echo "::error::RealtimeSanitizer found blocking calls on the audio thread"
+          awk '/ERROR: RealtimeSanitizer/ { print "::group::" $0 } /ERROR: RealtimeSanitizer/,/SUMMARY: RealtimeSanitizer/ { print } /SUMMARY: RealtimeSanitizer/ { print "::endgroup::" }' $TEST_OUTPUT
+          echo "::error::RealtimeSanitizer found $count blocking call(s) on the audio thread"
           exit 1
