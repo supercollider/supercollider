@@ -146,7 +146,8 @@ SC_UdpInPort::SC_UdpInPort(World* world, std::string_view bindTo, int inPortNum)
 SC_UdpInPort::~SC_UdpInPort() {
     close();
 #ifdef USE_RENDEZVOUS
-    mRendezvousThread.join();
+    if (mRendezvousThread.joinable())
+        mRendezvousThread.join();
 #endif
 }
 
@@ -369,7 +370,8 @@ SC_TcpInPort::SC_TcpInPort(World* world, std::string_view bindTo, int inPortNum,
 
 SC_TcpInPort::~SC_TcpInPort() {
 #ifdef USE_RENDEZVOUS
-    mRendezvousThread.join();
+    if (mRendezvousThread.joinable())
+        mRendezvousThread.join();
 #endif
     close();
 }
