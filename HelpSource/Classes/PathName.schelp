@@ -23,7 +23,8 @@ PathName.new("MyDisk/SC 2.2.8 f/Sounds/FunkyChicken");
 ::
 
 method::tmp
-Get or set the global temp directory as a link::Classes/String::. This is used by link::Classes/Buffer::, etc. By default this is code::Platform.defaultTempDir::.
+Get or set the global temp directory as a link::Classes/String::. This is used by link::Classes/Buffer::, etc. By default this is code::Platform.tempDir::. Note that this directory is periodically cleaned up by the operating system.
+Note::Previously this was set to code::Platform.defaultTempDir::, which was NOT automatically cleaned up on macOS and Windows.::
 
 InstanceMethods::
 

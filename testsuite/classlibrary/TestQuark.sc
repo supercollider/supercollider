@@ -8,7 +8,7 @@ TestQuark : UnitTest {
 	}
 
 	*tempDir {
-		^Platform.defaultTempDir +/+ 'testTempDir' +/+ 'testQuark';
+		^Platform.tempDir +/+ 'testTempDir' +/+ 'testQuark';
 	}
 
 	*clearTempDir {
