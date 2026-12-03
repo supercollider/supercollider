@@ -21,7 +21,6 @@
 #pragma once
 
 #include "SC_Lock.h"
-#include "SC_RealtimeSanitizer.h"
 
 class SC_SyncCondition {
 public:
@@ -59,9 +58,7 @@ public:
             available.wait(lock);
     }
 
-    // Called from the audio thread. notify_one is a known, accepted blocking call there.
     void Signal() {
-        SC_RTSAN_ALLOW_BLOCKING_SCOPE;
         ++write;
 #ifdef SC_CONDITION_VARIABLE_ANY_SHOULD_LOCK_BEFORE_NOTIFY
         if (mutex.try_lock()) {
