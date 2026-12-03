@@ -148,6 +148,7 @@ option(SUPERNOVA "Build with supernova as an alternative audio synthesis server"
 option(SN_MEMORY_DEBUGGING "Build supernova for memory debugging (disable memory pools).")
 option(SC_MEMORY_DEBUGGING "Build sclang&scsynth for memory debugging (disable memory pools).")
 option(GC_SANITYCHECK "Enable sanity checks in the sclang garbage collector.")
+option(SC_RTSAN "Build scsynth with RealtimeSanitizer (clang 20 or later)." OFF)
 
 option(NO_LIBSNDFILE "Disable soundfile functionality. (Not recommended.)" OFF)
 if(WIN32)

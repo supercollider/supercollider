@@ -296,6 +296,15 @@ if(CMAKE_SYSTEM_NAME MATCHES "Linux")
     target_link_libraries(libscsynth PRIVATE rt)
 endif()
 
+if(SC_RTSAN)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_VERSION VERSION_LESS 20)
+        message(FATAL_ERROR "SC_RTSAN requires clang 20 or later")
+    endif()
+    target_compile_options(libscsynth PRIVATE -fsanitize=realtime)
+    # public, so that everything linking libscsynth (scsynth, sclang's internal server) gets the runtime
+    target_link_options(libscsynth PUBLIC -fsanitize=realtime)
+endif()
+
 add_executable(scsynth
         scsynth_main.cpp
 
