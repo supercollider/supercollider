@@ -468,6 +468,15 @@ if (SC_MEMORY_DEBUGGING)
     add_compile_definitions(DISABLE_MEMORY_POOLS ENABLE_MEMORY_CHECKS)
 endif()
 
+if(SC_RTSAN)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_VERSION VERSION_LESS 20)
+        message(FATAL_ERROR "SC_RTSAN requires clang 20 or later")
+    endif()
+    # only libscsynth is compiled with the sanitizer (server/scsynth/CMakeLists.txt), but every
+    # executable that links it needs the runtime, including sclang through libsclang
+    add_link_options(-fsanitize=realtime)
+endif()
+
 #############################################
 # subdirectories
 add_subdirectory(tools)

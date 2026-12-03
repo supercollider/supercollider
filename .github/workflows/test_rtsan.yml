@@ -47,7 +47,6 @@ jobs:
           sudo apt-get install --yes $CC libclang-rt-${CC##clang-}-dev llvm-${CC##clang-}
           sudo apt-get install --yes qt6-base-dev qt6-base-dev-tools qt6-tools-dev qt6-tools-dev-tools qt6-declarative-dev libqt6gui6 libqt6printsupport6 libqt6svgwidgets6 libqt6webenginecore6 qt6-webengine-dev qt6-webengine-dev-tools linguist-qt6 qt6-l10n-tools libglx-dev libgl1-mesa-dev libvulkan-dev libxkbcommon-dev libxcb-xkb-dev libqt6opengl6-dev libqt6svg6-dev
           sudo apt-get install -y libqt6webchannel6-dev libqt6websockets6-dev || sudo apt-get install -y qt6-webchannel-dev qt6-websockets-dev
-          sudo apt-get install --yes xvfb jackd1 socat
 
       - name: configure
         run: |
@@ -61,6 +60,9 @@ jobs:
 
       - name: Setup environment
         run: |
+          # after the build: jackd1 replaces libjack-jackd2-dev, which configure needs
+          sudo apt-get install --yes xvfb jackd1 socat
+
           # add bin to PATH so that scsynth can be found
           echo "$INSTALL_PATH/bin" >> $GITHUB_PATH
 
