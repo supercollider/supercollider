@@ -43,6 +43,8 @@ public:
     std::string mBindAddressString { "127.0.0.1" };
     boost::asio::ip::address mBindAddress;
 
+    int mParentPID = 0;
+
     // Supernova options
 #ifdef SUPERNOVA
     uint32_t mNumThreads = 0;

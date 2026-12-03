@@ -187,7 +187,7 @@ bool ServerProgramOptions::parse(int argc, char* argv[]) {
     po::options_description privateOptions("private options");
     // clang-format off
     privateOptions.add_options()
-        // currently empty
+        ("parent-pid", po::value(&mParentPID), "parent process PID")
         ;
     // clang-format on
 
