@@ -294,6 +294,7 @@ DeprecatedError : MethodError {
 	// This disables throwing when not in debug mode, but will halt when in debug.
 	// This means that DeprecatedErrors are *not* exceptions, despite inheriting from Exception.
 	throw {
+		backtrace ?? { backtrace = this.getBackTrace };
 		this.reportError;
 		if (Error.debug) { this.halt }
 	}
