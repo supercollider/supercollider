@@ -29,11 +29,3 @@
 		^"{%}".format(optionsArray.join(","));
 	}
 }
-
-+ Main {
-	platformClass { ^WasmPlatform }
-
-	applicationStart {
-		ApplicationStart.run;
-	}
-}
