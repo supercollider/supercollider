@@ -11,7 +11,7 @@ TestNRTSynthesis : UnitTest {
 	performInputTest { |serverType|
 		var server, score, condVar = CondVar(), exitCode;
 		var inputFile, inputData, outputFile, outputData, sampleRate, sizeDiff;
-		var outputFilePath = Platform.defaultTempDir +/+ "nrt_test_%.wav".format(serverType);
+		var outputFilePath = Platform.tempDir +/+ "nrt_test_%.wav".format(serverType);
 
 		inputFile = SoundFile.openRead(ExampleFiles.child);
 		if (inputFile.numChannels != 1) {
@@ -125,7 +125,7 @@ TestNRTSynthesis : UnitTest {
 	performInputChannelMismatchTest { |serverType|
 		var server, score, condVar = CondVar(), exitCode;
 		var inputFile, inputData, outputFile, outputData;
-		var outputFilePath = Platform.defaultTempDir +/+ "nrt_test_%.wav".format(serverType);
+		var outputFilePath = Platform.tempDir +/+ "nrt_test_%.wav".format(serverType);
 		var sampleRate, audioBus;
 		var getChannel = { |data, channel, numChannels|
 			var result = [];
@@ -248,8 +248,8 @@ TestNRTSynthesis : UnitTest {
 		// At 48 kHz, a 1 second sound file should produce exactly 48000 samples.
 		// (48000 is a multiple of the Server block size.)
 		var sampleRate = 48000, duration = 1.0, numFrames = (sampleRate * duration).asInteger;
-		var inputFile, inputFilePath = Platform.defaultTempDir +/+ "nrt_test_in_%.wav".format(serverType);
-		var outputFile, outputFilePath = Platform.defaultTempDir +/+ "nrt_test_out_%.wav".format(serverType);
+		var inputFile, inputFilePath = Platform.tempDir +/+ "nrt_test_in_%.wav".format(serverType);
+		var outputFile, outputFilePath = Platform.tempDir +/+ "nrt_test_out_%.wav".format(serverType);
 
 		// create an input file with the appropriate sample rate.
 		inputFile = SoundFile.openWrite(inputFilePath, "wav", "int16", 1, sampleRate);
