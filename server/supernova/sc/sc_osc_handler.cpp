@@ -1447,12 +1447,14 @@ void fill_spaces(rt_string_stream& stream, int level) {
 
 void dump_controls(rt_string_stream& stream, abstract_synth const& synth, int indentation_level) {
     const size_t number_of_slots = synth.number_of_slots();
-
+    sc_synth const& scsynth = static_cast<sc_synth const&>(synth);
+    osc::int32 controls = scsynth.mNumControls;
     bool eol_pending = false;
 
-    for (size_t control_index = 0; control_index != number_of_slots; ++control_index) {
-        const char* name_of_slot = synth.name_of_slot(control_index);
-
+    for (size_t control_index = 0; control_index != controls; ++control_index) {
+        const char* name_of_slot = nullptr;
+        if (control_index < number_of_slots)
+            name_of_slot = synth.name_of_slot(control_index);
         if (name_of_slot) {
             if (eol_pending) {
                 stream << std::endl;
