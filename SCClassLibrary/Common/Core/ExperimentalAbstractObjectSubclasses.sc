@@ -1,0 +1,190 @@
+/*
+
+These classes are experimental, in the following sense: they may be removed or completely changed,
+and they serve the purpose of exploration to get an idea of how best make use of AbstractObject.
+Do not rely on them.
+
+Note that implementing doesNotUnderstand requires some care, because when there is an error in its implementation, it may call itself.
+
+*/
+
+
+BasicObjectExperimental : AbstractObjectExperimental {
+
+	// the methods below need to be added for a basic interoperability
+	// it is a minimal set that may need extension in cleaning up.
+	// they can always overridden in subclassses if a different behavior is needed
+
+	// introspection
+
+	class { _ObjectClass; ^this.primitiveFailed }
+
+
+	// double dispatch
+
+	performBinaryOpOnSomething { |aSelector, thing, adverb|
+		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
+	}
+
+	performBinaryOpOnSimpleNumber {  |aSelector, number, adverb|
+		^this.reverseDoesNotUnderstand(aSelector, number, adverb)
+	}
+
+	performBinaryOpOnSignal { |aSelector, thing, adverb|
+		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
+	}
+
+	performBinaryOpOnComplex { |aSelector, thing, adverb|
+		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
+	}
+
+	performBinaryOpOnSeqColl { |aSelector, thing, adverb|
+		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
+	}
+
+	performBinaryOpOnUGen { |aSelector, thing, adverb|
+		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
+	}
+
+	reverseDoesNotUnderstand { | aSelector, what ... args, kwargs |
+		this.subclassResponsibility(thisMethod)
+	}
+
+	// printing
+
+	printOn { arg stream;
+		this.subclassResponsibility(thisMethod)
+	}
+
+	storeOn { arg stream;
+		this.subclassResponsibility(thisMethod)
+	}
+
+	asString { arg limit = 512;
+		var string = String.streamContentsLimit({ arg stream; this.printOn(stream); }, limit);
+		if (string.size >= limit, { ^(string ++ "...etc..."); });
+		^string
+	}
+
+	asCompileString {
+		^String.streamContents({ arg stream; this.storeOn(stream); });
+	}
+
+}
+
+/*
+
+A wrapper that contains an object and a set of additional functions called by message calls.
+Every message that is not in the pr_method_dict is passed on to the object.
+
+We always call getters for instance variables like this.pr_object, so that subclasses can redirect if necessary.
+
+*/
+
+DelegatorExperimental : BasicObjectExperimental {
+	var <pr_object, <>pr_method_dict, rewrap;
+
+	*new { |object, pr_method_dict, rewrap = false|
+		^super.newCopyArgs(object, pr_method_dict ?? { IdentityDictionary.new }, rewrap)
+	}
+
+	doesNotUnderstand { |aSelector ... args, kwargs|
+		var func = this.pr_method_dict[aSelector];
+		var shouldRewrap = rewrap and: { func.dereference === func };
+		var return = if(func.notNil) {
+			func.dereference.performArgs(\value, [this.pr_object] ++ args, kwargs)
+		} {
+			this.pr_object.performArgs(aSelector, args, kwargs)
+		};
+		^if(shouldRewrap) {
+			this.class.new(return.dereferenceOperand, this.pr_method_dict.copy, rewrap)
+		} { return }
+	}
+
+	reverseDoesNotUnderstand { |aSelector, thing ... args, kwargs|
+		var func = this.pr_method_dict[aSelector];
+		var secondOperand = this.pr_object;
+		var shouldRewrap = rewrap and: { func.dereference === func };
+		var return = if (func.notNil) {
+			func.performArgs(\functionPerformList,
+				[\value, thing, secondOperand] ++ args,
+				kwargs
+			)
+		} {
+			thing.performArgs(aSelector, [secondOperand] ++ args, kwargs)
+		};
+		^if(shouldRewrap) {
+			this.class.new(return.dereferenceOperand, this.pr_method_dict.copy, rewrap)
+		} { return }
+	}
+
+	dereferenceOperand {
+		^this.pr_object
+	}
+
+	printOn { arg stream;
+		stream << this.class.name << "(";
+		pr_object.printOn(stream);
+		stream << ")";
+	}
+
+	storeOn { arg stream;
+		stream << this.class.name << "(";
+		pr_object.storeOn(stream);
+		stream << ")";
+	}
+
+
+}
+
+/*
+
+A draft for a better dependency mechanism that avoids memory leaks.
+
+Every message to the receiver will cause an update.
+This allows us to have a better separation of concerns,
+because the receiver doesn't have to know what the dependant is interested in.
+So there is no need to implement a "changed" message.
+
+*/
+
+DependantsExperimental : BasicObjectExperimental {
+	var <>pr_object, <>pr_dependants;
+
+	*new { |object|
+		^super.newCopyArgs(object, IdentitySet.new)
+	}
+
+	doesNotUnderstand { | selector ... args, kwargs |
+		var receiver = this.pr_object;
+		var return = receiver.performArgs(selector, args, kwargs);
+		this.pr_dependants.do { |each|
+			each.performArgs(\update, [this, selector] ++ args, kwargs)
+		};
+		^return
+	}
+
+	addDependant { |object|
+		this.pr_dependants.add(object)
+	}
+
+	releaseDependants {
+		this.pr_dependants.clear
+	}
+
+	// these are needed for printing
+
+	printOn { arg stream;
+		stream << this.class.name << "(";
+		this.pr_object.printOn(stream);
+		stream << ")";
+	}
+
+	storeOn { arg stream;
+		stream << this.class.name << "(";
+		this.pr_object.storeOn(stream);
+		stream << ")";
+	}
+
+
+}
