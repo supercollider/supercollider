@@ -5,6 +5,11 @@ UnitTest.gui
 
 TestMethod : UnitTest {
 
+	deprecatedMethod { |returnVal|
+		this.deprecated(thisMethod, thisMethod);
+		^returnVal;
+	}
+
 	test_method_argumentString {
 		var methodsThatFailed = List.new;
 		Object.allSubclasses.do({ arg item;
@@ -62,6 +67,11 @@ TestMethod : UnitTest {
 		    "Don't test '1 Object: 2' until rev 3.8 at least (Issue #669)".postln;
 		}
 	    );
+	}
+
+	test_deprecatedMethod_returnsValue {
+		var retVal = true;
+		this.assert(this.deprecatedMethod(retVal) == retVal, "deprecated method should still return a value");
 	}
 
 } // End class
