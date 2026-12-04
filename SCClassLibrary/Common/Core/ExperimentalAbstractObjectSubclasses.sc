@@ -105,8 +105,8 @@ DelegatorExperimental : BasicObjectExperimental {
 		var func = this.pr_method_dict[aSelector];
 		var secondOperand = this.pr_object;
 		var shouldRewrap = rewrap and: { func.dereference === func };
-		var return = if (func.notNil) {
-			func.performArgs(\functionPerformList,
+		var return = if(func.notNil) {
+			func.dereference.performArgs(\functionPerformList,
 				[\value, thing, secondOperand] ++ args,
 				kwargs
 			)
