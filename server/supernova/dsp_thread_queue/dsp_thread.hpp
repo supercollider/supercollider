@@ -29,6 +29,7 @@
 #include "dsp_thread_queue.hpp"
 #include "malloc_aligned.hpp"
 #include "nova-tt/mlock.hpp"
+#include "SC_RealtimeSanitizer.h"
 
 namespace nova {
 
@@ -131,9 +132,12 @@ private:
             if (unlikely(stop.load(std::memory_order_relaxed)))
                 return;
 
-            interpreter.tick(index);
+            tick();
         }
     }
+
+    // waiting for the next cycle blocks on purpose; only the tick itself is real-time
+    void tick() SC_RTSAN_NONBLOCKING { interpreter.tick(index); }
 
     static void* run_static(void* arg) {
         dsp_thread* self = static_cast<dsp_thread*>(arg);
