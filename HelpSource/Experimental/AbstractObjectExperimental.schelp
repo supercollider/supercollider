@@ -1,0 +1,117 @@
+class::AbstractObjectExperimental
+summary::Lazy Object (draft version)
+categories:: Core>Kernel, Language>OOP
+description::The almost specified superclass of link::Classes/Object:::
+
+It represents the furthest possible absence of specification in sclang. In other words, it allows subclasses to be lazy and assume very little. Every call is directed to code::doesNotUnderstand::.
+
+This makes it possible to implement a number of useful things, like delegators, extendible and prototype objects, and dependants that require no cleanup.
+
+While its presence has no impact on the rest of sclang, its usage via subclasses needs to be explored carefully. Therefore, we have decised to add it in an experimental form, with no guarantee. We provide a few experimental subclasses to demonstrate how it may be used. In the next version, the interface may then be settled.
+
+Instead of documentation, we provide a file of examples.
+
+code::
+
+// the class Frame and Object are both subclasses of AbstractObjectExperimental
+Object.superclass; // AbstractObjectExperimental
+Frame.superclass; // AbstractObjectExperimental
+AbstractObjectExperimental.subclasses;
+
+// BasicObjectExperimental
+// this subclass implements methods needed for basic interoperability
+// it is also just a superclass for further subclasses
+
+a = BasicObjectExperimental.new; "";
+
+// you can't even post to the post window:  you need to implement doesNotUnderstand.
+a.postln;
+
+
+// DelegatorExperimental is an object that holds another one to which it forwards messages
+// it also has a dictionary (pr_method_dict) for methods that override the inner objects responses
+// it supports the double dispatch needed for math operations.
+
+a = DelegatorExperimental([0, 5, 7]); // use an array as something you can play and poke
+a.pr_method_dict[\play] =  { |self| (note:self).play };
+a.pr_method_dict[\poke] =  { |self, strum, n=12| (note:self + (0..n-1), strum:strum).play };
+
+a.play;
+a.poke(5);
+a.poke(n:12, strum:0.1);
+
+// it still behaves like a number otherwise
+a.neg
+a + 100
+100 + a
+(note:a).play;
+a.do { |i| i.postln };
+a.dup
+
+// Now often, one wants to lift the whole exchange to the behaviour of such a wrapper.
+// in other words, we want to stay in, keep the response wrapped in a copy of the wrapper.
+// this is a behaviour specified with the rewrap argument. It can be escaped by using a ref of a function.
+
+a = DelegatorExperimental([0, 5, 7], rewrap: true);
+a + 9.0
+9.0 + a
+[1, 2, 9.0] + a - 2
+
+// adverbs
+[1, 2] +.t a
+[1, 2] +.x a
+a +.x [1, 2]
+
+// redefining methods
+a.pr_method_dict['+'] =  { |self, other, adverb| self - other }; // replace plus by minus
+a.pr_method_dict['-'] =  { |self, other, adverb| self + other }; // replace minus by plus
+
+a + 9.0
+9.0 + a
+
+[1, 2, 9.0] + a
+[1, 2, 9.0] - a
+
+// to make adverbs work, we need to implement the operators properly
+a = DelegatorExperimental([0, 5, 7], rewrap: true);
+a.pr_method_dict['+'] =  { |self, other, adverb| self.perform('-', other, adverb) }; // replace plus by minus
+a.pr_method_dict['-'] =  { |self, other, adverb| self.perform('+', other, adverb) }; // replace minus by plus
+
+b = [1, 2, 9.0] + a;
+b = [1, 2, 9.0] +.t a;
+b = [1, 2, 9.0] * a;
+
+b +.t b
+b *.t b
+b +.x b
+
+// use Ref for methods that escape the rewrapping
+// defining methods like above:
+a.pr_method_dict[\play] =  `{ |self| (note:self).play };
+a.pr_method_dict[\poke] =  `{ |self, strum, n=12| (note:self + (0..n-1), strum:strum).play };
+
+b = a + 3;
+a.play;
+b.play;
+
+
+// Dependants
+// the usual way to do dependants in sclang is either via SimpleController (here the classes need to explicitly implement the changed message so this works), or Object.addDependant (here, there may be a memory leak if an object is not released).
+// DependantsExperimental instead wraps around, and forwards to hwoever registers.
+
+(
+~controller = DependantsExperimental((freq: 440));
+~obj1 = { |self ...args, kwargs| "% - I've just received an update!\n".postf(self); args.postln; kwargs.postln; };
+~obj2 = { |self ...args, kwargs| "% - Also I've just received an update!\n".postf(self); args.postln; kwargs.postln; };
+~controller.addDependant(~obj1);
+~controller.addDependant(~obj2);
+)
+
+// now change the dependant
+~controller.put(\freq, 900);
+~controller.put(key:\freq, value: 100);
+
+
+
+::
+
