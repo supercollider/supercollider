@@ -83,6 +83,7 @@ AbstractFunction {
 
 	scurve { ^this.composeUnaryOp('scurve') }
 	ramp { ^this.composeUnaryOp('ramp') }
+	k2a { ^this.composeUnaryOp('k2a') }
 
 	isPositive { ^this.composeUnaryOp('isPositive') }
 	isNegative { ^this.composeUnaryOp('isNegative') }

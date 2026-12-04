@@ -855,6 +855,8 @@ SequenceableCollection : Collection {
 	degrad { ^this.performUnaryOp('degrad') }
 	raddeg { ^this.performUnaryOp('raddeg') }
 
+	k2a { ^this.performUnaryOp('k2a') }
+
 	// binary math ops
 	+ { arg aNumber, adverb; ^this.performBinaryOp('+', aNumber, adverb) }
 	- { arg aNumber, adverb; ^this.performBinaryOp('-', aNumber, adverb) }
