@@ -1,4 +1,4 @@
-class::AbstractObjectExperimental
+class::AbstractObject
 summary::Lazy Object (draft version)
 categories:: Core>Kernel, Language>OOP
 description::The almost specified superclass of link::Classes/Object:::
@@ -7,7 +7,18 @@ It represents the furthest possible absence of specification in sclang. In other
 
 This makes it possible to implement a number of useful things, like delegators, extendible and prototype objects, and dependants that require no cleanup.
 
-While its presence has no impact on the rest of sclang, its usage via subclasses needs to be explored carefully. Therefore, we have decised to add it in an experimental form, with no guarantee. We provide a few experimental subclasses to demonstrate how it may be used. In the next version, the interface may then be settled.
+While its presence has no impact on the rest of sclang, its usage via subclasses needs to be explored carefully. Therefore, we have decised to add it in an experimental form, with no guarantee. We provide a few experimental subclasses to demonstrate how it may be used. In the next version, the interface and also class names may then be settled. As a last step, we drop the code::Experimental:: in the names.
+
+This is the current list of provisory classes:
+
+link::Classes/AbstractObjectExperimental::
+
+link::Classes/DelegatorExperimental::
+
+link::Classes/LoggerExperimental::
+
+link::Classes/DependantsExperimental::
+
 
 Instead of documentation, we provide a file of examples.
 
