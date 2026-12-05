@@ -1,7 +1,7 @@
-class::AbstractObject
-summary::Lazy Object (draft version)
+class:: AbstractObject
+summary:: Lazy Object (draft version)
 categories:: Core>Kernel, Language>OOP
-description::The almost specified superclass of link::Classes/Object::
+description:: The almost unspecified superclass of Object
 
 The current draft for what will become code::AbstractObject:: is called code::AbstractObjectExperimental::.
 
@@ -17,20 +17,28 @@ But this freedom of assumptions makes link::Classes/AbstractObjectExperimental::
 
 While its presence has no impact on the rest of sclang, the use cases needs to be explored carefully. Therefore, we have decised to add it in an experimental form, with no guarantee. We provide a few experimental subclasses to demonstrate how it may be used. In the next version, the interface and also class names may then be settled. As a last step, we drop the code::Experimental:: in the names.
 
+section:: AbstractObject subclasses
+
+
 This is the current list of provisory classes:
 
-link::Classes/AbstractObjectExperimental::
+definitionlist::
+## link::Classes/AbstractObjectExperimental::, || the actual current preliminary version of the future AbstractObject
 
-link::Classes/BasicObjectExperimental::
+## link::Classes/BasicObjectExperimental:: || implements a lazy object that has a minimal interface to operate with other objects.
 
-link::Classes/DelegatorExperimental::
+## link::Classes/DelegatorExperimental:: || delegates incoming messages to another object, allowing to extend its behaviour at runtime.
 
-link::Classes/LoggerExperimental::
+## link::Classes/LoggerExperimental:: || is a message logger.
 
-link::Classes/DependantsExperimental::
+## link::Classes/DependantsExperimental:: || carries a receiver and updates anyone interested about messages it receives.
+::
 
+section:: Examples
 
 Instead of documentation, we provide a file of examples.
+
+
 
 code::
 
