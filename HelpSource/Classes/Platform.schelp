@@ -10,7 +10,7 @@ code::
 thisProcess.platform
 ::
 
-Currently implemented platforms include: OSXPlatform, LinuxPlatform, WindowsPlatform, UnixPlatform.
+Currently implemented platforms include: OSXPlatform, LinuxPlatform, WindowsPlatform, UnixPlatform, WasmPlatform.
 
 classmethods::
 Most of Platforms class methods are simply wrappers to code::thisProcess.platform.method::.
