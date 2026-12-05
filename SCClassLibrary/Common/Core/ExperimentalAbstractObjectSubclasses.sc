@@ -201,7 +201,7 @@ DependantsExperimental : AbstractDelegatorExperimental {
 	var <>pr_dependants;
 
 	*new { |object|
-		^super.newCopyArgs(object, IdentitySet.new)
+		^super.newCopyArgs(object, OrderedIdentitySet.new)
 	}
 
 	doesNotUnderstand { | selector ... args, kwargs |
