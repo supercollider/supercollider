@@ -19,7 +19,6 @@ BasicObjectExperimental : AbstractObjectExperimental {
 
 	class { _ObjectClass; ^this.primitiveFailed }
 
-
 	// double dispatch
 
 	performBinaryOpOnSomething { |aSelector, thing, adverb|
@@ -52,14 +51,6 @@ BasicObjectExperimental : AbstractObjectExperimental {
 
 	// printing
 
-	printOn { arg stream;
-		this.subclassResponsibility(thisMethod)
-	}
-
-	storeOn { arg stream;
-		this.subclassResponsibility(thisMethod)
-	}
-
 	asString { arg limit = 512;
 		var string = String.streamContentsLimit({ arg stream; this.printOn(stream); }, limit);
 		if (string.size >= limit, { ^(string ++ "...etc..."); });
@@ -68,6 +59,14 @@ BasicObjectExperimental : AbstractObjectExperimental {
 
 	asCompileString {
 		^String.streamContents({ arg stream; this.storeOn(stream); });
+	}
+
+	printOn { arg stream;
+		this.subclassResponsibility(thisMethod)
+	}
+
+	storeOn { arg stream;
+		this.subclassResponsibility(thisMethod)
 	}
 
 }
