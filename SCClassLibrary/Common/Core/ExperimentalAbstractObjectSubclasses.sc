@@ -73,11 +73,11 @@ BasicObjectExperimental : AbstractObjectExperimental {
 
 /*
 
-Superclass for all containers that wrap another object.
+Superclass for all containers that delegate to another object.
 
 */
 
-AbstractContainerExperimental : BasicObjectExperimental {
+AbstractDelegatorExperimental : BasicObjectExperimental {
 	var <pr_object;
 
 	dereferenceOperand {
@@ -106,7 +106,7 @@ We always call getters for instance variables like this.pr_object, so that subcl
 
 */
 
-LoggerExperimental : AbstractContainerExperimental {
+LoggerExperimental : AbstractDelegatorExperimental {
 	var before, after, rewrap;
 
 	*new { |object, before, after, rewrap = false|
@@ -146,7 +146,7 @@ We always call getters for instance variables like this.pr_object, so that subcl
 
 */
 
-DelegatorExperimental : AbstractContainerExperimental {
+DelegatorExperimental : AbstractDelegatorExperimental {
 	var <>pr_method_dict, rewrap;
 
 	*new { |object, pr_method_dict, rewrap = false|
@@ -197,7 +197,7 @@ So there is no need to implement a "changed" message.
 
 */
 
-DependantsExperimental : AbstractContainerExperimental {
+DependantsExperimental : AbstractDelegatorExperimental {
 	var <>pr_dependants;
 
 	*new { |object|
