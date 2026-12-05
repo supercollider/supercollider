@@ -217,6 +217,10 @@ DependantsExperimental : AbstractDelegatorExperimental {
 		this.pr_dependants.add(object)
 	}
 
+	removeDependant { |object|
+		this.pr_dependants.remove(object)
+	}
+
 	releaseDependants {
 		this.pr_dependants.clear
 	}
