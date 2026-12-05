@@ -114,9 +114,9 @@ LoggerExperimental : AbstractContainerExperimental {
 	}
 
 	doesNotUnderstand { |aSelector ... args, kwargs|
-		var return;
-		before.value(this, aSelector, [this.pr_object] ++ args, kwargs);
-		return = this.pr_object.performArgs(aSelector, args, kwargs);
+		var return, receiver = this.pr_object;
+		before.value(this, aSelector, [receiver] ++ args, kwargs);
+		return = receiver.performArgs(aSelector, args, kwargs);
 		after.value(this, return);
 		^if(rewrap) {
 			this.class.new(return.dereferenceOperand, before, after, rewrap)

@@ -158,5 +158,7 @@ b.play;
 ~newList = ~list.addAll(~newList);
 // but note that ++ doesn't do yet what it should (these are the difficult edge cases!)
 ~list ++ ~newList
+// reason: in ++ the newList is called size, and of course it returns its result wrapped.
+~newList.size;
 
 ::
