@@ -20,9 +20,11 @@
 
 #pragma once
 
+#include <QGestureEvent>
 #include <QPlainTextEdit>
 #include <QGraphicsScene>
 #include <QList>
+#include <QRegularExpression>
 
 namespace ScIDE {
 
@@ -56,29 +58,32 @@ public:
     QTextDocument* textDocument() { return QPlainTextEdit::document(); }
     bool showWhitespace();
     bool showLinenumber();
-    bool find(const QRegExp& expr, QTextDocument::FindFlags options = 0);
-    bool replace(const QRegExp& expr, const QString& replacement, QTextDocument::FindFlags options = 0);
-    int findAll(const QRegExp& expr, QTextDocument::FindFlags options = 0);
-    int replaceAll(const QRegExp& expr, const QString& replacement, QTextDocument::FindFlags options = 0);
+    bool find(const QRegularExpression& expr, QTextDocument::FindFlags options);
+    bool replace(const QRegularExpression& expr, const QString& replacement, QTextDocument::FindFlags options);
+    int findAll(const QRegularExpression& expr, QTextDocument::FindFlags options);
+    int replaceAll(const QRegularExpression& expr, const QString& replacement, QTextDocument::FindFlags options);
 
     void showPosition(int charPosition, int selectionLength = 0);
     QString symbolUnderCursor();
+    bool gestureEvent(QGestureEvent* event);
     int inactiveFadeAlpha() { return mInactiveFadeAlpha; }
 
+    static float clampFontSize(float newSize);
+
 protected:
-    virtual bool event(QEvent*);
-    virtual void keyPressEvent(QKeyEvent*);
-    virtual void keyReleaseEvent(QKeyEvent*);
+    bool event(QEvent*) override;
+    void keyPressEvent(QKeyEvent*) override;
+    void keyReleaseEvent(QKeyEvent*) override;
     void doKeyAction(QKeyEvent*);
-    virtual void mousePressEvent(QMouseEvent*);
-    virtual void mouseDoubleClickEvent(QMouseEvent*);
-    virtual void mouseReleaseEvent(QMouseEvent*);
-    virtual void wheelEvent(QWheelEvent*);
-    virtual void dragEnterEvent(QDragEnterEvent*);
-    virtual void focusInEvent(QFocusEvent*);
-    virtual void focusOutEvent(QFocusEvent*);
+    void mousePressEvent(QMouseEvent*) override;
+    void mouseDoubleClickEvent(QMouseEvent*) override;
+    void mouseReleaseEvent(QMouseEvent*) override;
+    void wheelEvent(QWheelEvent*) override;
+    void dragEnterEvent(QDragEnterEvent*) override;
+    void focusInEvent(QFocusEvent*) override;
+    void focusOutEvent(QFocusEvent*) override;
     void hideMouseCursor(QKeyEvent*);
-    virtual QMimeData* createMimeDataFromSelection() const;
+    QMimeData* createMimeDataFromSelection() const override;
 
 public slots:
     void applySettings(Settings::Manager*);
@@ -107,14 +112,15 @@ protected slots:
     void onCursorPositionChanged();
 
 protected:
-    void resizeEvent(QResizeEvent*);
+    void resizeEvent(QResizeEvent*) override;
     void paintLineIndicator(QPaintEvent*);
-    virtual void paintEvent(QPaintEvent*);
+    void paintEvent(QPaintEvent*) override;
     virtual void updateExtraSelections();
     void updateCurrentLineHighlighting();
     virtual void indentCurrentRegion() {}
 
     void zoomFont(int steps);
+    void zoomFont(float scaler);
 
     void copyUpDown(bool up);
     void moveLineUpDown(bool up);

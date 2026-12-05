@@ -24,19 +24,21 @@
 #include <vector>
 
 #ifdef _WIN32
-#    include "SC_Codecvt.hpp" // utf8_cstr_to_utf16_wstring
+#    include "SC_Codecvt.hpp" // utf8_to_utf16_str
 #endif // _WIN32
 
 extern void error(const char* fmt, ...); // for scdoc_parse_file
 
 DocNode* scdoc_parse_run(int partial);
 void scdocrestart(FILE* input_file);
-int scdoclex_destroy(void);
+int scdoclex_destroy();
 
 const char* scdoc_current_file = NULL;
 
 const char* NODE_TEXT = "TEXT";
 const char* NODE_NL = "NL";
+
+std::vector<std::string> scdoc_errors;
 
 // merge a+b and free b
 char* strmerge(char* a, char* b) {
@@ -192,11 +194,13 @@ DocNode* scdoc_parse_file(const std::string& fn, int mode) {
 
     // incoming fn is from QString.toStdString(), so it's UTF-8.
 #ifdef _WIN32
-    const std::wstring fn_w = SC_Codecvt::utf8_cstr_to_utf16_wstring(fn.c_str());
+    const std::wstring fn_w = SC_Codecvt::utf8_to_utf16_str(fn);
     fp = _wfopen(fn_w.c_str(), L"r");
 #else
     fp = fopen(fn.c_str(), "r");
 #endif // _WIN32
+
+    scdoc_errors.clear();
 
     if (!fp) {
         error("scdoc_parse_file: could not open '%s'\n", fn.c_str());

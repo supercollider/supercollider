@@ -18,18 +18,14 @@
     Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
 */
 
-
-#include "SC_Lib.h"
 #include "SC_CoreAudio.h"
 #include "SC_HiddenWorld.h"
 #include "SC_Graph.h"
 #include "SC_GraphDef.h"
 #include "SC_Group.h"
 #include "SC_UnitDef.h"
-#include <stdexcept>
 #include "SC_Lib_Cintf.h"
 #include "SC_SequencedCommand.h"
-#include <new>
 #include "SC_Prototypes.h"
 #include "scsynthsend.h"
 #include "SC_WorldOptions.h"
@@ -91,91 +87,77 @@ Graph* Msg_GetGraph(World* inWorld, sc_msg_iter& msg) {
     return !node || node->mIsGroup ? nullptr : (Graph*)node;
 }
 
-SCErr meth_none(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_none(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) { return kSCErr_None; }
+SCErr meth_none(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) { return kSCErr_None; }
 
-SCErr meth_sync(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_sync(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_sync(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(SyncCmd, inWorld, inSize, inData, inReply);
     return kSCErr_None;
 }
 
-SCErr meth_b_alloc(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_alloc(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_b_alloc(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(BufAllocCmd, inWorld, inSize, inData, inReply);
     return kSCErr_None;
 }
 
-SCErr meth_b_free(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_free(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_b_free(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(BufFreeCmd, inWorld, inSize, inData, inReply);
 
     return kSCErr_None;
 }
 
-SCErr meth_b_close(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_close(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_b_close(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(BufCloseCmd, inWorld, inSize, inData, inReply);
 
     return kSCErr_None;
 }
 
-SCErr meth_b_allocRead(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_allocRead(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_b_allocRead(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(BufAllocReadCmd, inWorld, inSize, inData, inReply);
 
     return kSCErr_None;
 }
 
-SCErr meth_b_read(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_read(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_b_read(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(BufReadCmd, inWorld, inSize, inData, inReply);
 
     return kSCErr_None;
 }
 
-SCErr meth_b_allocReadChannel(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_allocReadChannel(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_b_allocReadChannel(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(BufAllocReadChannelCmd, inWorld, inSize, inData, inReply);
 
     return kSCErr_None;
 }
 
-SCErr meth_b_readChannel(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_readChannel(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_b_readChannel(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(BufReadChannelCmd, inWorld, inSize, inData, inReply);
 
     return kSCErr_None;
 }
 
-SCErr meth_b_write(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_write(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_b_write(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(BufWriteCmd, inWorld, inSize, inData, inReply);
 
     return kSCErr_None;
 }
 
-SCErr meth_b_zero(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_zero(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_b_zero(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(BufZeroCmd, inWorld, inSize, inData, inReply);
     return kSCErr_None;
 }
 
 
-SCErr meth_u_cmd(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_u_cmd(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
-    return Unit_DoCmd(inWorld, inSize, inData);
+SCErr meth_u_cmd(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
+    return Unit_DoCmd(inWorld, inSize, inData, inReply);
 };
 
-SCErr meth_cmd(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_cmd(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_cmd(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     return PlugIn_DoCmd(inWorld, inSize, inData, inReply);
 };
 
 
 /*
-SCErr meth_n_cmd(World *inWorld, int inSize, char *inData, ReplyAddress *inReply);
-SCErr meth_n_cmd(World *inWorld, int inSize, char *inData, ReplyAddress *inReply)
+SCErr meth_n_cmd(World *inWorld, int inSize, const char *inData, ReplyAddress *inReply)
 {
     sc_msg_iter msg(inSize, inData);
     Node *node = Msg_GetNode(inWorld, msg);
@@ -190,8 +172,7 @@ SCErr meth_n_cmd(World *inWorld, int inSize, char *inData, ReplyAddress *inReply
 }
 */
 
-SCErr meth_n_trace(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_trace(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_n_trace(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     while (msg.remain()) {
         Node* node = Msg_GetNode(inWorld, msg);
@@ -204,8 +185,7 @@ SCErr meth_n_trace(World* inWorld, int inSize, char* inData, ReplyAddress* /*inR
     return kSCErr_None;
 }
 
-SCErr meth_g_dumpTree(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_g_dumpTree(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_g_dumpTree(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     while (msg.remain()) {
         Group* group = Msg_GetGroup(inWorld, msg);
@@ -222,8 +202,7 @@ SCErr meth_g_dumpTree(World* inWorld, int inSize, char* inData, ReplyAddress* /*
     return kSCErr_None;
 }
 
-// SCErr meth_g_queryTree(World *inWorld, int inSize, char *inData, ReplyAddress *inReply);
-// SCErr meth_g_queryTree(World *inWorld, int inSize, char *inData, ReplyAddress* inReply)
+// SCErr meth_g_queryTree(World *inWorld, int inSize, char *inData, const ReplyAddress* inReply)
 //{
 //	sc_msg_iter msg(inSize, inData);
 //	while (msg.remain()) {
@@ -249,8 +228,7 @@ SCErr meth_g_dumpTree(World* inWorld, int inSize, char* inData, ReplyAddress* /*
 //	return kSCErr_None;
 //}
 
-SCErr meth_g_queryTree(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_g_queryTree(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_g_queryTree(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     sc_msg_iter msg(inSize, inData);
     while (msg.remain()) {
         Group* group = Msg_GetGroup(inWorld, msg);
@@ -289,8 +267,7 @@ SCErr meth_g_queryTree(World* inWorld, int inSize, char* inData, ReplyAddress* i
 }
 
 
-SCErr meth_n_run(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_run(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_n_run(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
 
     while (msg.remain()) {
@@ -306,8 +283,7 @@ SCErr meth_n_run(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
     return kSCErr_None;
 }
 
-SCErr meth_n_map(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_map(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_n_map(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     Node* node = Msg_GetNode(inWorld, msg);
     if (!node)
@@ -327,8 +303,7 @@ SCErr meth_n_map(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
     return kSCErr_None;
 }
 
-SCErr meth_n_mapn(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_mapn(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_n_mapn(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     Node* node = Msg_GetNode(inWorld, msg);
     if (!node)
@@ -355,8 +330,7 @@ SCErr meth_n_mapn(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRe
     return kSCErr_None;
 }
 
-SCErr meth_n_mapa(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_mapa(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_n_mapa(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     Node* node = Msg_GetNode(inWorld, msg);
     if (!node)
@@ -376,8 +350,7 @@ SCErr meth_n_mapa(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRe
     return kSCErr_None;
 }
 
-SCErr meth_n_mapan(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_mapan(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_n_mapan(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     Node* node = Msg_GetNode(inWorld, msg);
     if (!node)
@@ -404,8 +377,7 @@ SCErr meth_n_mapan(World* inWorld, int inSize, char* inData, ReplyAddress* /*inR
     return kSCErr_None;
 }
 
-SCErr meth_n_set(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_set(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_n_set(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     Node* node = Msg_GetNode(inWorld, msg);
     if (!node)
@@ -544,8 +516,7 @@ SCErr meth_n_set(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
     return kSCErr_None;
 }
 
-SCErr meth_n_setn(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_setn(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_n_setn(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     Node* node = Msg_GetNode(inWorld, msg);
     if (!node)
@@ -597,8 +568,7 @@ SCErr meth_n_setn(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRe
     return kSCErr_None;
 }
 
-SCErr meth_n_fill(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_fill(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_n_fill(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     Node* node = Msg_GetNode(inWorld, msg);
     if (!node)
@@ -657,9 +627,7 @@ SCErr meth_n_fill(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRe
     return kSCErr_None;
 }
 
-
-SCErr meth_n_query(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_query(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_n_query(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     sc_msg_iter msg(inSize, inData);
 
     while (msg.remain()) {
@@ -672,8 +640,7 @@ SCErr meth_n_query(World* inWorld, int inSize, char* inData, ReplyAddress* inRep
     return kSCErr_None;
 }
 
-SCErr meth_b_query(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_query(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_b_query(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     sc_msg_iter msg(inSize, inData);
 
     small_scpacket packet;
@@ -704,36 +671,30 @@ SCErr meth_b_query(World* inWorld, int inSize, char* inData, ReplyAddress* inRep
     return kSCErr_None;
 }
 
-
-SCErr meth_d_load(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_d_load(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_d_load(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(LoadSynthDefCmd, inWorld, inSize, inData, inReply);
 
     return kSCErr_None;
 }
 
-SCErr meth_d_recv(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_d_recv(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_d_recv(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(RecvSynthDefCmd, inWorld, inSize, inData, inReply);
 
     return kSCErr_None;
 }
 
-SCErr meth_d_loadDir(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_d_loadDir(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_d_loadDir(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(LoadSynthDefDirCmd, inWorld, inSize, inData, inReply);
 
     return kSCErr_None;
 }
 
-SCErr meth_d_freeAll(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_d_freeAll(World* inWorld, int /*inSize*/, char* /*inData*/, ReplyAddress* /*inReply*/) {
+SCErr meth_d_freeAll(World* inWorld, int /*inSize*/, const char* /*inData*/, const ReplyAddress* /*inReply*/) {
     World_FreeAllGraphDefs(inWorld);
     return kSCErr_None;
 }
 
-SCErr meth_d_free(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_d_free(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_d_free(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     sc_msg_iter msg(inSize, inData);
     while (msg.remain()) {
         int32* defname = msg.gets4();
@@ -746,9 +707,8 @@ SCErr meth_d_free(World* inWorld, int inSize, char* inData, ReplyAddress* inRepl
     return kSCErr_None;
 }
 
-
-SCErr meth_s_new(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_s_new(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+// 'argtype' is false for setn type args
+SCErr meth_s_do_new(World* inWorld, int inSize, const char* inData, bool argtype) {
     SCErr err;
     sc_msg_iter msg(inSize, inData);
     int32* defname = msg.gets4();
@@ -770,7 +730,7 @@ SCErr meth_s_new(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
         Group* group = Msg_GetGroup(inWorld, msg);
         if (!group)
             return kSCErr_GroupNotFound;
-        err = Graph_New(inWorld, def, nodeID, &msg, &graph, true); // true for normal args
+        err = Graph_New(inWorld, def, nodeID, &msg, &graph, argtype);
         if (err)
             return err;
         if (!graph)
@@ -781,7 +741,7 @@ SCErr meth_s_new(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
         Group* group = Msg_GetGroup(inWorld, msg);
         if (!group)
             return kSCErr_GroupNotFound;
-        err = Graph_New(inWorld, def, nodeID, &msg, &graph, true);
+        err = Graph_New(inWorld, def, nodeID, &msg, &graph, argtype);
         if (err)
             return err;
         Group_AddTail(group, &graph->mNode);
@@ -790,7 +750,7 @@ SCErr meth_s_new(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
         Node* beforeThisNode = Msg_GetNode(inWorld, msg);
         if (!beforeThisNode)
             return kSCErr_NodeNotFound;
-        err = Graph_New(inWorld, def, nodeID, &msg, &graph, true);
+        err = Graph_New(inWorld, def, nodeID, &msg, &graph, argtype);
         if (err)
             return err;
         Node_AddBefore(&graph->mNode, beforeThisNode);
@@ -799,7 +759,7 @@ SCErr meth_s_new(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
         Node* afterThisNode = Msg_GetNode(inWorld, msg);
         if (!afterThisNode)
             return kSCErr_NodeNotFound;
-        err = Graph_New(inWorld, def, nodeID, &msg, &graph, true);
+        err = Graph_New(inWorld, def, nodeID, &msg, &graph, argtype);
         if (err)
             return err;
         Node_AddAfter(&graph->mNode, afterThisNode);
@@ -808,9 +768,7 @@ SCErr meth_s_new(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
         Node* replaceThisNode = Msg_GetNode(inWorld, msg);
         if (!replaceThisNode)
             return kSCErr_NodeNotFound;
-        Node_RemoveID(replaceThisNode);
-
-        err = Graph_New(inWorld, def, nodeID, &msg, &graph, true);
+        err = Graph_New(inWorld, def, nodeID, &msg, &graph, argtype);
         if (err)
             return err;
         Node_Replace(&graph->mNode, replaceThisNode);
@@ -822,81 +780,15 @@ SCErr meth_s_new(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
     return kSCErr_None;
 }
 
-SCErr meth_s_newargs(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_s_newargs(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
-    SCErr err;
-    sc_msg_iter msg(inSize, inData);
-    int32* defname = msg.gets4();
-    if (!defname)
-        return kSCErr_WrongArgType;
-
-    int32 nodeID = msg.geti();
-    int32 addAction = msg.geti();
-
-    GraphDef* def = World_GetGraphDef(inWorld, defname);
-    if (!def) {
-        scprintf("*** ERROR: SynthDef %s not found\n", (char*)defname);
-        return kSCErr_SynthDefNotFound;
-    }
-
-    Graph* graph = nullptr;
-    switch (addAction) {
-    case 0: {
-        Group* group = Msg_GetGroup(inWorld, msg);
-        if (!group)
-            return kSCErr_GroupNotFound;
-        err = Graph_New(inWorld, def, nodeID, &msg, &graph, false); // false for setn type args
-        if (err)
-            return err;
-        if (!graph)
-            return kSCErr_Failed;
-        Group_AddHead(group, &graph->mNode);
-    } break;
-    case 1: {
-        Group* group = Msg_GetGroup(inWorld, msg);
-        if (!group)
-            return kSCErr_GroupNotFound;
-        err = Graph_New(inWorld, def, nodeID, &msg, &graph, false);
-        if (err)
-            return err;
-        Group_AddTail(group, &graph->mNode);
-    } break;
-    case 2: {
-        Node* beforeThisNode = Msg_GetNode(inWorld, msg);
-        if (!beforeThisNode)
-            return kSCErr_NodeNotFound;
-        err = Graph_New(inWorld, def, nodeID, &msg, &graph, false);
-        if (err)
-            return err;
-        Node_AddBefore(&graph->mNode, beforeThisNode);
-    } break;
-    case 3: {
-        Node* afterThisNode = Msg_GetNode(inWorld, msg);
-        if (!afterThisNode)
-            return kSCErr_NodeNotFound;
-        err = Graph_New(inWorld, def, nodeID, &msg, &graph, false);
-        if (err)
-            return err;
-        Node_AddAfter(&graph->mNode, afterThisNode);
-    } break;
-    case 4: {
-        Node* replaceThisNode = Msg_GetNode(inWorld, msg);
-        if (!replaceThisNode)
-            return kSCErr_NodeNotFound;
-        err = Graph_New(inWorld, def, nodeID, &msg, &graph, false);
-        if (err)
-            return err;
-        Node_Replace(&graph->mNode, replaceThisNode);
-    } break;
-    default:
-        return kSCErr_Failed;
-    }
-    Node_StateMsg(&graph->mNode, kNode_Go);
-    return kSCErr_None;
+SCErr meth_s_new(World* inWorld, int inSize, const char* inData, const ReplyAddress*) {
+    return meth_s_do_new(inWorld, inSize, inData, true);
 }
 
-SCErr meth_g_new(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_g_new(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_s_newargs(World* inWorld, int inSize, const char* inData, const ReplyAddress*) {
+    return meth_s_do_new(inWorld, inSize, inData, false);
+}
+
+SCErr meth_g_new(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     SCErr err;
 
     sc_msg_iter msg(inSize, inData);
@@ -911,66 +803,36 @@ SCErr meth_g_new(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
             if (!group)
                 return kSCErr_GroupNotFound;
             err = Group_New(inWorld, newGroupID, &newGroup);
-            if (err) {
-                if (err == kSCErr_DuplicateNodeID) {
-                    newGroup = World_GetGroup(inWorld, newGroupID);
-                    if (!newGroup || !newGroup->mNode.mParent || newGroup->mNode.mParent != group)
-                        return err;
-                } else
-                    return err;
-            } else {
-                Group_AddHead(group, &newGroup->mNode);
-            }
+            if (err)
+                return err;
+            Group_AddHead(group, &newGroup->mNode);
         } break;
         case 1: {
             Group* group = Msg_GetGroup(inWorld, msg);
             if (!group)
                 return kSCErr_GroupNotFound;
             err = Group_New(inWorld, newGroupID, &newGroup);
-            if (err) {
-                if (err == kSCErr_DuplicateNodeID) {
-                    newGroup = World_GetGroup(inWorld, newGroupID);
-                    if (!newGroup || !newGroup->mNode.mParent || newGroup->mNode.mParent != group)
-                        return err;
-                } else
-                    return err;
-            } else {
-                Group_AddTail(group, &newGroup->mNode);
-            }
+            if (err)
+                return err;
+            Group_AddTail(group, &newGroup->mNode);
         } break;
         case 2: {
             Node* beforeThisNode = Msg_GetNode(inWorld, msg);
             if (!beforeThisNode)
                 return kSCErr_TargetNodeNotFound;
             err = Group_New(inWorld, newGroupID, &newGroup);
-            if (err) {
-                if (err == kSCErr_DuplicateNodeID) {
-                    newGroup = World_GetGroup(inWorld, newGroupID);
-                    if (!newGroup || !newGroup->mNode.mParent
-                        || newGroup->mNode.mParent->mNode.mID != beforeThisNode->mParent->mNode.mID)
-                        return err;
-                } else
-                    return err;
-            } else {
-                Node_AddBefore(&newGroup->mNode, beforeThisNode);
-            }
+            if (err)
+                return err;
+            Node_AddBefore(&newGroup->mNode, beforeThisNode);
         } break;
         case 3: {
             Node* afterThisNode = Msg_GetNode(inWorld, msg);
             if (!afterThisNode)
                 return kSCErr_TargetNodeNotFound;
             err = Group_New(inWorld, newGroupID, &newGroup);
-            if (err) {
-                if (err == kSCErr_DuplicateNodeID) {
-                    newGroup = World_GetGroup(inWorld, newGroupID);
-                    if (!newGroup || !newGroup->mNode.mParent
-                        || newGroup->mNode.mParent->mNode.mID != afterThisNode->mParent->mNode.mID)
-                        return err;
-                } else
-                    return err;
-            } else {
-                Node_AddAfter(&newGroup->mNode, afterThisNode);
-            }
+            if (err)
+                return err;
+            Node_AddAfter(&newGroup->mNode, afterThisNode);
         } break;
         case 4: {
             Node* replaceThisNode = Msg_GetNode(inWorld, msg);
@@ -978,8 +840,6 @@ SCErr meth_g_new(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
                 return kSCErr_TargetNodeNotFound;
             if (replaceThisNode->mID == 0)
                 return kSCErr_ReplaceRootGroup;
-            Node_RemoveID(replaceThisNode);
-
             err = Group_New(inWorld, newGroupID, &newGroup);
             if (err)
                 return err;
@@ -995,14 +855,12 @@ SCErr meth_g_new(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
     return kSCErr_None;
 }
 
-SCErr meth_p_new(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_p_new(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_p_new(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     /* we emulate the concept of parallel groups by using sequential groups */
     return meth_g_new(inWorld, inSize, inData, inReply);
 }
 
-SCErr meth_n_free(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_free(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_n_free(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
 
     while (msg.remain()) {
@@ -1016,8 +874,7 @@ SCErr meth_n_free(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRe
     return kSCErr_None;
 }
 
-SCErr meth_n_before(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_before(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_n_before(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
 
     Node* prevNode = nullptr;
@@ -1049,8 +906,7 @@ SCErr meth_n_before(World* inWorld, int inSize, char* inData, ReplyAddress* /*in
     return kSCErr_None;
 }
 
-SCErr meth_n_after(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_after(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_n_after(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
 
     Node* prevNode = nullptr;
@@ -1082,8 +938,7 @@ SCErr meth_n_after(World* inWorld, int inSize, char* inData, ReplyAddress* /*inR
     return kSCErr_None;
 }
 
-SCErr meth_n_order(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_n_order(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_n_order(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     Node* prevNode = nullptr;
     Node* node = nullptr;
 
@@ -1201,8 +1056,7 @@ SCErr meth_n_order(World* inWorld, int inSize, char* inData, ReplyAddress* /*inR
     return kSCErr_None;
 }
 
-SCErr meth_g_head(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_g_head(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_g_head(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     while (msg.remain()) {
         Group* group = Msg_GetGroup(inWorld, msg);
@@ -1221,8 +1075,7 @@ SCErr meth_g_head(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRe
     return kSCErr_None;
 }
 
-SCErr meth_g_tail(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_g_tail(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_g_tail(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     while (msg.remain()) {
         Group* group = Msg_GetGroup(inWorld, msg);
@@ -1241,8 +1094,7 @@ SCErr meth_g_tail(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRe
     return kSCErr_None;
 }
 
-SCErr meth_g_insert(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_g_insert(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_g_insert(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     while (msg.remain()) {
         Group* group = Msg_GetGroup(inWorld, msg);
@@ -1267,8 +1119,7 @@ SCErr meth_g_insert(World* inWorld, int inSize, char* inData, ReplyAddress* /*in
     return kSCErr_None;
 }
 
-SCErr meth_g_freeAll(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_g_freeAll(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_g_freeAll(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     while (msg.remain()) {
         Group* group = Msg_GetGroup(inWorld, msg);
@@ -1280,8 +1131,7 @@ SCErr meth_g_freeAll(World* inWorld, int inSize, char* inData, ReplyAddress* /*i
     return kSCErr_None;
 }
 
-SCErr meth_g_deepFree(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_g_deepFree(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_g_deepFree(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     while (msg.remain()) {
         Group* group = Msg_GetGroup(inWorld, msg);
@@ -1294,38 +1144,85 @@ SCErr meth_g_deepFree(World* inWorld, int inSize, char* inData, ReplyAddress* /*
 }
 
 
-SCErr meth_status(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_status(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
-    CallSequencedCommand(AudioStatusCmd, inWorld, inSize, inData, inReply);
+SCErr meth_status(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
+    // we stop replying to status requests after receiving /quit
+    if (inWorld->hw->mTerminating)
+        return false;
+
+    small_scpacket packet;
+
+    packet.adds("/status.reply");
+    packet.maketags(10);
+    packet.addtag(',');
+    packet.addtag('i');
+    packet.addtag('i');
+    packet.addtag('i');
+    packet.addtag('i');
+    packet.addtag('i');
+    packet.addtag('f');
+    packet.addtag('f');
+    packet.addtag('d');
+    packet.addtag('d');
+
+    packet.addi(1); // audio is always active now.
+    packet.addi(inWorld->mNumUnits);
+    packet.addi(inWorld->mNumGraphs);
+    packet.addi(inWorld->mNumGroups);
+    packet.addi(inWorld->hw->mGraphDefLib->NumItems());
+
+    SC_AudioDriver* driver = inWorld->hw->mAudioDriver;
+    packet.addf(driver->GetAvgCPU());
+    packet.addf(driver->GetPeakCPU());
+    packet.addd(driver->GetSampleRate());
+    packet.addd(driver->GetActualSampleRate());
+
+    CallSequencedCommand(SendReplyCmd, inWorld, packet.size(), packet.data(), inReply);
+
     return kSCErr_None;
 }
 
-SCErr meth_quit(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_quit(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_rtMemoryStatus(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
+    // we stop replying to status requests after receiving /quit
+    if (inWorld->hw->mTerminating)
+        return false;
+
+    small_scpacket packet;
+
+    packet.adds("/rtMemoryStatus.reply");
+    packet.maketags(3);
+    packet.addtag(',');
+    packet.addtag('i');
+    packet.addtag('i');
+
+    packet.addi(World_TotalFree(inWorld));
+    packet.addi(World_LargestFreeChunk(inWorld));
+
+    CallSequencedCommand(SendReplyCmd, inWorld, packet.size(), packet.data(), inReply);
+
+    return kSCErr_None;
+}
+
+SCErr meth_quit(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(AudioQuitCmd, inWorld, inSize, inData, inReply);
     return kSCErr_None;
 }
 
-SCErr meth_clearSched(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_clearSched(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_clearSched(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     if (inWorld->mRealTime) {
         inWorld->hw->mAudioDriver->ClearSched();
     }
     return kSCErr_None;
 }
 
-SCErr meth_dumpOSC(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_dumpOSC(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_dumpOSC(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     sc_msg_iter msg(inSize, inData);
     inWorld->mDumpOSC = msg.geti();
     return kSCErr_None;
 }
 
-SCErr meth_version(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_version(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
-    sc_msg_iter msg(inSize, inData);
-
+SCErr meth_version(World* inWorld, int /*inSize*/, const char* /*inData*/, const ReplyAddress* inReply) {
     small_scpacket packet;
+
     packet.adds("/version.reply");
     packet.maketags(7);
     packet.addtag(',');
@@ -1347,8 +1244,7 @@ SCErr meth_version(World* inWorld, int inSize, char* inData, ReplyAddress* inRep
     return kSCErr_None;
 }
 
-SCErr meth_b_set(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_set(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_b_set(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     int bufindex = msg.geti();
     SndBuf* buf = World_GetBuf(inWorld, bufindex);
@@ -1369,8 +1265,7 @@ SCErr meth_b_set(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
     return kSCErr_None;
 }
 
-SCErr meth_b_setn(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_setn(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_b_setn(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     int bufindex = msg.geti();
     SndBuf* buf = World_GetBuf(inWorld, bufindex);
@@ -1400,9 +1295,24 @@ SCErr meth_b_setn(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRe
     return kSCErr_None;
 }
 
+SCErr meth_b_setSampleRate(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
+    sc_msg_iter msg(inSize, inData);
+    int bufindex = msg.geti();
+    SndBuf* buf = World_GetBuf(inWorld, bufindex);
+    SndBuf* nrtBuf = World_GetNRTBuf(inWorld, bufindex);
+    if (!buf || !nrtBuf)
+        return kSCErr_Failed;
 
-SCErr meth_b_fill(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_fill(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+    auto proposedSampleRate = msg.getf();
+    double newSampleRate = proposedSampleRate > 0.0 ? proposedSampleRate : inWorld->mSampleRate;
+    buf->samplerate = nrtBuf->samplerate = newSampleRate;
+    buf->sampledur = nrtBuf->sampledur = 1.0 / newSampleRate;
+
+    return kSCErr_None;
+}
+
+
+SCErr meth_b_fill(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     int bufindex = msg.geti();
     SndBuf* buf = World_GetBuf(inWorld, bufindex);
@@ -1431,16 +1341,14 @@ SCErr meth_b_fill(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRe
     return kSCErr_None;
 }
 
-SCErr meth_b_gen(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_gen(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_b_gen(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(BufGenCmd, inWorld, inSize, inData, inReply);
 
     return kSCErr_None;
 }
 
 
-SCErr meth_c_set(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_c_set(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_c_set(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
 
     float* data = inWorld->mControlBus;
@@ -1460,8 +1368,7 @@ SCErr meth_c_set(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
     return kSCErr_None;
 }
 
-SCErr meth_c_setn(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_c_setn(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_c_setn(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
 
     float* data = inWorld->mControlBus;
@@ -1488,8 +1395,7 @@ SCErr meth_c_setn(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRe
 }
 
 
-SCErr meth_c_get(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_c_get(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_c_get(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     sc_msg_iter msg(inSize, inData);
 
     float* data = inWorld->mControlBus;
@@ -1519,8 +1425,7 @@ SCErr meth_c_get(World* inWorld, int inSize, char* inData, ReplyAddress* inReply
     return kSCErr_None;
 }
 
-SCErr meth_c_getn(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_c_getn(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_c_getn(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     sc_msg_iter msg(inSize, inData);
 
     float* data = inWorld->mControlBus;
@@ -1571,8 +1476,7 @@ SCErr meth_c_getn(World* inWorld, int inSize, char* inData, ReplyAddress* inRepl
 }
 
 
-SCErr meth_c_fill(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_c_fill(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_c_fill(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
 
     float* data = inWorld->mControlBus;
@@ -1602,8 +1506,7 @@ SCErr meth_c_fill(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRe
 }
 
 
-SCErr meth_b_get(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_get(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_b_get(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     sc_msg_iter msg(inSize, inData);
     int bufindex = msg.geti();
     SndBuf* buf = World_GetBuf(inWorld, bufindex);
@@ -1639,8 +1542,7 @@ SCErr meth_b_get(World* inWorld, int inSize, char* inData, ReplyAddress* inReply
     return kSCErr_None;
 }
 
-SCErr meth_b_getn(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_b_getn(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_b_getn(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     sc_msg_iter msg(inSize, inData);
     int bufindex = msg.geti();
     SndBuf* buf = World_GetBuf(inWorld, bufindex);
@@ -1699,8 +1601,7 @@ SCErr meth_b_getn(World* inWorld, int inSize, char* inData, ReplyAddress* inRepl
 }
 
 
-SCErr meth_s_get(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_s_get(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_s_get(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     sc_msg_iter msg(inSize, inData);
 
     Graph* graph = Msg_GetGraph(inWorld, msg);
@@ -1744,8 +1645,7 @@ SCErr meth_s_get(World* inWorld, int inSize, char* inData, ReplyAddress* inReply
     return kSCErr_None;
 }
 
-SCErr meth_s_getn(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_s_getn(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_s_getn(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     sc_msg_iter msg(inSize, inData);
 
     Graph* graph = Msg_GetGraph(inWorld, msg);
@@ -1813,8 +1713,7 @@ SCErr meth_s_getn(World* inWorld, int inSize, char* inData, ReplyAddress* inRepl
 }
 
 
-SCErr meth_s_noid(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_s_noid(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_s_noid(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     sc_msg_iter msg(inSize, inData);
     while (msg.remain()) {
         Graph* graph = Msg_GetGraph(inWorld, msg);
@@ -1828,14 +1727,12 @@ SCErr meth_s_noid(World* inWorld, int inSize, char* inData, ReplyAddress* inRepl
 }
 
 
-SCErr meth_notify(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_notify(World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr meth_notify(World* inWorld, int inSize, const char* inData, const ReplyAddress* inReply) {
     CallSequencedCommand(NotifyCmd, inWorld, inSize, inData, inReply);
     return kSCErr_None;
 }
 
-SCErr meth_error(World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
-SCErr meth_error(World* inWorld, int inSize, char* inData, ReplyAddress* /*inReply*/) {
+SCErr meth_error(World* inWorld, int inSize, const char* inData, const ReplyAddress* /*inReply*/) {
     sc_msg_iter msg(inSize, inData);
     int mode = msg.geti();
 
@@ -1862,7 +1759,6 @@ SCErr meth_error(World* inWorld, int inSize, char* inData, ReplyAddress* /*inRep
 
 #define NEW_COMMAND(name) NewCommand(#name, cmd_##name, meth_##name)
 
-void initMiscCommands();
 void initMiscCommands() {
     // nrt
     NEW_COMMAND(none);
@@ -1871,6 +1767,7 @@ void initMiscCommands() {
     NEW_COMMAND(quit);
     NEW_COMMAND(clearSched);
     NEW_COMMAND(version);
+    NEW_COMMAND(rtMemoryStatus);
 
     NEW_COMMAND(d_recv);
     NEW_COMMAND(d_load);
@@ -1923,6 +1820,7 @@ void initMiscCommands() {
     NEW_COMMAND(b_zero);
     NEW_COMMAND(b_set);
     NEW_COMMAND(b_setn);
+    NEW_COMMAND(b_setSampleRate);
     NEW_COMMAND(b_fill);
     NEW_COMMAND(b_gen);
 

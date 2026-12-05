@@ -18,6 +18,9 @@
  *    Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+// NOTE TO PLUGIN AUTHORS: if you need to use Windows headers,
+// always include them *before* all SuperCollider headers!
+
 #pragma once
 
 #include <cassert>
@@ -68,57 +71,57 @@ public:
         return SlopeSignal<FloatType>(last, calcSlope(next, last));
     }
 
-    inline AudioSignal<float> makeSignal(int index) const {
+    inline AudioSignal<float> makeSignal(uint32 index) const {
         const float* input = in(index);
         return AudioSignal<float>(input);
     }
     ///@}
 
     /// get input signal at index
-    const float* in(int index) const {
-        assert(uint32(index) < mNumInputs);
+    const float* in(uint32 index) const {
+        assert(index < mNumInputs);
         const Unit* unit = this;
         return IN(index);
     }
 
     /// get input signal at index (to be used with ZXP)
-    const float* zin(int index) const {
-        assert(uint32(index) < mNumInputs);
+    const float* zin(uint32 index) const {
+        assert(index < mNumInputs);
         const Unit* unit = this;
         return ZIN(index);
     }
 
     /// get first sample of input signal
-    float in0(int index) const {
-        assert(uint32(index) < mNumInputs);
+    float in0(uint32 index) const {
+        assert(index < mNumInputs);
         const Unit* unit = this;
         return IN0(index);
     }
 
     /// get output signal at index
-    float* out(int index) const {
-        assert(uint32(index) < mNumOutputs);
+    float* out(uint32 index) const {
+        assert(index < mNumOutputs);
         const Unit* unit = this;
         return OUT(index);
     }
 
     /// get output signal at index (to be used with ZXP)
-    float* zout(int index) const {
-        assert(uint32(index) < mNumOutputs);
+    float* zout(uint32 index) const {
+        assert(index < mNumOutputs);
         const Unit* unit = this;
         return ZOUT(index);
     }
 
     /// get reference to first sample of output signal
-    float& out0(int index) const {
-        assert(uint32(index) < mNumOutputs);
+    float& out0(uint32 index) const {
+        assert(index < mNumOutputs);
         const Unit* unit = this;
         return OUT0(index);
     }
 
     /// get rate of input signal
-    int inRate(int index) const {
-        assert(uint32(index) < mNumInputs);
+    int inRate(uint32 index) const {
+        assert(index < mNumInputs);
         const Unit* unit = this;
         return INRATE(index);
     }
@@ -130,32 +133,32 @@ public:
     int numOutputs() const { return int(mNumOutputs); }
 
     /// test if input signal at index is scalar rate
-    bool isScalarRateIn(int index) const {
-        assert(uint32(index) < mNumInputs);
+    bool isScalarRateIn(uint32 index) const {
+        assert(index < mNumInputs);
         return inRate(index) == calc_ScalarRate;
     }
 
     /// test if input signal at index is demand rate
-    bool isDemandRateIn(int index) const {
-        assert(uint32(index) < mNumInputs);
+    bool isDemandRateIn(uint32 index) const {
+        assert(index < mNumInputs);
         return inRate(index) == calc_DemandRate;
     }
 
     /// test if input signal at index is control rate
-    bool isControlRateIn(int index) const {
-        assert(uint32(index) < mNumInputs);
+    bool isControlRateIn(uint32 index) const {
+        assert(index < mNumInputs);
         return inRate(index) == calc_BufRate;
     }
 
     /// test if input signal at index is audio rate
-    bool isAudioRateIn(int index) const {
-        assert(uint32(index) < mNumInputs);
+    bool isAudioRateIn(uint32 index) const {
+        assert(index < mNumInputs);
         return inRate(index) == calc_FullRate;
     }
 
     /// get the blocksize of the input
-    int inBufferSize(int index) const {
-        assert(uint32(index) < mNumInputs);
+    int inBufferSize(uint32 index) const {
+        assert(index < mNumInputs);
         const Unit* unit = this;
         return INBUFLENGTH(index);
     }
@@ -193,6 +196,12 @@ public:
         return FULLRATE;
     }
 
+    /// get sample duration of audio signal
+    double fullSampleDur() const {
+        const Unit* unit = this;
+        return FULLSAMPLEDUR;
+    }
+
     /// get buffer size of audio signals
     int fullBufferSize() const {
         const Unit* unit = this;
@@ -205,19 +214,19 @@ public:
         return CALCSLOPE(next, prev);
     }
 
-    template <typename UnitType, void (UnitType::*PointerToMember)(int)> static UnitCalcFunc make_calc_function(void) {
+    template <typename UnitType, void (UnitType::*PointerToMember)(int)> static UnitCalcFunc make_calc_function() {
         return &run_member_function<UnitType, PointerToMember>;
     }
 
     /// set calc function & compute initial sample
-    template <typename UnitType, void (UnitType::*PointerToMember)(int)> void set_calc_function(void) {
+    template <typename UnitType, void (UnitType::*PointerToMember)(int)> void set_calc_function() {
         mCalcFunc = make_calc_function<UnitType, PointerToMember>();
         (mCalcFunc)(this, 1);
     }
 
     /// set calc function & compute initial sample
     template <typename UnitType, void (UnitType::*VectorCalcFunc)(int), void (UnitType::*ScalarCalcFunc)(int)>
-    void set_vector_calc_function(void) {
+    void set_vector_calc_function() {
         mCalcFunc = make_calc_function<UnitType, VectorCalcFunc>();
         make_calc_function<UnitType, ScalarCalcFunc>()(this, 1);
     }
@@ -245,6 +254,7 @@ template <class UGenClass> void destroyClass(Unit* unit) { static_cast<UGenClass
 }
 
 template <class Unit> void registerUnit(InterfaceTable* ft, const char* name, bool disableBufferAliasing = false) {
+    static_assert(!std::is_polymorphic<Unit>::value, "UGen class must not contain virtual functions!");
     UnitCtorFunc ctor = detail::constructClass<Unit>;
     UnitDtorFunc dtor = std::is_trivially_destructible<Unit>::value ? nullptr : detail::destroyClass<Unit>;
 

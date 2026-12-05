@@ -18,20 +18,19 @@
 
 #pragma once
 
-#include <boost/filesystem/path.hpp>
+#include <filesystem>
 
 #include "sc_synthdef.hpp"
 
 #include "server/synth_definition.hpp"
-#include "utilities/sized_array.hpp"
 
 namespace nova {
 
-using boost::filesystem::path;
+namespace fs = std::filesystem;
 
 /* read synthdefs from path pattern */
-std::vector<sc_synthdef> sc_read_synthdefs_file(path const& filename);
-std::vector<sc_synthdef> sc_read_synthdefs_dir(path const& dir);
+std::vector<sc_synthdef> sc_read_synthdefs_file(fs::path const& filename);
+std::vector<sc_synthdef> sc_read_synthdefs_dir(fs::path const& dir);
 
 class sc_synth_definition : public synth_definition, public sc_synthdef {
 public:
@@ -40,7 +39,7 @@ public:
 private:
     friend class sc_synth;
 
-    virtual abstract_synth* create_instance(int) override;
+    abstract_synth* create_instance(int node_id) override;
 };
 
 typedef boost::intrusive_ptr<sc_synth_definition> sc_synth_definition_ptr;

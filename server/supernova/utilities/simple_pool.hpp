@@ -40,12 +40,12 @@ namespace nova {
  *
  * */
 template <bool blocking = false> class simple_pool {
-    typedef typename boost::mpl::if_c<blocking, spin_lock, dummy_mutex>::type mutex_type;
+    using mutex_type = std::conditional_t<blocking, spin_lock, dummy_mutex>;
 
-    typedef typename mutex_type::scoped_lock scoped_lock;
+    using scoped_lock = std::lock_guard<mutex_type>;
 
     struct data : mutex_type {
-        data(void): pool(nullptr) {}
+        data() = default;
 
         void init(std::size_t size, bool lock) {
             pool = (char*)operator new(size);
@@ -53,9 +53,10 @@ template <bool blocking = false> class simple_pool {
 
             std::memset(pool, 0, size);
             init_memory_pool(size, pool);
+            pool_size = size;
         }
 
-        ~data(void) {
+        ~data() {
             scoped_lock lock(*this);
             if (pool) {
                 destroy_memory_pool(pool);
@@ -63,11 +64,13 @@ template <bool blocking = false> class simple_pool {
             }
         }
 
-        char* pool;
+        char* pool = nullptr;
+        size_t pool_size = 0;
     };
 
+
 public:
-    simple_pool(void) {}
+    simple_pool() {}
 
     simple_pool(simple_pool const& rhs) = delete;
     simple_pool& operator=(simple_pool const& rhs) = delete;
@@ -76,12 +79,12 @@ public:
 
     void init(std::size_t size, bool lock = false) {
 #ifndef NOVA_MEMORY_DEBUGGING
-        assert(size % sizeof(long) == 0);
+        assert(size % sizeof(size_t) == 0);
         data_.init(size, lock);
 #endif
     }
 
-    ~simple_pool() throw() {}
+    ~simple_pool() {}
 
 #ifdef NOVA_MEMORY_DEBUGGING
     void* MALLOC malloc(std::size_t size) { return ::malloc(size); }
@@ -90,7 +93,7 @@ public:
 
     void free(void* p) { return ::free(p); }
 
-    std::size_t get_max_size(void) { return std::numeric_limits<std::size_t>::max(); }
+    std::size_t get_max_size() const { return std::numeric_limits<std::size_t>::max(); }
 #else
     void* MALLOC ASSUME_ALIGNED(32) malloc(std::size_t size) {
         scoped_lock lock(data_);
@@ -107,7 +110,9 @@ public:
         free_ex(p, data_.pool);
     }
 
-    std::size_t get_max_size(void) { return ::get_max_size(data_.pool); }
+    std::size_t get_pool_size() const { return data_.pool_size; }
+    std::size_t get_max_size() const { return ::get_max_size(data_.pool); }
+    std::size_t get_used_size() const { return ::get_used_size(data_.pool); }
 #endif
 private:
     data data_;

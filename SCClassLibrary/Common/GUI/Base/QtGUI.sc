@@ -25,6 +25,11 @@ QtGUI {
 		^this.primitiveFailed;
 	}
 
+    *version {
+        _Qt_Version
+        ^this.primitiveFailed;
+    }
+
 	///////////////////// redirection of GUI classes /////////////////////////////
 
 	*view { ^QView }

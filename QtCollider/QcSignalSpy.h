@@ -34,6 +34,7 @@
 #include <QObject>
 #include <QMetaObject>
 #include <QMetaMethod>
+#include <QMetaType>
 #include <QVariant>
 
 class QcSignalSpy : public QObject {
@@ -66,7 +67,11 @@ public:
         QList<QByteArray> params = mm.parameterTypes();
 
         for (int i = 0; i < params.count(); ++i) {
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
             int type = QMetaType::type(params.at(i).constData());
+#else
+            int type = QMetaType::fromName(params.at(i)).id();
+#endif
             if (type == QMetaType::Void)
                 qcErrorMsg(QString("QObject:connect: Don't know how to handle '%1', "
                                    "use qRegisterMetaType to register it.")
@@ -92,10 +97,18 @@ public:
             for (int i = 0; i < _argTypes.count(); ++i) {
                 QMetaType::Type type = static_cast<QMetaType::Type>(_argTypes.at(i));
                 if (type == QMetaType::QVariant) {
+#if (QT_VERSION < QT_VERSION_CHECK(6, 0, 0))
                     // avoid creating a QVariant<QVariant>
                     args << QVariant(type, argData[i + 1]).value<QVariant>();
+#else
+                    args << QVariant(QMetaType(type), argData[i + 1]).value<QVariant>();
+#endif
                 } else {
+#if (QT_VERSION < QT_VERSION_CHECK(6, 0, 0))
                     args << QVariant(type, argData[i + 1]);
+#else
+                    args << QVariant(QMetaType(type), (argData[i + 1]));
+#endif
                 }
             }
 
@@ -126,10 +139,10 @@ public:
         QcSignalSpy(proxy, sigName, conType),
         _handler(handler) {}
 
-    inline PyrSymbol* method() { return _handler; }
+    PyrSymbol* method() { return _handler; }
 
 protected:
-    virtual void react(QList<QVariant>& args) {
+    void react(QList<QVariant>& args) override {
         qcDebugMsg(1,
                    QString("SIGNAL: '%1' handled by method '%2'")
                        .arg(_proxy->object() ? QString(_proxy->object()->metaObject()->method(_sigId).methodSignature())
@@ -149,10 +162,10 @@ public:
         QcSignalSpy(proxy, sigName, conType),
         _handler(handler) {}
 
-    inline PyrObject* function() { return _handler; }
+    PyrObject* function() { return _handler; }
 
 protected:
-    virtual void react(QList<QVariant>& args) {
+    void react(QList<QVariant>& args) override {
         qcDebugMsg(1,
                    QString("SIGNAL: '%1' handled by a Function")
                        .arg(_proxy->object() ? QString(_proxy->object()->metaObject()->method(_sigId).methodSignature())

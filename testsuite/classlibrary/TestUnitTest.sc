@@ -45,7 +45,7 @@ TestUnitTest : UnitTest {
 		var server = Server(this.class.name);
 		server.bootSync;
 		this.assert(server.serverRunning, "The test's Server should be booted while we waited");
-		server.quit.remove;
+		server.quitSync.remove;
 	}
 
 	test_assert {
@@ -61,7 +61,7 @@ TestUnitTest : UnitTest {
 	}
 
 	test_assertException_explicitThrow {
-		this.assertException({ BinaryOpFailureError("I prefer ternary").throw },
+		this.assertException({ BinaryOpFailureError("I prefer ternary", '+').throw },
 			BinaryOpFailureError,
 			"assertException should return true for specific error",
 		)

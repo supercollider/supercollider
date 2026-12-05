@@ -19,31 +19,26 @@
 #include <cstdarg>
 #include <random>
 
-#include "SC_Win32Utils.h"
-
-#include "SC_SndFileHelpers.hpp"
-
 #include "sc_plugin_interface.hpp"
 #include "sc_ugen_factory.hpp"
 #include "sc_synth.hpp"
 
 #include "nova-simd/simd_memory.hpp"
 
-#include "../server/server_args.hpp"
 #include "../server/memory_pool.hpp"
 #include "../server/server.hpp"
 #include "malloc_aligned.hpp"
 #include "../utilities/sized_array.hpp"
 
-#include "SC_Prototypes.h"
 #include "SC_Unit.h"
-#include "SC_Lock.h"
 #include "clz.h"
-#include "SC_fftlib.h"
+#include "SC_fftlib.hpp"
 #include "SC_Lock.h"
 #include "../../common/Samp.hpp"
 #include "../../common/SC_SndFileHelpers.hpp"
+#include "../../common/SC_ServerProgramOptions.hpp"
 
+// NOTE: replace with <numbers> once we switch to C++20
 #include <boost/math/constants/constants.hpp>
 
 // undefine the shadowed scfft functions
@@ -294,29 +289,29 @@ void free_parent_group(Unit* unit) {
     sc_factory->add_done_node(group);
 }
 
-bool get_scope_buffer(World* inWorld, int index, int channels, int maxFrames, ScopeBufferHnd& hnd) {
+SCBool get_scope_buffer(World* inWorld, int32 index, int32 channels, int32 maxFrames, ScopeBufferHnd* hnd) {
     scope_buffer_writer writer = instance->get_scope_buffer_writer(index, channels, maxFrames);
 
     if (writer.valid()) {
-        hnd.internalData = writer.buffer;
-        hnd.data = writer.data();
-        hnd.channels = channels;
-        hnd.maxFrames = maxFrames;
+        hnd->internalData = writer.buffer;
+        hnd->data = writer.data();
+        hnd->channels = channels;
+        hnd->maxFrames = maxFrames;
         return true;
     } else {
-        hnd.internalData = nullptr;
+        hnd->internalData = nullptr;
         return false;
     }
 }
 
-void push_scope_buffer(World* inWorld, ScopeBufferHnd& hnd, int frames) {
-    scope_buffer_writer writer(reinterpret_cast<scope_buffer*>(hnd.internalData));
+void push_scope_buffer(World* inWorld, ScopeBufferHnd* hnd, int frames) {
+    scope_buffer_writer writer(reinterpret_cast<scope_buffer*>(hnd->internalData));
     writer.push(frames);
-    hnd.data = writer.data();
+    hnd->data = writer.data();
 }
 
-void release_scope_buffer(World* inWorld, ScopeBufferHnd& hnd) {
-    scope_buffer_writer writer(reinterpret_cast<scope_buffer*>(hnd.internalData));
+void release_scope_buffer(World* inWorld, ScopeBufferHnd* hnd) {
+    scope_buffer_writer writer(reinterpret_cast<scope_buffer*>(hnd->internalData));
     instance->release_scope_buffer_writer(writer);
 }
 
@@ -325,30 +320,30 @@ void release_scope_buffer(World* inWorld, ScopeBufferHnd& hnd) {
 
 extern "C" {
 
-bool define_unit(const char* inUnitClassName, size_t inAllocSize, UnitCtorFunc inCtor, UnitDtorFunc inDtor,
-                 uint32 inFlags) {
+SCBool define_unit(const char* inUnitClassName, size_t inAllocSize, UnitCtorFunc inCtor, UnitDtorFunc inDtor,
+                   uint32 inFlags) {
     try {
         nova::sc_factory->register_ugen(inUnitClassName, inAllocSize, inCtor, inDtor, inFlags);
         return true;
-    } catch (...) {
-        return false;
-    }
+    } catch (...) { return false; }
 }
 
-bool define_bufgen(const char* name, BufGenFunc func) {
+SCBool define_bufgen(const char* name, BufGenFunc func) {
     try {
         nova::sc_factory->register_bufgen(name, func);
         return true;
-    } catch (...) {
-        return false;
-    }
+    } catch (...) { return false; }
 }
 
-bool define_unitcmd(const char* unitClassName, const char* cmdName, UnitCmdFunc inFunc) {
+SCBool define_unitcmd(const char* unitClassName, const char* cmdName, UnitCmdFunc inFunc) {
     return nova::sc_factory->register_ugen_command_function(unitClassName, cmdName, inFunc);
 }
 
-bool define_plugincmd(const char* name, PlugInCmdFunc func, void* user_data) {
+SCBool define_unitcmd_ex(const char* unitClassName, const char* cmdName, UnitCmdFuncEx inFunc) {
+    return nova::sc_factory->register_ugen_command_function(unitClassName, cmdName, inFunc);
+}
+
+SCBool define_plugincmd(const char* name, PlugInCmdFunc func, void* user_data) {
     return nova::sc_factory->register_cmd_plugin(name, func, user_data);
 }
 
@@ -525,8 +520,10 @@ void done_action(int done_action, struct Unit* unit) {
 }
 
 int buf_alloc(SndBuf* buf, int channels, int frames, double samplerate) {
+    assert(buf != nullptr);
+
     try {
-        nova::sc_factory->allocate_buffer(buf, channels, frames, samplerate);
+        nova::sc_factory->allocate_buffer(*buf, channels, frames, samplerate);
         return kSCErr_None;
     } catch (std::exception const& e) {
         std::cout << e.what() << std::endl;
@@ -554,25 +551,57 @@ void send_node_reply(Node* node, int reply_id, const char* command_name, int arg
     nova::instance->send_node_reply(node->mID, reply_id, command_name, argument_count, values);
 }
 
-int do_asynchronous_command(
+SCErr do_asynchronous_command(
     World* inWorld, void* replyAddr, const char* cmdName, void* cmdData,
     AsyncStageFn stage2, // stage2 is non real time
     AsyncStageFn stage3, // stage3 is real time - completion msg performed if stage3 returns true
     AsyncStageFn stage4, // stage4 is non real time - sends done if stage4 returns true
-    AsyncFreeFn cleanup, int completionMsgSize, void* completionMsgData) {
+    AsyncFreeFn cleanup, int completionMsgSize, const void* completionMsgData) {
     nova::instance->do_asynchronous_command(inWorld, replyAddr, cmdName, cmdData, stage2, stage3, stage4, cleanup,
                                             completionMsgSize, completionMsgData);
     return 0;
 }
 
-bool send_message_from_RT(World* world, struct FifoMsg& msg) {
-    nova::instance->send_message_from_RT(world, msg);
+SCErr do_asynchronous_command_ex(
+    World* inWorld, void* replyAddr, const char* cmdName, void* cmdData,
+    AsyncStageFnEx stage2, // stage2 is non real time
+    AsyncStageFnEx stage3, // stage3 is real time - completion msg performed if stage3 returns true
+    AsyncStageFnEx stage4, // stage4 is non real time - sends done if stage4 returns true
+    AsyncFreeFn cleanup, int completionMsgSize, const void* completionMsgData) {
+    nova::instance->do_asynchronous_command(inWorld, replyAddr, cmdName, cmdData, stage2, stage3, stage4, cleanup,
+                                            completionMsgSize, completionMsgData);
+    return 0;
+}
+
+SCErr do_async_unit_command(
+    Unit* inUnit, void* replyAddr, const char* cmdName, void* cmdData,
+    AsyncUnitStageFn stage2, // stage2 is non real time
+    AsyncUnitStageFn stage3, // stage3 is real time - completion msg performed if stage3 returns true
+    AsyncUnitStageFn stage4, // stage4 is non real time - sends done if stage4 returns true
+    AsyncFreeFn cleanup, int completionMsgSize, const void* completionMsgData) {
+    nova::instance->do_async_unit_command(inUnit, replyAddr, cmdName, cmdData, stage2, stage3, stage4, cleanup,
+                                          completionMsgSize, completionMsgData);
+    return 0;
+}
+
+SCBool send_message_from_RT(World* world, struct FifoMsg* msg) {
+    nova::instance->send_message_from_RT(world, *msg);
     return true;
 }
 
-bool send_message_to_RT(World* world, struct FifoMsg& msg) {
-    nova::instance->send_message_to_RT(world, msg);
+SCBool send_message_to_RT(World* world, struct FifoMsg* msg) {
+    nova::instance->send_message_to_RT(world, *msg);
     return true;
+}
+
+// C API version that takes the SF_INFO by pointer
+SCErr sndfile_format_info_from_strings(SF_INFO* info, const char* header_format, const char* sample_format) {
+    assert(info != nullptr);
+#ifdef NO_LIBSNDFILE
+    return kSCErr_Failed;
+#else
+    return sndfileFormatInfoFromStrings(*info, header_format, sample_format);
+#endif
 }
 
 } /* extern "C" */
@@ -580,7 +609,10 @@ bool send_message_to_RT(World* world, struct FifoMsg& msg) {
 namespace nova {
 
 
-inline void initialize_rate(Rate& rate, double sample_rate, int blocksize) {
+void initialize_rate(Rate& rate, double sample_rate, int blocksize) {
+    assert(sample_rate > 0);
+    assert(blocksize > 0);
+
     rate.mSampleRate = sample_rate;
     rate.mSampleDur = 1. / sample_rate;
     rate.mRadiansPerSample = 2 * boost::math::constants::pi<double>() / sample_rate;
@@ -600,8 +632,8 @@ inline void initialize_rate(Rate& rate, double sample_rate, int blocksize) {
 }
 
 
-void sc_plugin_interface::initialize(server_arguments const& args, float* control_busses) {
-    const bool nrt_mode = args.non_rt;
+void sc_plugin_interface::initialize(ServerProgramOptions const& args, float* control_busses) {
+    const bool rt_mode = args.mRealTime;
 
     done_nodes.reserve(64);
     pause_nodes.reserve(16);
@@ -614,6 +646,7 @@ void sc_plugin_interface::initialize(server_arguments const& args, float* contro
     sc_interface.fDefineBufGen = &define_bufgen;
     sc_interface.fDefinePlugInCmd = &define_plugincmd;
     sc_interface.fDefineUnitCmd = &define_unitcmd;
+    sc_interface.fDefineUnitCmdEx = &define_unitcmd_ex;
 
     /* interface functions */
     sc_interface.fNodeEnd = &node_end;
@@ -625,11 +658,7 @@ void sc_plugin_interface::initialize(server_arguments const& args, float* contro
     sc_interface.fSendMsgToRT = &send_message_to_RT;
 
     /* sndfile functions */
-#ifdef NO_LIBSNDFILE
-    sc_interface.fSndFileFormatInfoFromStrings = nullptr;
-#else
-    sc_interface.fSndFileFormatInfoFromStrings = &sndfileFormatInfoFromStrings;
-#endif
+    sc_interface.fSndFileFormatInfoFromStrings = &sndfile_format_info_from_strings;
 
     /* wave tables */
     sc_interface.mSine = gSine;
@@ -638,7 +667,7 @@ void sc_plugin_interface::initialize(server_arguments const& args, float* contro
     sc_interface.mSineWavetable = gSineWavetable;
 
     /* memory allocation */
-    if (!nrt_mode) {
+    if (rt_mode) {
         sc_interface.fRTAlloc = &rt_alloc;
         sc_interface.fRTRealloc = &rt_realloc;
         sc_interface.fRTFree = &rt_free;
@@ -680,51 +709,54 @@ void sc_plugin_interface::initialize(server_arguments const& args, float* contro
 
     /* osc plugins */
     sc_interface.fDoAsynchronousCommand = &do_asynchronous_command;
+    sc_interface.fDoAsynchronousCommandEx = &do_asynchronous_command_ex;
+    sc_interface.fDoAsyncUnitCommand = &do_async_unit_command;
+
+    world.ft = &sc_interface;
 
     /* initialize world */
     /* control busses */
     world.mControlBus = control_busses;
-    world.mNumControlBusChannels = args.control_busses;
-    world.mControlBusTouched = new int32[args.control_busses];
-    std::fill(world.mControlBusTouched, world.mControlBusTouched + args.control_busses, -1);
+    world.mNumControlBusChannels = args.mNumControlBusChannels;
+    world.mControlBusTouched = new int32[args.mNumControlBusChannels];
+    std::fill_n(world.mControlBusTouched, args.mNumControlBusChannels, -1);
+    world.mControlBusLock = new spin_lock();
 
     /* audio busses */
-    audio_busses.initialize(args.audio_busses, args.blocksize);
+    audio_busses.initialize(args.mNumAudioBusChannels, args.mBufLength);
 
     world.mAudioBus = audio_busses.buffers;
-    world.mNumAudioBusChannels = args.audio_busses;
-    world.mAudioBusTouched = new int32[args.audio_busses];
+    world.mNumAudioBusChannels = args.mNumAudioBusChannels;
+    world.mAudioBusTouched = new int32[args.mNumAudioBusChannels];
+    std::fill_n(world.mAudioBusTouched, args.mNumAudioBusChannels, -1);
     world.mAudioBusLocks = audio_busses.locks;
-    world.mControlBusLock = new spin_lock();
-    std::fill(world.mAudioBusTouched, world.mAudioBusTouched + args.audio_busses, -1);
 
     /* audio buffers */
-    world.mNumSndBufs = args.buffers;
-    world.mSndBufs = new SndBuf[world.mNumSndBufs];
-    world.mSndBufsNonRealTimeMirror = new SndBuf[world.mNumSndBufs];
-    world.mSndBufUpdates = new SndBufUpdates[world.mNumSndBufs];
-    memset(world.mSndBufs, 0, world.mNumSndBufs * sizeof(SndBuf));
-    memset(world.mSndBufsNonRealTimeMirror, 0, world.mNumSndBufs * sizeof(SndBuf));
-    memset(world.mSndBufUpdates, 0, world.mNumSndBufs * sizeof(SndBufUpdates));
+    world.mNumSndBufs = args.mNumBuffers;
+    world.mSndBufs = new SndBuf[world.mNumSndBufs] {}; // zero-initialize
+    world.mSndBufsNonRealTimeMirror = new SndBuf[world.mNumSndBufs] {}; // zero-initialize
+    world.mSndBufUpdates = new SndBufUpdates[world.mNumSndBufs] {}; // zero-initialize
     world.mBufCounter = 0;
 
-    async_buffer_guards.reset(new std::mutex[world.mNumSndBufs]);
-
     /* audio settings */
-    world.mBufLength = args.blocksize;
-    world.mSampleRate = args.samplerate;
+    world.mBufLength = args.mBufLength;
+    world.mSampleRate = args.mPreferredSampleRate;
 
-    initialize_rate(world.mFullRate, args.samplerate, args.blocksize);
-    initialize_rate(world.mBufRate, double(args.samplerate) / args.blocksize, 1);
+    // NOTE: mPreferredSampleRate might be 0 (= use default) or not be supported by audio driver.
+    // In that case, the audio backend will call reset_sampling_rate() with the actual sample rate.
+    if (world.mSampleRate > 0) {
+        initialize_rate(world.mFullRate, world.mSampleRate, world.mBufLength);
+        initialize_rate(world.mBufRate, world.mSampleRate / (double)world.mBufLength, 1);
+    }
 
-    world.mNumInputs = args.input_channels;
-    world.mNumOutputs = args.output_channels;
+    world.mNumInputs = args.mNumInputBusChannels;
+    world.mNumOutputs = args.mNumOutputBusChannels;
 
-    world.mRealTime = !args.non_rt;
-    world.mVerbosity = args.verbosity;
+    world.mRealTime = args.mRealTime;
+    world.mVerbosity = args.mVerbosity;
 
     /* rngs */
-    world.mNumRGens = args.rng_count;
+    world.mNumRGens = args.mNumRGens;
     world.mRGen = new RGen[world.mNumRGens];
     std::vector<std::uint32_t> seeds(world.mNumRGens);
 
@@ -746,6 +778,7 @@ void sc_plugin_interface::initialize(server_arguments const& args, float* contro
 }
 
 void sc_plugin_interface::reset_sampling_rate(int sr) {
+    assert(sr > 0);
     world.mSampleRate = sr;
 
     initialize_rate(world.mFullRate, sr, world.mBufLength);
@@ -753,7 +786,7 @@ void sc_plugin_interface::reset_sampling_rate(int sr) {
 }
 
 
-void sc_done_action_handler::apply_done_actions(void) {
+void sc_done_action_handler::apply_done_actions() {
     for (server_node* node : done_nodes)
         instance->free_node(node);
     done_nodes.clear();
@@ -775,7 +808,7 @@ void sc_done_action_handler::apply_done_actions(void) {
     freeAll_nodes.clear();
 }
 
-sc_plugin_interface::~sc_plugin_interface(void) {
+sc_plugin_interface::~sc_plugin_interface() {
     delete[] world.mAudioBusTouched;
     delete[] world.mControlBusTouched;
     delete[] world.mSndBufs;
@@ -797,32 +830,32 @@ sample* allocate_buffer(size_t samples) {
 
 inline int32 bufmask(int32 x) { return (1 << (31 - CLZ(x))) - 1; }
 
-inline void sndbuf_init(SndBuf* buf) {
-    buf->samplerate = 0;
-    buf->sampledur = 0;
-    buf->data = nullptr;
-    buf->channels = 0;
-    buf->samples = 0;
-    buf->frames = 0;
-    buf->mask = 0;
-    buf->mask1 = 0;
-    buf->coord = 0;
-    buf->sndfile = nullptr;
-    buf->isLocal = false;
+inline void sndbuf_init(SndBuf& buf) {
+    buf.samplerate = 0;
+    buf.sampledur = 0;
+    buf.data = nullptr;
+    buf.channels = 0;
+    buf.samples = 0;
+    buf.frames = 0;
+    buf.mask = 0;
+    buf.mask1 = 0;
+    buf.coord = 0;
+    buf.sndfile = nullptr;
+    buf.isLocal = false;
 }
 
-inline void sndbuf_copy(SndBuf* dest, const SndBuf* src) {
-    dest->samplerate = src->samplerate;
-    dest->sampledur = src->sampledur;
-    dest->data = src->data;
-    dest->channels = src->channels;
-    dest->samples = src->samples;
-    dest->frames = src->frames;
-    dest->mask = src->mask;
-    dest->mask1 = src->mask1;
-    dest->coord = src->coord;
-    dest->sndfile = src->sndfile;
-    dest->isLocal = src->isLocal;
+inline void sndbuf_copy(SndBuf& dest, const SndBuf& src) {
+    dest.samplerate = src.samplerate;
+    dest.sampledur = src.sampledur;
+    dest.data = src.data;
+    dest.channels = src.channels;
+    dest.samples = src.samples;
+    dest.frames = src.frames;
+    dest.mask = src.mask;
+    dest.mask1 = src.mask1;
+    dest.coord = src.coord;
+    dest.sndfile = src.sndfile;
+    dest.isLocal = src.isLocal;
 }
 
 static inline size_t compute_remaining_samples(size_t frames_per_read, size_t already_read, size_t total_frames) {
@@ -832,6 +865,7 @@ static inline size_t compute_remaining_samples(size_t frames_per_read, size_t al
     return remain;
 }
 
+#ifndef NO_LIBSNDFILE
 void read_channel(SndfileHandle& sf, uint32_t channel_count, const uint32_t* channel_data, uint32 total_frames,
                   sample* data) {
     const unsigned int frames_per_read = 1024;
@@ -841,7 +875,7 @@ void read_channel(SndfileHandle& sf, uint32_t channel_count, const uint32_t* cha
         // fast-path for single-channel read
         for (size_t i = 0; i < total_frames; i += frames_per_read) {
             int remaining_samples = compute_remaining_samples(frames_per_read, i, total_frames);
-            size_t read = sf.readf(read_frame.c_array(), remaining_samples);
+            size_t read = sf.readf(read_frame.data(), remaining_samples);
 
             size_t channel_mapping = channel_data[0];
             for (size_t frame = 0; frame != read; ++frame) {
@@ -852,7 +886,7 @@ void read_channel(SndfileHandle& sf, uint32_t channel_count, const uint32_t* cha
     } else {
         for (size_t i = 0; i < total_frames; i += frames_per_read) {
             int remaining_samples = compute_remaining_samples(frames_per_read, i, total_frames);
-            size_t read = sf.readf(read_frame.c_array(), remaining_samples);
+            size_t read = sf.readf(read_frame.data(), remaining_samples);
 
             for (size_t frame = 0; frame != read; ++frame) {
                 for (size_t c = 0; c != channel_count; ++c) {
@@ -864,10 +898,11 @@ void read_channel(SndfileHandle& sf, uint32_t channel_count, const uint32_t* cha
         }
     }
 }
+#endif
 
 } /* namespace */
 
-void sc_plugin_interface::allocate_buffer(SndBuf* buf, uint32_t frames, uint32_t channels, double samplerate) {
+void sc_plugin_interface::allocate_buffer(SndBuf& buf, uint32_t frames, uint32_t channels, double samplerate) {
     const uint32_t samples = frames * channels;
     if (samples == 0)
         throw std::runtime_error("invalid buffer size");
@@ -876,24 +911,25 @@ void sc_plugin_interface::allocate_buffer(SndBuf* buf, uint32_t frames, uint32_t
     if (data == nullptr)
         throw std::runtime_error("could not allocate memory");
 
-    buf->data = data;
-    buf->channels = channels;
-    buf->frames = frames;
-    buf->samples = samples;
-    buf->mask = bufmask(samples); /* for delay lines */
-    buf->mask1 = buf->mask - 1; /* for oscillators */
-    buf->samplerate = samplerate;
-    buf->sampledur = 1.0 / samplerate;
-    buf->isLocal = false;
+    buf.data = data;
+    buf.channels = channels;
+    buf.frames = frames;
+    buf.samples = samples;
+    buf.mask = bufmask(samples); /* for delay lines */
+    buf.mask1 = buf.mask - 1; /* for oscillators */
+    buf.samplerate = samplerate;
+    buf.sampledur = 1.0 / samplerate;
+    buf.isLocal = false;
 }
 
-SndBuf* sc_plugin_interface::allocate_buffer(uint32_t index, uint32_t frames, uint32_t channels) {
-    SndBuf* buf = World_GetNRTBuf(&world, index);
-    allocate_buffer(buf, frames, channels, world.mFullRate.mSampleRate);
+SndBuf* sc_plugin_interface::allocate_buffer(uint32_t index, uint32_t frames, uint32_t channels, double samplerate) {
+    SndBuf* buf = get_nrt_buffer(index);
+    allocate_buffer(*buf, frames, channels, samplerate);
     return buf;
 }
 
-void sc_plugin_interface::buffer_read_alloc(uint32_t index, const char* filename, uint32_t start, uint32_t frames) {
+void sc_plugin_interface::buffer_alloc_read(uint32_t index, const char* filename, uint32_t start, int32_t frames) {
+#ifndef NO_LIBSNDFILE
     auto f = makeSndfileHandle(filename);
     if (f.rawHandle() == nullptr)
         throw std::runtime_error(f.strError());
@@ -903,23 +939,27 @@ void sc_plugin_interface::buffer_read_alloc(uint32_t index, const char* filename
     if (start > sf_frames)
         start = sf_frames;
 
-    if (frames == 0 || frames > sf_frames - start)
+    if (frames <= 0 || frames > sf_frames - start)
         frames = sf_frames - start;
 
-    SndBuf* buf = World_GetNRTBuf(&world, index);
-    allocate_buffer(buf, frames, f.channels(), f.samplerate());
+    SndBuf* buf = get_nrt_buffer(index);
+    allocate_buffer(*buf, frames, f.channels(), f.samplerate());
 
     f.seek(start, SEEK_SET);
     f.readf(buf->data, frames);
+#else
+    throw std::runtime_error("cannot read buffer as supernova was compiled without libsndfile; buffer not allocated");
+#endif
 }
 
 
 void sc_plugin_interface::buffer_alloc_read_channels(uint32_t index, const char* filename, uint32_t start,
-                                                     uint32_t frames, uint32_t channel_count,
+                                                     int32_t frames, uint32_t channel_count,
                                                      const uint32_t* channel_data) {
+#ifndef NO_LIBSNDFILE
     // If no channel argument provided we read all channels.
     if (channel_count == 0) {
-        buffer_read_alloc(index, filename, start, frames);
+        buffer_alloc_read(index, filename, start, frames);
         return;
     }
 
@@ -937,89 +977,138 @@ void sc_plugin_interface::buffer_alloc_read_channels(uint32_t index, const char*
     if (start > sf_frames)
         start = sf_frames;
 
-    if (frames == 0 || frames > sf_frames - start)
+    if (frames <= 0 || frames > sf_frames - start)
         frames = sf_frames - start;
 
-    SndBuf* buf = World_GetNRTBuf(&world, index);
-    allocate_buffer(buf, frames, channel_count, f.samplerate());
+    SndBuf* buf = get_nrt_buffer(index);
+    allocate_buffer(*buf, frames, channel_count, f.samplerate());
 
     f.seek(start, SEEK_SET);
     read_channel(f, channel_count, channel_data, frames, buf->data);
+#else
+    throw std::runtime_error(
+        "cannot read channel(s) as supernova was compiled without libsndfile; buffer not allocated");
+#endif
 }
 
 
 void sc_plugin_interface::buffer_write(uint32_t index, const char* filename, const char* header_format,
-                                       const char* sample_format, uint32_t start, uint32_t frames, bool leave_open) {
-    SndBuf* buf = World_GetNRTBuf(&world, index);
+                                       const char* sample_format, uint32_t start, int32_t frames, bool leave_open) {
+#ifndef NO_LIBSNDFILE
+    SndBuf* buf = get_nrt_buffer(index);
+    if (buf->data == nullptr)
+        throw std::runtime_error("buffer not allocated");
+    assert(buf->frames > 0);
+
+    if (frames < 0)
+        frames = buf->frames;
+
+    if (start > buf->frames)
+        throw std::runtime_error("buffer start frame out of range!");
+
+    const uint32_t frames_to_write = std::min<uint32_t>(buf->frames - start, frames);
+    if (frames_to_write == 0)
+        return; // nothing to do
+
     int format = headerFormatFromString(header_format) | sampleFormatFromString(sample_format);
 
     auto sf = makeSndfileHandle(filename, SFM_WRITE, format, buf->channels, buf->samplerate);
-
     if (sf.rawHandle() == nullptr)
         throw std::runtime_error(sf.strError());
 
-    if (frames == 0xffffffff)
-        frames = buf->frames;
+    // choose clipping rather than wraparound for integer-format files
+    sf.command(SFC_SET_CLIPPING, nullptr, SF_TRUE);
 
-    const uint32_t remain = uint32_t(buf->frames) > start ? buf->frames - start : 0;
-    const uint32_t frames_to_write = std::min(remain, frames);
-
-    if (frames_to_write)
-        sf.writef(buf->data + start * buf->channels, frames_to_write);
+    sf.writef(buf->data + start * buf->channels, frames_to_write);
 
     if (leave_open && !buf->sndfile)
         buf->sndfile = sf.takeOwnership();
+    else
+        buf->sndfile = nullptr;
+#else
+    throw std::runtime_error("cannot write to buffer as supernova was compiled without libsndfile");
+#endif
 }
 
-static void buffer_read_verify(SndfileHandle& sf, size_t min_length, size_t samplerate, bool check_samplerate) {
-    if (sf.rawHandle() == nullptr)
-        throw std::runtime_error(sf.strError());
-    if (sf.frames() < min_length)
-        throw std::runtime_error("no more frames to read");
-
-    if (check_samplerate && (sf.samplerate() != samplerate))
-        throw std::runtime_error("sample rate mismatch");
-}
-
-void sc_plugin_interface::buffer_read(uint32_t index, const char* filename, uint32_t start_file, uint32_t frames,
+void sc_plugin_interface::buffer_read(uint32_t index, const char* filename, uint32_t start_file, int32_t frames,
                                       uint32_t start_buffer, bool leave_open) {
-    SndBuf* buf = World_GetNRTBuf(&world, index);
+#ifndef NO_LIBSNDFILE
+    SndBuf* buf = get_nrt_buffer(index);
+    if (buf->frames == 0)
+        throw std::runtime_error("buffer not allocated");
+    assert(buf->frames > 0);
 
-    if (uint32_t(buf->frames) < start_buffer)
-        throw std::runtime_error("buffer already full");
+    if (frames < 0)
+        frames = buf->frames;
+
+    if (start_buffer > buf->frames)
+        throw std::runtime_error("buffer start frame out of range!");
 
     auto sf = makeSndfileHandle(filename, SFM_READ);
-    buffer_read_verify(sf, start_file, buf->samplerate, !leave_open);
+    if (sf.rawHandle() == nullptr)
+        throw std::runtime_error(sf.strError());
 
+    // The Server command reference does not say anything about the channel count,
+    // so we just follow the behavior of scsynth, see BufReadCmd in SC_SequencedCommand.cpp.
     if (sf.channels() != buf->channels)
         throw std::runtime_error("channel count mismatch");
 
+    if (start_file > sf.frames())
+        throw std::runtime_error("file start frame out of range");
+
+    // The Server command reference does not say anything about the sample rate.
+    // Let's enforce matching sample rates, but only if the Buffer is not used for disk I/O.
+    if (!leave_open && sf.samplerate() != buf->samplerate)
+        throw std::runtime_error("sample rate mismatch");
+
     const uint32_t buffer_remain = buf->frames - start_buffer;
     const uint32_t file_remain = sf.frames() - start_file;
-    const uint32_t frames_to_read = std::min(frames, std::min(buffer_remain, file_remain));
+    const uint32_t frames_to_read = std::min<uint32_t>(frames, std::min(buffer_remain, file_remain));
 
     sf.seek(start_file, SEEK_SET);
     sf.readf(buf->data + start_buffer * buf->channels, frames_to_read);
 
     if (leave_open)
         buf->sndfile = sf.takeOwnership();
+    else
+        buf->sndfile = nullptr;
+#else
+    throw std::runtime_error("cannot read buffer as supernova was compiled without libsndfile");
+#endif
 }
 
-void sc_plugin_interface::buffer_read_channel(uint32_t index, const char* filename, uint32_t start_file,
-                                              uint32_t frames, uint32_t start_buffer, bool leave_open,
-                                              uint32_t channel_count, const uint32_t* channel_data) {
-    SndBuf* buf = World_GetNRTBuf(&world, index);
+void sc_plugin_interface::buffer_read_channel(uint32_t index, const char* filename, uint32_t start_file, int32_t frames,
+                                              uint32_t start_buffer, bool leave_open, uint32_t channel_count,
+                                              const uint32_t* channel_data) {
+#ifndef NO_LIBSNDFILE
+    SndBuf* buf = get_nrt_buffer(index);
+    if (buf->frames == 0)
+        throw std::runtime_error("buffer not allocated");
+    assert(buf->frames > 0);
+
+    if (frames < 0)
+        frames = buf->frames;
+
+    if (start_buffer > buf->frames)
+        throw std::runtime_error("buffer start frame out of range!");
 
     if (channel_count != uint32_t(buf->channels))
         throw std::runtime_error("channel count mismatch");
-
-    if (uint32_t(buf->frames) >= start_buffer)
-        throw std::runtime_error("buffer already full");
+    assert(channel_count != 0); // Buffer cannot be empty, see above
 
     auto sf = makeSndfileHandle(filename, SFM_READ);
-    buffer_read_verify(sf, start_file, buf->samplerate, !leave_open);
+    if (sf.rawHandle() == nullptr)
+        throw std::runtime_error(sf.strError());
 
-    uint32_t sf_channels = uint32_t(sf.channels());
+    if (start_file > sf.frames())
+        throw std::runtime_error("file start frame out of range");
+
+    // The Server command reference does not say anything about the sample rate.
+    // Let's enforce matching sample rates, but only if the Buffer is not used for disk I/O.
+    if (!leave_open && sf.samplerate() != buf->samplerate)
+        throw std::runtime_error("sample rate mismatch");
+
+    uint32_t sf_channels = static_cast<uint32_t>(sf.channels());
     const uint32_t* max_chan = std::max_element(channel_data, channel_data + channel_count);
     if (*max_chan >= sf_channels)
         throw std::runtime_error("channel count mismatch");
@@ -1027,27 +1116,33 @@ void sc_plugin_interface::buffer_read_channel(uint32_t index, const char* filena
     const uint32_t buffer_remain = buf->frames - start_buffer;
     const uint32_t file_remain = sf.frames() - start_file;
 
-    const uint32_t frames_to_read = std::min(frames, std::min(buffer_remain, file_remain));
+    const uint32_t frames_to_read = std::min<uint32_t>(frames, std::min(buffer_remain, file_remain));
 
     sf.seek(start_file, SEEK_SET);
-    read_channel(sf, channel_count, channel_data, frames_to_read, buf->data);
+    read_channel(sf, channel_count, channel_data, frames_to_read, buf->data + start_buffer * buf->channels);
 
     if (leave_open)
         buf->sndfile = sf.takeOwnership();
+    else
+        buf->sndfile = nullptr;
+#else
+    throw std::runtime_error("cannot read buffer channel as supernova was compiled without libsndfile");
+#endif
 }
 
 void sc_plugin_interface::buffer_close(uint32_t index) {
-    SndBuf* buf = World_GetNRTBuf(&world, index);
-
+    SndBuf* buf = get_nrt_buffer(index);
+#ifndef NO_LIBSNDFILE
     if (buf->sndfile == nullptr)
         return;
     sf_close(GETSNDFILE(buf));
+#endif
     buf->sndfile = nullptr;
 }
 
 
 void sc_plugin_interface::buffer_zero(uint32_t index) {
-    SndBuf* buf = World_GetNRTBuf(&world, index);
+    SndBuf* buf = get_nrt_buffer(index);
 
     uint32_t length = buf->frames * buf->channels;
 
@@ -1058,21 +1153,24 @@ void sc_plugin_interface::buffer_zero(uint32_t index) {
     zerovec(buf->data + unrolled, remain);
 }
 
-sample* sc_plugin_interface::buffer_generate(uint32_t buffer_index, const char* cmd_name, struct sc_msg_iter& msg) {
+sample* sc_plugin_interface::buffer_generate(uint32_t buffer_index, const char* cmd_name, sc_msg_iter& msg) {
     return sc_factory->run_bufgen(&world, cmd_name, buffer_index, &msg);
 }
 
 void sc_plugin_interface::buffer_sync(uint32_t index) noexcept {
-    sndbuf_copy(world.mSndBufs + index, world.mSndBufsNonRealTimeMirror + index);
+    if (index >= world.mNumSndBufs)
+        index = 0; // for compatibility with get_buffer() and get_nrt_buffer()
+    sndbuf_copy(world.mSndBufs[index], world.mSndBufsNonRealTimeMirror[index]);
     increment_write_updates(index);
 }
 
-void sc_plugin_interface::free_buffer(uint32_t index) {
-    SndBuf* buf = world.mSndBufsNonRealTimeMirror + index;
+void sc_plugin_interface::buffer_free(uint32_t index) {
+    SndBuf* buf = get_nrt_buffer(index);
+#ifndef NO_LIBSNDFILE
     if (buf->sndfile)
         sf_close(GETSNDFILE(buf));
-
-    sndbuf_init(buf);
+#endif
+    sndbuf_init(*buf);
 }
 
 } /* namespace nova */

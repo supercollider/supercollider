@@ -20,11 +20,9 @@
 
 #include <atomic>
 
-#include "buffer_manager.hpp"
 #include "memory_pool.hpp"
 #include "node_graph.hpp"
 #include "../sc/sc_osc_handler.hpp"
-#include "server_args.hpp"
 #include "server_scheduler.hpp"
 #include "synth_factory.hpp"
 #include "../sc/sc_ugen_factory.hpp"
@@ -41,12 +39,13 @@
 
 #include "../../scsynth/SC_TimeDLL.hpp"
 #include "../../scsynth/SC_Time.hpp"
+
 namespace nova {
 
 struct realtime_engine_functor {
-    static inline void sync_clock(void);
-    static void init_thread(void);
-    static inline void run_tick(void);
+    static inline void sync_clock();
+    static void init_thread();
+    static inline void run_tick();
     static void log_(const char*);
     static void log_printf_(const char*, ...);
 };
@@ -58,25 +57,33 @@ extern class nova_server* instance;
  *  the system_callback uses an internal memory pool for real-time safe
  *  memory management. objects are only allowed to be allocated from
  *  the real-time thread.
+ *
+ *  static_pooled_class declares its own new and delete operators
+ *  which are inherited by all child classes. This means that any
+ *  instance of system_callback that is allocated with a new-expression
+ *  is actually allocated from the static memory pool. Similarly,
+ *  if an instance is destroyed with a delete-expression, it is
+ *  returned to the memory pool.
  * */
 
 class system_callback : public static_pooled_class<system_callback, 1 << 20, /* 1mb pool of realtime memory */
                                                    false, 5> {
 public:
-    virtual ~system_callback(void) = default;
+    virtual ~system_callback() = default;
 
-    virtual void run(void) = 0;
+    virtual void run() = 0;
 };
 
-/** system_callback to delete object in the system thread. useful to avoid hitting the memory allocator
- *  from within the real-time threads
+/** system_callback to delete object in the system thread.
+ *  useful to avoid hitting the memory allocator from within the real-time threads
+ *  @see system_callback for more details.
  */
 template <typename T> class delete_callback : public system_callback {
 public:
     delete_callback(T* ptr): ptr_(ptr) {}
 
 private:
-    virtual void run(void) override { delete ptr_; }
+    void run() override { delete ptr_; }
 
     const T* const ptr_;
 };
@@ -88,12 +95,13 @@ private:
  *
  * */
 struct thread_init_functor {
-    thread_init_functor(bool real_time): rt(real_time) {}
+    thread_init_functor(bool real_time, bool pin_threads): rt(real_time), pin(pin_threads) {}
 
     void operator()(int thread_index);
 
 private:
     const bool rt;
+    const bool pin;
 };
 
 struct io_thread_init_functor {
@@ -117,22 +125,22 @@ class nova_server : public asynchronous_log_thread,
                     public scheduler<thread_init_functor>,
                     public detail::audio_backend,
                     public synth_factory,
-                    public buffer_manager,
                     public sc_osc_handler {
 public:
     SC_TimeDLL mDLL;
     bool use_system_clock;
     bool non_rt;
+    bool pin_threads;
     double smooth_samplerate;
 
     typedef detail::audio_backend audio_backend;
 
     /* main nova_server function */
-    nova_server(server_arguments const& args);
+    nova_server(ServerProgramOptions const& args);
 
-    ~nova_server(void);
+    ~nova_server();
 
-    void prepare_backend(void);
+    void prepare_backend();
 
     /* @{ */
     /** io interpreter */
@@ -145,21 +153,21 @@ public:
      */
     void add_system_callback(system_callback* cb) { system_interpreter.add_callback(cb); }
 
-    void run(void) {
+    void run() {
         start_dsp_threads();
         system_interpreter.run();
     }
 
     void prepare_to_terminate() { server_shared_memory_creator::disconnect(); }
 
-    void terminate(void) {
+    void terminate() {
         system_interpreter.terminate();
         quit_requested_ = true;
     }
     /* @} */
 
     /** non-rt synthesis */
-    void run_nonrt_synthesis(server_arguments const& arguments);
+    void run_nonrt_synthesis(ServerProgramOptions const& args);
 
 public:
     /* @{ */
@@ -188,11 +196,19 @@ public:
 
     void cpu_load(float& peak, float& average) const { audio_backend::get_cpuload(peak, average); }
 
-    void increment_logical_time(void) { sc_osc_handler::increment_logical_time(time_per_tick); }
+    void increment_logical_time() { sc_osc_handler::increment_logical_time(time_per_tick); }
+
+    /** update the logical time based on the current buffer counter. This is used in NRT synthesis
+     *  instead of \c increment_logical_time() to avoid cumulative errors. */
+    void update_logical_time() {
+        auto& world = sc_factory->world;
+        auto next = time_tag::from_seconds((double)world.mBufCounter * world.mBufLength / world.mSampleRate);
+        set_last_now(now, next);
+    }
 
     void set_last_now(time_tag const& lasts, time_tag const& nows) { sc_osc_handler::set_last_now(lasts, nows); }
 
-    void compensate_latency(void) {
+    void compensate_latency() {
         sc_osc_handler::add_last_now(
             time_tag::from_samples(audio_backend::get_latency(), audio_backend::get_samplerate()));
     }
@@ -209,29 +225,27 @@ public:
         compute_audio();
     }
 
-    void rebuild_dsp_queue(void);
+    void rebuild_dsp_queue();
 
-    void request_dsp_queue_update(void) { dsp_queue_dirty = true; }
+    void request_dsp_queue_update() { dsp_queue_dirty = true; }
 
     bool quit_requested() { return quit_requested_.load(); }
 
 private:
     void perform_node_add(server_node* node, node_position_constraint const& constraints, bool update_dsp_queue);
     void finalize_node(server_node& node);
-    std::atomic<bool> quit_requested_ = { false };
+    std::atomic<bool> quit_requested_ { false };
     bool dsp_queue_dirty = false;
 
     callback_interpreter<system_callback, false> system_interpreter; // rt to system thread
     threaded_callback_interpreter<system_callback, io_thread_init_functor> io_interpreter; // for network IO
 };
 
-inline void run_scheduler_tick(void) {
+inline void run_scheduler_tick() {
     const int blocksize = sc_factory->world.mBufLength;
-    // FIXME/TODO
-    // server may have fewer input channels than sc_factory
-    const int input_channels = instance->audio_backend::get_input_count();
+    const int input_channels = sc_factory->world.mNumInputs;
     const int output_channels = sc_factory->world.mNumOutputs;
-    const int buf_counter = ++sc_factory->world.mBufCounter;
+    const int buf_counter = sc_factory->world.mBufCounter;
 
     /* touch all input buffers */
     for (int channel = 0; channel != input_channels; ++channel)
@@ -244,9 +258,11 @@ inline void run_scheduler_tick(void) {
         if (sc_factory->world.mAudioBusTouched[channel] != buf_counter)
             zerovec(sc_factory->world.mAudioBus + blocksize * channel, blocksize);
     }
+
+    sc_factory->world.mBufCounter++;
 }
 
-inline void realtime_engine_functor::sync_clock(void) {
+inline void realtime_engine_functor::sync_clock() {
     if (instance->use_system_clock) {
         double nows = (uint64)(OSCTime(std::chrono::system_clock::now())) * kOSCtoSecs;
         instance->mDLL.Reset(sc_factory->world.mSampleRate, sc_factory->world.mBufLength, SC_TIME_DLL_BW, nows);
@@ -261,7 +277,7 @@ inline void realtime_engine_functor::sync_clock(void) {
 }
 
 
-inline void realtime_engine_functor::run_tick(void) {
+inline void realtime_engine_functor::run_tick() {
     /* // debug timedll
     static int count = 0;
     if(count >= 44100/64){
@@ -275,8 +291,6 @@ inline void realtime_engine_functor::run_tick(void) {
     run_scheduler_tick();
 
     if (instance->use_system_clock) {
-        // time_tag nows =
-        // time_tag::from_ptime(boost::date_time::microsec_clock<boost::posix_time::ptime>::universal_time());
         double nows = (uint64)(OSCTime(std::chrono::system_clock::now())) * kOSCtoSecs;
         instance->mDLL.Update(nows);
         time_tag oscTime = time_tag((uint64)((instance->mDLL.PeriodTime()) * kSecondsToOSCunits + .5));

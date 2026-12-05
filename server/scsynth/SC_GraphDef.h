@@ -22,7 +22,9 @@
 
 #include "SC_SynthDef.h"
 #include "HashTable.h"
-#include <boost/filesystem/path.hpp> // path
+#include <filesystem>
+
+struct World;
 
 struct ParamSpec {
     int32 mName[kSCNameLen];
@@ -34,10 +36,14 @@ struct ParamSpec {
 typedef HashTable<ParamSpec, Malloc> ParamSpecTable;
 
 /** \note Relevant scsynth code: `GraphDef_Read(World *, char*&, GraphDef*, int32)`
- *  \note Relevant supernova code: `sc_synthdef::prepare(void)`
+ *  \note Relevant supernova code: `sc_synthdef::prepare()`
  */
 struct GraphDef {
     NodeDef mNodeDef;
+
+    struct GraphDef* mNext;
+
+    int32 mRefCount;
 
     uint32 mNumControls;
     uint32 mNumAudioControls;
@@ -53,29 +59,35 @@ struct GraphDef {
 
     struct UnitSpec* mUnitSpecs;
 
-    size_t mWiresAllocSize, mUnitsAllocSize, mCalcUnitsAllocSize;
-    size_t mControlAllocSize, mMapControlsAllocSize, mMapControlRatesAllocSize, mAudioMapBusOffsetSize;
-
     uint32 mNumParamSpecs;
     ParamSpec* mParamSpecs;
     ParamSpecTable* mParamSpecTable;
 
-    int mRefCount;
-    struct GraphDef* mNext;
+    int32 mBlockSize;
+    uint32 mBlockSizeIndex;
 
-    struct GraphDef* mOriginal;
+    float32 mResampleFactor;
+    uint32 mResampleIndex;
+
+    // a quick way for a Synth to know whether it might need to resample or reblock.
+    bool mMaybeResampleOrReblock;
+
+    uint32 mNumLocalSndBufs;
+
+    uint32 mNumLocalAudioBusChannels;
+    uint32 mNumLocalControlBusChannels;
 
     uint32 mNumVariants;
     struct GraphDef* mVariants;
+    struct GraphDef* mOriginal;
 };
-typedef struct GraphDef GraphDef;
 
-GraphDef* GraphDef_Recv(World* inWorld, char* buffer, GraphDef* inList);
-GraphDef* GraphDef_Load(struct World* inWorld, const boost::filesystem::path& path, GraphDef* inList);
-GraphDef* GraphDef_LoadDir(struct World* inWorld, const boost::filesystem::path& path, GraphDef* inList);
+GraphDef* GraphDef_Recv(World* inWorld, const char* buffer, size_t size, GraphDef* inList);
+GraphDef* GraphDef_Load(World* inWorld, const std::filesystem::path& path, GraphDef* inList);
+GraphDef* GraphDef_LoadDir(World* inWorld, const std::filesystem::path& path, GraphDef* inList);
 GraphDef* GraphDef_LoadGlob(World* inWorld, const char* pattern, GraphDef* inList);
 SCErr GraphDef_Remove(World* inWorld, int32* inName);
-SCErr GraphDef_DeleteMsg(struct World* inWorld, GraphDef* inDef);
+SCErr GraphDef_Release(World* inWorld, GraphDef* inGraphDef);
 void GraphDef_Dump(GraphDef* inGraphDef);
 int32 GetHash(ParamSpec* inParamSpec);
 int32* GetKey(ParamSpec* inParamSpec);

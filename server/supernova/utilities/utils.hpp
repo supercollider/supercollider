@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cassert>
 
@@ -26,7 +27,6 @@
 #include <boost/checked_delete.hpp>
 #include <boost/intrusive_ptr.hpp>
 #include <boost/noncopyable.hpp>
-#include <boost/detail/atomic_count.hpp>
 
 #include "branch_hints.hpp"
 
@@ -41,14 +41,7 @@ namespace nova {
 using boost::intrusive_ptr;
 
 /* some basic math functions */
-inline bool ispoweroftwo(int i) { return (i & (i - 1)) == 0; }
-
-
-template <unsigned int n> struct is_power_of_two {
-    static const bool val = (n % 2 == 0) && (is_power_of_two<(n >> 1)>::val);
-};
-
-template <> struct is_power_of_two<2> { static const bool val = true; };
+inline constexpr bool ispoweroftwo(int i) { return i > 0 && (i & (i - 1)) == 0; }
 
 inline int log2(int n) {
     if (unlikely(n <= 0))
@@ -66,7 +59,7 @@ inline int log2(int n) {
 #endif
 }
 
-inline int nextpoweroftwo(int n) {
+inline constexpr int nextpoweroftwo(int n) {
     n = n - 1;
     const uint bitspace = sizeof(int) * 8 / 2;
     for (uint i = 1; i != bitspace; i *= 2)
@@ -75,14 +68,13 @@ inline int nextpoweroftwo(int n) {
     return n + 1;
 }
 
-using std::size_t;
 
 /** \brief base class for a callback function */
 template <typename t> class runnable {
 public:
-    virtual ~runnable(void) = default;
+    virtual ~runnable() = default;
 
-    virtual t run(void) = 0;
+    virtual t run() = 0;
 };
 
 
@@ -100,17 +92,17 @@ struct checked_deleter {
 
 
 template <typename deleter = checked_deleter> struct intrusive_refcountable : public deleter {
-    intrusive_refcountable(void): use_count_(0) {}
+    intrusive_refcountable(): use_count_(0) {}
 
     intrusive_refcountable(intrusive_refcountable const& rhs) = delete;
     intrusive_refcountable& operator=(intrusive_refcountable const& rhs) = delete;
 
-    virtual ~intrusive_refcountable(void) = default;
+    virtual ~intrusive_refcountable() = default;
 
-    void add_ref(void) { ++use_count_; }
+    void add_ref() { use_count_.fetch_add(1, std::memory_order_acq_rel); }
 
-    void release(void) {
-        if (--use_count_ == 0)
+    void release() {
+        if (use_count_.fetch_sub(1, std::memory_order_acq_rel) - 1 == 0)
             deleter::operator()(this);
     }
 
@@ -118,7 +110,7 @@ template <typename deleter = checked_deleter> struct intrusive_refcountable : pu
 
     inline friend void intrusive_ptr_release(intrusive_refcountable* p) { p->release(); }
 
-    boost::detail::atomic_count use_count_;
+    std::atomic<int32_t> use_count_;
 };
 
 template <class t, class compare = std::less<t>> struct compare_by_instance {
@@ -140,18 +132,5 @@ PURE inline std::size_t string_hash(const char* str) {
 
     return ret;
 }
-
-struct linear_allocator {
-    linear_allocator(char* chunk): chunk(chunk) {}
-
-    template <typename T> T* alloc(int count = 1) {
-        T* ret = reinterpret_cast<T*>(chunk);
-        chunk += count * sizeof(T);
-        return ret;
-    }
-
-private:
-    char* chunk;
-};
 
 } /* namespace nova */

@@ -1,6 +1,5 @@
 #define BOOST_TEST_MAIN
 #include <boost/test/included/unit_test.hpp>
-#include <boost/thread.hpp>
 
 #define protected public
 
@@ -10,10 +9,10 @@
 using namespace nova;
 
 namespace {
-void tick(void) {}
+void tick() {}
 }
 
-template <typename backend> void test_backend(void) {
+template <typename backend> void test_backend() {
     backend be;
 
     BOOST_REQUIRE(!be.audiostream_ready());

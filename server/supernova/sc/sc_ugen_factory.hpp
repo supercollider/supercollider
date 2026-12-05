@@ -18,6 +18,8 @@
 
 #pragma once
 
+#include <variant>
+
 #include <boost/intrusive/set.hpp>
 #include <boost/intrusive/unordered_set.hpp>
 #include <boost/checked_delete.hpp>
@@ -31,15 +33,25 @@
 
 #include "utilities/named_hash_entry.hpp"
 
+#include "sc_linear_allocator.hpp"
+
+class ServerProgramOptions;
+
 namespace nova {
 namespace bi = boost::intrusive;
 
 struct sc_unitcmd_def : public named_hash_entry {
-    const UnitCmdFunc func;
+    const std::variant<UnitCmdFunc, UnitCmdFuncEx> func;
 
-    sc_unitcmd_def(const char* cmd_name, UnitCmdFunc func): named_hash_entry(cmd_name), func(func) {}
+    template <typename Func> sc_unitcmd_def(const char* cmd_name, Func func): named_hash_entry(cmd_name), func(func) {}
 
-    void run(Unit* unit, struct sc_msg_iter* args) { (func)(unit, args); }
+    void run(Unit* unit, sc_msg_iter* args, detail::endpoint_ptr const& endpoint) {
+        if (auto fn = std::get_if<UnitCmdFuncEx>(&func)) {
+            (*fn)(unit, args, endpoint.get());
+        } else {
+            std::get<UnitCmdFunc>(func)(unit, args);
+        }
+    }
 };
 
 class sc_ugen_def : public aligned_class, public named_hash_entry {
@@ -58,6 +70,9 @@ private:
     unitcmd_set_type unitcmd_set;
 
 public:
+    // align to cache line boundaries
+    static constexpr size_t alignment = 64;
+
     sc_ugen_def(const char* inUnitClassName, size_t inAllocSize, UnitCtorFunc inCtor, UnitDtorFunc inDtor,
                 uint32 inFlags):
         named_hash_entry(inUnitClassName),
@@ -68,7 +83,7 @@ public:
         unitcmd_set(unitcmd_set_type::bucket_traits(unitcmd_set_buckets, unitcmd_set_bucket_count)) {}
 
     Unit* construct(sc_synthdef::unit_spec_t const& unit_spec, sc_synth* parent, int parentIndex, World* world,
-                    linear_allocator& allocator);
+                    sc::linear_allocator& allocator);
 
     void initialize(Unit* unit) { (*ctor)(unit); }
 
@@ -77,14 +92,19 @@ public:
             (*dtor)(unit);
     }
 
-    bool cant_alias(void) const { return flags & kUnitDef_CantAliasInputsToOutputs; }
+    bool cant_alias() const { return flags & kUnitDef_CantAliasInputsToOutputs; }
 
-    std::size_t memory_requirement(void) const {
-        return alloc_size + 64; // overallocate to allow alignment
+    std::size_t memory_requirement() const {
+        return alloc_size + alignment; // overallocate to allow alignment
     }
 
-    bool add_command(const char* cmd_name, UnitCmdFunc func);
-    void run_unit_command(const char* cmd_name, Unit* unit, struct sc_msg_iter* args);
+    template <typename Func> bool add_command(const char* cmd_name, Func func) {
+        sc_unitcmd_def* def = new sc_unitcmd_def(cmd_name, func);
+        unitcmd_set.insert(*def);
+        return true;
+    }
+
+    void run_unit_command(const char* cmd_name, Unit* unit, sc_msg_iter* args, detail::endpoint_ptr const& endpoint);
 };
 
 struct sc_bufgen_def : public named_hash_entry {
@@ -92,7 +112,7 @@ struct sc_bufgen_def : public named_hash_entry {
 
     sc_bufgen_def(const char* name, BufGenFunc func): named_hash_entry(name), func(func) {}
 
-    sample* run(World* world, uint32_t buffer_index, struct sc_msg_iter* args);
+    sample* run(World* world, uint32_t buffer_index, sc_msg_iter* args);
 };
 
 struct sc_cmdplugin_def : public named_hash_entry {
@@ -104,7 +124,9 @@ struct sc_cmdplugin_def : public named_hash_entry {
         func(func),
         user_data(user_data) {}
 
-    void run(World* world, struct sc_msg_iter* args, void* replyAddr) { (func)(world, user_data, args, replyAddr); }
+    void run(World* world, sc_msg_iter* args, detail::endpoint_ptr const& endpoint) {
+        (func)(world, user_data, args, endpoint.get());
+    }
 };
 
 class sc_plugin_container {
@@ -133,12 +155,12 @@ class sc_plugin_container {
     cmdplugin_set_type cmdplugin_set;
 
 protected:
-    sc_plugin_container(void):
+    sc_plugin_container():
         ugen_set(ugen_set_type::bucket_traits(ugen_set_buckets, ugen_set_bucket_count)),
         bufgen_set(bufgen_set_type::bucket_traits(bufgen_set_buckets, bufgen_set_bucket_count)),
         cmdplugin_set(cmdplugin_set_type::bucket_traits(cmdplugin_set_buckets, cmdplugin_set_bucket_count)) {}
 
-    ~sc_plugin_container(void) {
+    ~sc_plugin_container() {
         ugen_set.clear_and_dispose(boost::checked_deleter<sc_ugen_def>());
         bufgen_set.clear_and_dispose(boost::checked_deleter<sc_bufgen_def>());
         cmdplugin_set.clear_and_dispose(boost::checked_deleter<sc_cmdplugin_def>());
@@ -152,12 +174,22 @@ public:
 
     sc_ugen_def* find_ugen(symbol const& name);
 
-    bool register_ugen_command_function(const char* ugen_name, const char* cmd_name, UnitCmdFunc);
+    template <typename Func> bool register_ugen_command_function(const char* ugen_name, const char* cmd_name, Func);
     bool register_cmd_plugin(const char* cmd_name, PlugInCmdFunc func, void* user_data);
 
-    sample* run_bufgen(World* world, const char* name, uint32_t buffer_index, struct sc_msg_iter* args);
-    bool run_cmd_plugin(World* world, const char* name, struct sc_msg_iter* args, void* replyAddr);
+    sample* run_bufgen(World* world, const char* name, uint32_t buffer_index, sc_msg_iter* args);
+    bool run_cmd_plugin(World* world, const char* name, sc_msg_iter* args, detail::endpoint_ptr const& endpoint);
 };
+
+template <typename Func>
+bool sc_plugin_container::register_ugen_command_function(const char* ugen_name, const char* cmd_name, Func func) {
+    sc_ugen_def* def = find_ugen(symbol(ugen_name));
+    if (!def) {
+        std::cout << "unable to register ugen command: ugen '" << ugen_name << "' doesn't exist" << std::endl;
+        return false;
+    }
+    return def->add_command(cmd_name, func);
+}
 
 /** factory class for supercollider ugens
  *
@@ -166,7 +198,7 @@ class sc_ugen_factory : public sc_plugin_interface, public sc_plugin_container {
 public:
     sc_ugen_factory() = default;
 
-    ~sc_ugen_factory(void) { close_handles(); }
+    ~sc_ugen_factory();
 
     /* @{ */
     /** ugen count handling */
@@ -174,17 +206,22 @@ public:
 
     void free_ugens(uint32_t count) { ugen_count_ -= count; }
 
-    uint32_t ugen_count(void) const { return ugen_count_; }
+    uint32_t ugen_count() const { return ugen_count_; }
     /* @} */
 
-    void load_plugin_folder(boost::filesystem::path const& path);
-    void load_plugin(boost::filesystem::path const& path);
+    void load_plugins(ServerProgramOptions const& args);
 
 private:
-    void close_handles(void);
+#ifndef STATIC_PLUGINS
+    void load_plugin_folder(std::filesystem::path const& dir);
+    void load_plugin(std::filesystem::path const& path);
+    void load_plugin_folder(std::filesystem::path const& dir, bool is_top_level, bool found_scx_file);
 
-    uint32_t ugen_count_ = 0;
+    void close_handles();
+
     std::vector<void*> open_handles;
+#endif
+    uint32_t ugen_count_ = 0;
 };
 
 extern std::unique_ptr<sc_ugen_factory> sc_factory;

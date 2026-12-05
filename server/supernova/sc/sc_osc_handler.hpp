@@ -18,7 +18,7 @@
 
 #pragma once
 
-#include <algorithm>
+#include <deque>
 #include <mutex>
 #include <vector>
 
@@ -40,7 +40,6 @@
 
 #include <boost/asio/ip/tcp.hpp>
 
-#include <boost/enable_shared_from_this.hpp>
 #include <boost/date_time/microsec_time_clock.hpp>
 #include <boost/intrusive/treap_set.hpp>
 
@@ -48,8 +47,10 @@
 
 #include "osc/OscReceivedElements.h"
 
+#include "SC_Command.h"
+
+#include "sc_endpoint.hpp"
 #include "../server/memory_pool.hpp"
-#include "../server/server_args.hpp"
 #include "../server/server_scheduler.hpp"
 #include "../utilities/osc_server.hpp"
 #include "../utilities/sized_array.hpp"
@@ -58,19 +59,14 @@
 
 struct FifoMsg;
 
-namespace nova {
+class ServerProgramOptions;
 
-typedef bool (*AsyncStageFn)(World* inWorld, void* cmdData);
-typedef void (*AsyncFreeFn)(World* inWorld, void* cmdData);
+namespace nova {
 
 namespace detail {
 
 using namespace boost::asio;
 using namespace boost::asio::ip;
-
-struct nova_endpoint : public std::enable_shared_from_this<nova_endpoint> {
-    virtual void send(const char* data, size_t length) = 0;
-};
 
 class udp_endpoint : public nova_endpoint {
 public:
@@ -81,24 +77,37 @@ public:
 private:
     void send(const char* data, size_t length) override final;
 
+    bool match(nova_endpoint const& other) const override final;
+
     udp::endpoint endpoint_;
 };
-
-typedef std::shared_ptr<nova_endpoint> endpoint_ptr;
 
 /**
  * observer to receive osc notifications
  * */
 class sc_notify_observers {
-    typedef std::vector<endpoint_ptr> observer_vector;
-
 public:
-    typedef enum { no_error = 0, already_registered = -1, not_registered = -2 } error_code;
+    enum error_code { no_error, already_registered, not_registered, too_many_users };
 
-    sc_notify_observers(boost::asio::io_service& io_service): udp_socket(io_service) {}
+    sc_notify_observers(boost::asio::io_context& io_context, size_t max_num_observers):
+        udp_socket(io_context),
+        max_num_observers_(max_num_observers) {
+        for (size_t i = 0; i < max_num_observers; ++i)
+            available_client_ids_.push_back(i);
+    }
 
-    int add_observer(endpoint_ptr const& ep);
-    int remove_observer(endpoint_ptr const& ep);
+    size_t max_num_observers() const { return max_num_observers_; }
+
+    /** @brief Adds an observer with the desired client ID.
+     *  If the client ID is -1 or outside the range of available IDs, the first available ID is returned.
+     *  @returns an error code followed by the client ID (only valid for \c no_error).
+     */
+    std::pair<error_code, int> add_observer(endpoint_ptr const& ep, int client_id);
+
+    /** @brief Removes the given observer.
+     *  @returns an error code.
+     */
+    error_code remove_observer(endpoint_ptr const& ep);
 
     /* @{ */
     /** notifications, should be called from the real-time thread */
@@ -118,20 +127,26 @@ public:
                          const float* values);
     /* @} */
 
-    /** send notifications, should not be called from the real-time thread */
+    /** send notifications. Only call from a non-RT thread. */
     void send_notification(const char* data, size_t length);
 
+    /** send a message to the given UDP endpoint. Only call from a non-RT thread. */
     void send_udp(const char* data, size_t size, udp::endpoint const& receiver);
 
     static const char* error_string(error_code);
 
 private:
-    observer_vector::iterator find(endpoint_ptr const& ep);
-
     void notify(const char* address_pattern, const server_node* node) const;
     void send_notification(const char* data, size_t length, nova_endpoint* endpoint);
 
-    observer_vector observers;
+    struct observer {
+        endpoint_ptr endpoint;
+        int client_id = 0;
+    };
+
+    std::vector<observer> observers_;
+    std::deque<int> available_client_ids_;
+    size_t max_num_observers_ = 0;
 
 protected:
     udp::socket udp_socket;
@@ -146,7 +161,7 @@ public:
             data_(data),
             endpoint_(endpoint) {}
 
-        void run(void);
+        void run();
 
         const time_tag timeout_;
         const char* const data_;
@@ -165,7 +180,7 @@ public:
 
     void execute_bundles(time_tag const& last, time_tag const& now);
 
-    void clear_bundles(void) { bundle_q.clear_and_dispose(dispose_bundle); }
+    void clear_bundles() { bundle_q.clear_and_dispose(dispose_bundle); }
 
     static void dispose_bundle(bundle_node* node) {
         node->~bundle_node();
@@ -185,19 +200,9 @@ class sc_osc_handler : private detail::network_thread, public sc_notify_observer
     /* @} */
 
 public:
-    sc_osc_handler(server_arguments const& args):
-        sc_notify_observers(detail::network_thread::io_service_),
-        tcp_acceptor_(detail::network_thread::io_service_),
-        tcp_password_(args.server_password.size() ? args.server_password.c_str() : nullptr) {
-        if (!args.non_rt) {
-            if (args.tcp_port && !open_socket(IPPROTO_TCP, args.socket_address, args.tcp_port))
-                throw std::runtime_error("cannot open socket");
-            if (args.udp_port && !open_socket(IPPROTO_UDP, args.socket_address, args.udp_port))
-                throw std::runtime_error("cannot open socket");
-        }
-    }
+    sc_osc_handler(ServerProgramOptions const& args);
 
-    void start_receive_thread(void) { detail::network_thread::start_receive(); }
+    void start_receive_thread() { detail::network_thread::start_receive(); }
 
     typedef osc::ReceivedPacket ReceivedPacket;
     typedef osc::ReceivedBundle ReceivedBundle;
@@ -214,7 +219,7 @@ public:
     public:
         static received_packet* alloc_packet(const char* data, size_t length, endpoint_ptr const& remote_endpoint);
 
-        void run(void) override final;
+        void run() override final;
 
         const char* const data;
         const size_t length;
@@ -249,6 +254,8 @@ public:
 
         void send(const char* data, size_t length) override final;
 
+        bool match(const nova_endpoint& other) const override final;
+
         void async_read_msg_size();
         void handle_message_size();
         void handle_message();
@@ -261,7 +268,7 @@ public:
     };
 
 private:
-    void start_tcp_accept(void);
+    void start_tcp_accept();
     void handle_tcp_accept(tcp_connection::pointer new_connection, const boost::system::error_code& error);
     /* @} */
 
@@ -305,9 +312,9 @@ private:
     /* @{ */
     /** bundle scheduling */
 public:
-    void clear_scheduled_bundles(void) { scheduled_bundles.clear_bundles(); }
+    void clear_scheduled_bundles() { scheduled_bundles.clear_bundles(); }
 
-    void execute_scheduled_bundles(void) { scheduled_bundles.execute_bundles(last, now); }
+    void execute_scheduled_bundles() { scheduled_bundles.execute_bundles(last, now); }
 
     void increment_logical_time(time_tag const& diff) {
         last = now;
@@ -324,22 +331,27 @@ public:
         last += add;
     }
 
-    void update_time_from_system(void) {
+    void update_time_from_system() {
         now = time_tag::from_ptime(boost::date_time::microsec_clock<boost::posix_time::ptime>::universal_time());
         last = now - time_per_tick;
     }
 
-    time_tag const& current_time(void) const { return now; }
-    time_tag next_time(void) const { return now + time_per_tick; }
+    time_tag const& current_time() const { return now; }
+    time_tag next_time() const { return now + time_per_tick; }
 
     sc_scheduled_bundles scheduled_bundles;
     time_tag now, last;
     time_tag time_per_tick;
     /* @} */
 
-    void do_asynchronous_command(World* world, void* replyAddr, const char* cmdName, void* cmdData, AsyncStageFn stage2,
-                                 AsyncStageFn stage3, AsyncStageFn stage4, AsyncFreeFn cleanup, int completionMsgSize,
-                                 void* completionMsgData) const;
+    template <typename StageFn>
+    void do_asynchronous_command(World* world, void* replyAddr, const char* cmdName, void* cmdData, StageFn stage2,
+                                 StageFn stage3, StageFn stage4, AsyncFreeFn cleanup, int completionMsgSize,
+                                 const void* completionMsgData) const;
+
+    void do_async_unit_command(Unit* unit, void* replyAddr, const char* cmdName, void* cmdData, AsyncUnitStageFn stage2,
+                               AsyncUnitStageFn stage3, AsyncUnitStageFn stage4, AsyncFreeFn cleanup,
+                               int completionMsgSize, const void* completionMsgData) const;
 
     void send_message_from_RT(const World* world, FifoMsg& msg) const;
 
@@ -352,9 +364,13 @@ private:
     udp::endpoint udp_remote_endpoint_;
 
     tcp::acceptor tcp_acceptor_;
-    const char* tcp_password_; /* we are not owning this! */
+    std::string tcp_password_;
 
     std::array<char, 1 << 15> recv_buffer_;
+
+    static constexpr int udp_receive_buffer_size = 4 * 1024 * 1024;
+    static constexpr int udp_send_buffer_size = 4 * 1024 * 1024;
+    static constexpr int udp_fallback_buffer_size = 1 * 1024 * 1024;
     /* @} */
 };
 

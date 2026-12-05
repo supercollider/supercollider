@@ -20,17 +20,14 @@
 
 // ********** this version for windows and linux. for mac see UIUGens.mm
 
-#include <SC_Lock.h>
-
 #include <atomic>
+#include <thread>
 
 #ifndef _WIN32
 #    include <X11/Intrinsic.h>
 #else
-#    include "SC_Win32Utils.h"
 #    include <windows.h>
 #endif
-
 
 #include "SC_PlugIn.h"
 
@@ -259,7 +256,7 @@ void MouseButton_Ctor(MouseInputUGen* unit) {
     MouseButton_next(unit, 1);
 }
 
-SC_Thread uiListenThread;
+std::thread uiListenThread;
 
 PluginLoad(UIUGens) {
     ft = inTable;
@@ -275,9 +272,11 @@ PluginLoad(UIUGens) {
 }
 
 
-C_LINKAGE SC_API_EXPORT void unload(InterfaceTable* inTable) {
-    inputThreadRunning = false;
-    uiListenThread.join();
+PluginUnload(UIUGens) {
+    inputThreadRunning.store(false);
+
+    if (uiListenThread.joinable())
+        uiListenThread.join();
 
 #ifndef _WIN32
     if (d)

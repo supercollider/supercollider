@@ -8,7 +8,6 @@
 #include "utilities/tl_allocator.hpp"
 
 using namespace nova;
-using namespace std;
 
 namespace {
 
@@ -21,23 +20,23 @@ struct initialized_struct {
     double f;
 };
 
-template <typename T> void test_list(void) {
-    list<T, tl_allocator<T>> vec;
+template <typename T> void test_list() {
+    std::list<T, tl_allocator<T>> vec;
 
     for (int i = 0; i != 8192; ++i)
         vec.push_back(T(i));
 }
 
 
-template <typename T> void test_vector(void) {
-    vector<T, tl_allocator<T>> vec;
+template <typename T> void test_vector() {
+    std::vector<T, tl_allocator<T>> vec;
 
     for (int i = 0; i != 8192; ++i)
         vec.push_back(T(i));
 }
 
-template <typename T> void test_set(void) {
-    set<T, std::less<T>, tl_allocator<T>> set;
+template <typename T> void test_set() {
+    std::set<T, std::less<T>, tl_allocator<T>> set;
 
     for (int i = 0; i != 8192; ++i)
         set.insert(T(i));

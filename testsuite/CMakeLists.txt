@@ -1,2 +1,5 @@
+add_subdirectory(common)
 add_subdirectory(server)
 add_subdirectory(sclang)
+add_subdirectory(interpreter)
+add_subdirectory(sclangErrorRegressions)

@@ -25,7 +25,6 @@
 #include <QAction>
 #include <QProcess>
 #include <QTimer>
-#include <boost/chrono/system_clocks.hpp>
 #include <osc/OscReceivedElements.h>
 
 namespace ScIDE {
@@ -133,7 +132,7 @@ private slots:
     void sendDumpingOSC(bool dumping);
 
 protected:
-    virtual void timerEvent(QTimerEvent* event);
+    void timerEvent(QTimerEvent* event) override;
 
 private:
     void createActions(Settings::Manager*);

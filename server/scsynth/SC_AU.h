@@ -28,12 +28,12 @@
 
 class SC_AUAudioDriver : public SC_CoreAudioDriver {
 protected:
-    virtual bool DriverSetup(int* outNumSamplesPerCallback, double* outSampleRate);
-    virtual bool DriverStart();
-    virtual bool DriverStop();
+    bool DriverSetup(int* outNumSamplesPerCallback, double* outSampleRate) override;
+    bool DriverStart() override;
+    bool DriverStop() override;
 
 public:
-    SC_AUAudioDriver(struct World* inWorld);
+    SC_AUAudioDriver(World* inWorld);
     virtual ~SC_AUAudioDriver();
     void Callback(const AudioBufferList* in, AudioBufferList* out, AudioTimeStamp* inTimeStamp,
                   UInt32 inFramesToProcess, Float64 sampleRate, int64 oscTime);

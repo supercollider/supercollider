@@ -21,9 +21,6 @@
 #include <cstdlib>
 #include <cstring>
 
-#include <new> // for std::bad_alloc
-#include <utility> // for std::forward
-
 #include <boost/align/aligned_alloc.hpp>
 
 #include "function_attributes.h"
@@ -61,7 +58,7 @@ public:
 
     explicit aligned_storage_ptr(size_t count): ptr(malloc_aligned<T>(count)) {}
 
-    ~aligned_storage_ptr(void) {
+    ~aligned_storage_ptr() {
         if (managed && ptr)
             free_aligned(ptr);
     }

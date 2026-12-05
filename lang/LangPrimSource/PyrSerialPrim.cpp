@@ -32,24 +32,20 @@
 
 #include <atomic>
 #include <stdexcept>
-#include <sstream>
+#include <thread>
 
 #include "PyrKernel.h"
 #include "PyrPrimitive.h"
 #include "PyrSched.h"
 #include "SCBase.h"
-#include "SC_Lock.h"
 
 #include <boost/asio/use_future.hpp>
 #include <boost/asio.hpp>
-#include <boost/bind/bind.hpp>
-#include <boost/cstdint.hpp>
 #include <boost/lockfree/spsc_queue.hpp>
 
-using boost::uint8_t;
 using boost::asio::serial_port;
 
-extern boost::asio::io_service ioService; // defined in SC_ComPort.cpp
+extern boost::asio::io_context ioContext; // defined in SC_ComPort.cpp
 
 /**
  * \brief Serial port abstraction
@@ -61,8 +57,6 @@ extern boost::asio::io_service ioService; // defined in SC_ComPort.cpp
  */
 class SerialPort {
 public:
-    // 7, not 6 - the last two options passed in are condensed into flow_control
-    static const int kNumOptions = 7;
     static const int kBufferSize = 8192;
 
     /// Type of the underlying FIFO buffer.
@@ -104,7 +98,7 @@ public:
      */
     SerialPort(PyrObject* obj, const char* serialport, const Options& options):
         m_obj(obj),
-        m_port(ioService, serialport),
+        m_port(ioContext, serialport),
         m_options(options),
         m_rxErrors(0) {
         using namespace boost::asio;
@@ -117,7 +111,7 @@ public:
         setFlowControl(options.flow_control);
         setExclusive(options.exclusive);
 
-        m_readThread = SC_Thread { &SerialPort::doRead, this };
+        m_readThread = std::thread(&SerialPort::doRead, this);
     }
 
     ~SerialPort() { m_readThread.join(); }
@@ -169,7 +163,7 @@ private:
         gLangMutex.lock();
         if (m_obj) {
             VMGlobals* g = gMainVMGlobals;
-            g->canCallOS = true;
+            g->canCallOS = false;
             ++g->sp;
             SetObject(g->sp, m_obj);
             runInterpreter(g, cmd, 1);
@@ -214,7 +208,7 @@ private:
     PyrObject* m_obj; ///< Language object representing this port.
     boost::asio::serial_port m_port; ///< Port object.
     Options m_options; ///< Serial interface options.
-    SC_Thread m_readThread; ///< Polling thread.
+    std::thread m_readThread; ///< Polling thread.
 
     /// Count of read errors since last query
     std::atomic<int> m_rxErrors;
@@ -320,7 +314,7 @@ static serial_port::flow_control::type asFlowControlType(bool hardware, bool sof
 // primitives
 
 static int prSerialPort_Open(struct VMGlobals* g, int numArgsPushed) {
-    PyrSlot* args = g->sp - 1 - SerialPort::kNumOptions;
+    PyrSlot* args = g->sp - 8;
 
     int err;
 
@@ -335,7 +329,7 @@ static int prSerialPort_Open(struct VMGlobals* g, int numArgsPushed) {
         return err;
 
     SerialPort::Options options {};
-    SerialPort* port = nullptr;
+    std::unique_ptr<SerialPort> port;
 
     options.exclusive = IsTrue(args + 2);
 
@@ -366,21 +360,19 @@ static int prSerialPort_Open(struct VMGlobals* g, int numArgsPushed) {
     options.flow_control = asFlowControlType(useHardware, useSoftware);
 
     try {
-        port = new SerialPort(slotRawObject(self), portName, options);
+        port = std::make_unique<SerialPort>(slotRawObject(self), portName, options);
     } catch (boost::system::system_error& e) {
-        delete port;
         if (e.code().value() == boost::system::errc::no_such_file_or_directory) {
             throw std::runtime_error(std::string("SerialPort: port '") + portName + "' does not exist");
         } else {
             throw;
         }
     } catch (std::exception& e) {
-        delete port;
         // TODO: check error types to provide better messages, such as when port doesn't exist
         throw;
     }
 
-    SetPtr(slotRawObject(self)->slots + 0, port);
+    SetPtr(slotRawObject(self)->slots + 0, port.release());
 
     return errNone;
 }
@@ -472,7 +464,7 @@ void initSerialPrimitives() {
     base = nextPrimitiveIndex();
     index = 0;
 
-    definePrimitive(base, index++, "_SerialPort_Open", prSerialPort_Open, 2 + SerialPort::kNumOptions, 0);
+    definePrimitive(base, index++, "_SerialPort_Open", prSerialPort_Open, 9, 0);
     definePrimitive(base, index++, "_SerialPort_Close", prSerialPort_Close, 1, 0);
     definePrimitive(base, index++, "_SerialPort_Next", prSerialPort_Next, 1, 0);
     definePrimitive(base, index++, "_SerialPort_Put", prSerialPort_Put, 2, 0);

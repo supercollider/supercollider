@@ -20,7 +20,6 @@
 
 
 #include "SC_Lib_Cintf.h"
-#include "SC_CoreAudio.h"
 #include "SC_UnitDef.h"
 #include "SC_BufGen.h"
 #include "SC_World.h"
@@ -29,46 +28,109 @@
 #include "SC_InterfaceTable.h"
 #include "SC_Filesystem.hpp"
 #include "ErrorMessage.hpp" // for apiVersionMismatch, apiVersionMissing
-#include <stdexcept>
 #include <iostream>
+#include <vector>
 
-#ifndef _MSC_VER
-#    include <dirent.h>
-#endif // _MSC_VER
-
-#ifdef _WIN32
-#    include "SC_Win32Utils.h"
+#ifdef STATIC_PLUGINS
+#    include "../plugins/SC_StaticPlugins.h"
 #else
-#    include <dlfcn.h>
-#    include <libgen.h>
-#    include <sys/param.h>
-#endif // _WIN32
+#    ifdef _WIN32
+#        ifndef NOMINMAX
+#            define NOMINMAX
+#        endif
+#        include <windows.h>
+#        include "SC_Codecvt.hpp"
+#    else
+#        include <dlfcn.h>
+#        include <sys/param.h>
+#    endif // _WIN32
 
-#include <boost/filesystem/path.hpp> // path
-#include <boost/filesystem/operations.hpp> // is_directory
-
-#ifdef __APPLE__
+#    ifdef __APPLE__
 extern "C" {
-#    include <mach-o/dyld.h>
-#    include <mach-o/getsect.h>
+#        include <mach-o/dyld.h>
+#        include <mach-o/getsect.h>
 }
 char gTempVal;
-#endif // __APPLE__
+#    endif // __APPLE__
 
-namespace bfs = boost::filesystem;
+#endif // STATIC_PLUGINS
+
+#include <filesystem>
+
+namespace fs = std::filesystem;
 
 Malloc gMalloc;
-HashTable<SC_LibCmd, Malloc>* gCmdLib;
+HashTable<SC_LibCmd, Malloc>* gCmdLib = nullptr;
 HashTable<struct UnitDef, Malloc>* gUnitDefLib = nullptr;
 HashTable<struct BufGen, Malloc>* gBufGenLib = nullptr;
 HashTable<struct PlugInCmd, Malloc>* gPlugInCmds = nullptr;
 extern struct InterfaceTable gInterfaceTable;
+// numeric plugin commands. The SC_LibCmd entries are owned by gCmdLib.
 SC_LibCmd* gCmdArray[NUMBER_OF_COMMANDS];
 
 void initMiscCommands();
-static bool PlugIn_LoadDir(const bfs::path& dir, bool reportError);
+void loadUGenPlugins(const char* ugensPluginPath);
+void unloadUGenPlugins();
+
+void deinitializeLibrary(bool unloadPlugins) {
+    if (unloadPlugins) {
+#ifdef STATIC_PLUGINS
+        unloadStaticPlugins();
+#else
+        unloadUGenPlugins();
+#endif
+        delete gCmdLib;
+        gCmdLib = nullptr;
+        delete gUnitDefLib;
+        gUnitDefLib = nullptr;
+        delete gBufGenLib;
+        gBufGenLib = nullptr;
+        delete gPlugInCmds;
+        gPlugInCmds = nullptr;
+    }
+}
+
+void initializeLibrary(const char* ugensPluginPath) {
+    gCmdLib = new HashTable<SC_LibCmd, Malloc>(&gMalloc, 64, true);
+    gUnitDefLib = new HashTable<UnitDef, Malloc>(&gMalloc, 512, true);
+    gBufGenLib = new HashTable<BufGen, Malloc>(&gMalloc, 512, true);
+    gPlugInCmds = new HashTable<PlugInCmd, Malloc>(&gMalloc, 64, true);
+
+    initMiscCommands();
+
+#ifdef STATIC_PLUGINS
+    loadStaticPlugins(&gInterfaceTable);
+#else
+    loadUGenPlugins(ugensPluginPath);
+#endif // STATIC_PLUGINS
+}
+
+/////////////////////////////// load/unload plugins /////////////////////////////
+
+#ifndef STATIC_PLUGINS
+
+// The generic .so extension has been deprecated in SC 3.15 so developers can ship shared libraries
+// along their plugins. We do the following to provide a smooth upgrade path:
+// If there has been a plugin with the SC_PLUGIN_EXT extension in the same folder or one of its parent
+// folders we simply ignore the .so file because we can assume it is a dependency.
+// Otherwise we load the .so file and post a warning.
+// We have to make an exception for 'top-level' search paths because system-wide extensions install their
+// plugin binaries in the same directory as the core plugins. Since the latter already use the new extension,
+// any plugins that still use the old .so extension would be skipped silently.
+// NOTE: we should remove this workaround in the future!
+#    ifdef __linux__
+#        define LINUX_PLUGIN_WORKAROUND
+#    endif
+
+#    ifdef LINUX_PLUGIN_WORKAROUND
+static bool PlugIn_LoadDir(const fs::path& dir, bool reportError, bool isTopLevel = true, bool foundScxFile = false);
+#    else
+static bool PlugIn_LoadDir(const fs::path& dir, bool reportError);
+#    endif
+
 std::vector<void*> open_handles;
-#ifdef __APPLE__
+
+#    ifdef __APPLE__
 void read_section(const struct mach_header* mhp, unsigned long slide, const char* segname, const char* sectname) {
     u_int32_t size;
     char* sect = getsectdatafromheader(mhp, segname, sectname, &size);
@@ -83,33 +145,10 @@ void read_section(const struct mach_header* mhp, unsigned long slide, const char
         start++;
     }
 }
-#endif
+#    endif
 
-extern void IO_Load(InterfaceTable* table);
-extern void Osc_Load(InterfaceTable* table);
-extern void Delay_Load(InterfaceTable* table);
-extern void BinaryOp_Load(InterfaceTable* table);
-extern void Filter_Load(InterfaceTable* table);
-extern void Gendyn_Load(InterfaceTable* table);
-extern void LF_Load(InterfaceTable* table);
-extern void Noise_Load(InterfaceTable* table);
-extern void MulAdd_Load(InterfaceTable* table);
-extern void Grain_Load(InterfaceTable* table);
-extern void Pan_Load(InterfaceTable* table);
-extern void Reverb_Load(InterfaceTable* table);
-extern void Trigger_Load(InterfaceTable* table);
-extern void UnaryOp_Load(InterfaceTable* table);
-extern void DiskIO_Load(InterfaceTable* table);
-extern void Test_Load(InterfaceTable* table);
-extern void PhysicalModeling_Load(InterfaceTable* table);
-extern void Demand_Load(InterfaceTable* table);
-extern void DynNoise_Load(InterfaceTable* table);
-extern void FFT_UGens_Load(InterfaceTable* table);
-extern void iPhone_Load(InterfaceTable* table);
-
-
-void deinitialize_library() {
-#ifdef _WIN32
+void unloadUGenPlugins() {
+#    ifdef _WIN32
     for (void* ptrhinstance : open_handles) {
         HINSTANCE hinstance = (HINSTANCE)ptrhinstance;
         void* ptr = (void*)GetProcAddress(hinstance, "unload");
@@ -117,89 +156,51 @@ void deinitialize_library() {
             UnLoadPlugInFunc unloadFunc = (UnLoadPlugInFunc)ptr;
             (*unloadFunc)();
         }
+        FreeLibrary(hinstance);
     }
-    // FreeLibrary dlclose(handle);
-#else
+#    else
     for (void* handle : open_handles) {
         void* ptr = dlsym(handle, "unload");
         if (ptr) {
             UnLoadPlugInFunc unloadFunc = (UnLoadPlugInFunc)ptr;
             (*unloadFunc)();
         }
+        dlclose(handle);
     }
-#endif
+#    endif
     open_handles.clear();
 }
-void initialize_library(const char* uGensPluginPath) {
-    gCmdLib = new HashTable<SC_LibCmd, Malloc>(&gMalloc, 64, true);
-    gUnitDefLib = new HashTable<UnitDef, Malloc>(&gMalloc, 512, true);
-    gBufGenLib = new HashTable<BufGen, Malloc>(&gMalloc, 512, true);
-    gPlugInCmds = new HashTable<PlugInCmd, Malloc>(&gMalloc, 64, true);
 
-    initMiscCommands();
-
-#ifdef STATIC_PLUGINS
-    IO_Load(&gInterfaceTable);
-    Osc_Load(&gInterfaceTable);
-    Delay_Load(&gInterfaceTable);
-    BinaryOp_Load(&gInterfaceTable);
-    Filter_Load(&gInterfaceTable);
-    Gendyn_Load(&gInterfaceTable);
-    LF_Load(&gInterfaceTable);
-    Noise_Load(&gInterfaceTable);
-    MulAdd_Load(&gInterfaceTable);
-    Grain_Load(&gInterfaceTable);
-    Pan_Load(&gInterfaceTable);
-    Reverb_Load(&gInterfaceTable);
-    Trigger_Load(&gInterfaceTable);
-    UnaryOp_Load(&gInterfaceTable);
-    DiskIO_Load(&gInterfaceTable);
-    PhysicalModeling_Load(&gInterfaceTable);
-    Test_Load(&gInterfaceTable);
-    Demand_Load(&gInterfaceTable);
-    DynNoise_Load(&gInterfaceTable);
-#    if defined(SC_IPHONE) && !TARGET_IPHONE_SIMULATOR
-    iPhone_Load(&gInterfaceTable);
-#    endif
-    FFT_UGens_Load(&gInterfaceTable);
-    return;
-#endif // STATIC_PLUGINS
-
-    // If uGensPluginPath is supplied, it is exclusive.
-    bool loadUGensExtDirs = true;
-    if (uGensPluginPath) {
-        loadUGensExtDirs = false;
-        SC_StringParser sp(uGensPluginPath, SC_STRPARSE_PATHDELIMITER);
+void loadUGenPlugins(const char* ugensPluginPath) {
+    // If ugensPluginPath is supplied, it is exclusive.
+    if (ugensPluginPath) {
+        SC_StringParser sp(ugensPluginPath, SC_STRPARSE_PATHDELIMITER);
         while (!sp.AtEnd()) {
             PlugIn_LoadDir(const_cast<char*>(sp.NextToken()), true);
         }
-    }
+    } else {
+        using DirName = SC_Filesystem::DirName;
 
-    using DirName = SC_Filesystem::DirName;
-
-    if (loadUGensExtDirs) {
-#ifdef SC_PLUGIN_DIR
+#    ifdef SC_PLUGIN_DIR
         // load globally installed plugins
-        if (bfs::is_directory(SC_PLUGIN_DIR)) {
+        if (fs::is_directory(SC_PLUGIN_DIR)) {
             PlugIn_LoadDir(SC_PLUGIN_DIR, true);
         }
-#endif // SC_PLUGIN_DIR
-       // load default plugin directory
-        const bfs::path pluginDir = SC_Filesystem::instance().getDirectory(DirName::Resource) / SC_PLUGIN_DIR_NAME;
+#    endif // SC_PLUGIN_DIR
 
-        if (bfs::is_directory(pluginDir)) {
+        // load default plugin directory
+        const fs::path pluginDir = SC_Filesystem::instance().getDirectory(DirName::Resource) / SC_PLUGIN_DIR_NAME;
+
+        if (fs::is_directory(pluginDir)) {
             PlugIn_LoadDir(pluginDir, true);
         }
-    }
 
-    // get extension directories
-    if (loadUGensExtDirs) {
         // load system extension plugins
-        const bfs::path sysExtDir = SC_Filesystem::instance().getDirectory(DirName::SystemExtension);
+        const fs::path sysExtDir = SC_Filesystem::instance().getDirectory(DirName::SystemExtension);
         PlugIn_LoadDir(sysExtDir, false);
 
         // load user extension plugins
-        const bfs::path userExtDir = SC_Filesystem::instance().getDirectory(DirName::UserExtension);
+        const fs::path userExtDir = SC_Filesystem::instance().getDirectory(DirName::UserExtension);
         PlugIn_LoadDir(userExtDir, false);
 
         // load user plugin directories
@@ -208,12 +209,12 @@ void initialize_library(const char* uGensPluginPath) {
             PlugIn_LoadDir(sp.NextToken(), true);
         }
     }
-#ifdef __APPLE__
+#    ifdef __APPLE__
     /* on darwin plugins are lazily loaded (dlopen uses mmap internally), which can produce audible
         glitches when UGens have to be paged-in. to work around this we preload all the plugins by
         iterating through their memory space. */
 
-#    ifndef __x86_64__
+#        ifndef __x86_64__
     /* seems to cause a stack corruption on llvm-gcc-4.2, sdk 10.5 on 10.6 */
 
     unsigned long images = _dyld_image_count();
@@ -247,15 +248,14 @@ void initialize_library(const char* uGensPluginPath) {
             read_section(hdr, slide, "__IMPORT", "__pointers");
         }
     }
-#    endif // __x86_64__
+#        endif // __x86_64__
 
-#endif // ifdef __APPLE__
+#    endif // ifdef __APPLE__
 }
 
 typedef int (*InfoFunction)();
 
 bool checkAPIVersion(void* f, const char* filename) {
-    using namespace std;
     using namespace scsynth;
 
     if (f) {
@@ -264,9 +264,9 @@ bool checkAPIVersion(void* f, const char* filename) {
         if (pluginVersion == sc_api_version)
             return true;
         else
-            cout << ErrorMessage::apiVersionMismatch(filename, sc_api_version, pluginVersion) << endl;
+            std::cout << ErrorMessage::apiVersionMismatch(filename, sc_api_version, pluginVersion) << std::endl;
     } else {
-        cout << ErrorMessage::apiVersionNotFound(filename) << endl;
+        std::cout << ErrorMessage::apiVersionNotFound(filename) << std::endl;
     }
 
     return false;
@@ -275,24 +275,29 @@ bool checkAPIVersion(void* f, const char* filename) {
 bool checkServerVersion(void* f, const char* filename) {
     if (f) {
         InfoFunction fn = (InfoFunction)f;
-        if ((*fn)() == 1)
+        if ((*fn)() != sc_server_scsynth)
             return false;
     }
     return true;
 }
 
-static bool PlugIn_Load(const bfs::path& filename) {
-#ifdef _WIN32
-    HINSTANCE hinstance = LoadLibraryW(filename.wstring().c_str());
+static bool PlugIn_Load(const fs::path& filename) {
+#    ifdef _WIN32
+    // This allows plugins to place DLL dependencies in the same directory.
+    SetDllDirectoryW(filename.parent_path().c_str());
+    HINSTANCE hinstance = LoadLibraryW(filename.c_str());
+    // Reset DLL directory
+    SetDllDirectoryW(nullptr);
     // here, we have to use a utf-8 version of the string for printing
     // because the native encoding on Windows is utf-16.
     const std::string filename_utf8_str = SC_Codecvt::path_to_utf8_str(filename);
     if (!hinstance) {
-        char* s;
+        wchar_t* s = nullptr;
         DWORD lastErr = GetLastError();
-        FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL,
-                      lastErr, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (char*)&s, 0, NULL);
-        scprintf("*** ERROR: LoadLibrary '%s' err '%s'\n", filename_utf8_str.c_str(), s);
+        FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+                       NULL, lastErr, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (wchar_t*)&s, 0, NULL);
+        scprintf("*** ERROR: LoadLibrary '%s' err '%s'\n", filename_utf8_str.c_str(),
+                 SC_Codecvt::utf16_to_utf8_str(s).c_str());
         LocalFree(s);
         return false;
     }
@@ -311,10 +316,10 @@ static bool PlugIn_Load(const bfs::path& filename) {
 
     void* ptr = (void*)GetProcAddress(hinstance, "load");
     if (!ptr) {
-        char* s;
-        FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL,
-                      GetLastError(), MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (char*)&s, 0, NULL);
-        scprintf("*** ERROR: GetProcAddress err '%s'\n", s);
+        wchar_t* s;
+        FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+                       NULL, GetLastError(), MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (wchar_t*)&s, 0, NULL);
+        scprintf("*** ERROR: GetProcAddress err '%s'\n", SC_Codecvt::utf16_to_utf8_str(s).c_str());
         LocalFree(s);
 
         FreeLibrary(hinstance);
@@ -324,16 +329,14 @@ static bool PlugIn_Load(const bfs::path& filename) {
     LoadPlugInFunc loadFunc = (LoadPlugInFunc)ptr;
     (*loadFunc)(&gInterfaceTable);
 
-    // FIXME: at the moment we never call FreeLibrary() on a loaded plugin
     open_handles.push_back(hinstance);
     return true;
 
-#else // (ifndef _WIN32)
+#    else // (ifndef _WIN32)
     void* handle = dlopen(filename.c_str(), RTLD_NOW);
 
     if (!handle) {
         scprintf("*** ERROR: dlopen '%s' err '%s'\n", filename.c_str(), dlerror());
-        dlclose(handle);
         return false;
     }
 
@@ -362,12 +365,19 @@ static bool PlugIn_Load(const bfs::path& filename) {
     open_handles.push_back(handle);
     return true;
 
-#endif // _WIN32
+#    endif // _WIN32
 }
 
-static bool PlugIn_LoadDir(const bfs::path& dir, bool reportError) {
-    boost::system::error_code ec;
-    bfs::recursive_directory_iterator rditer(dir, bfs::symlink_option::recurse, ec);
+#    ifndef LINUX_PLUGIN_WORKAROUND
+static bool PlugIn_LoadDir(const fs::path& dir, bool reportError) {
+#    else
+// if 'foundScxFile' is true, it means that we have alredy found a .scx file in one of the parent
+// directories. In this case, we treat all .so files as shared libraries and ignore them.
+static bool PlugIn_LoadDir(const fs::path& dir, bool reportError, bool isTopLevel, bool foundScxFile) {
+#    endif
+    std::error_code ec;
+    fs::directory_iterator iter(dir, fs::directory_options::follow_directory_symlink, ec);
+    fs::directory_iterator end;
 
     if (ec) {
         if (reportError) {
@@ -378,24 +388,41 @@ static bool PlugIn_LoadDir(const bfs::path& dir, bool reportError) {
         return false;
     }
 
-    while (rditer != bfs::end(rditer)) {
-        const bfs::path path = *rditer;
+    if (SC_Filesystem::instance().shouldNotCompileDirectory(dir)) {
+        return true;
+    }
 
-        if (bfs::is_directory(path)) {
-            if (SC_Filesystem::instance().shouldNotCompileDirectory(path))
-                rditer.no_push();
-            else
-                ; // do nothing; recursion for free
+#    ifndef LINUX_PLUGIN_WORKAROUND
+    while (iter != end) {
+        const fs::path path = *iter;
+
+        if (fs::is_directory(iter->status())) {
+            PlugIn_LoadDir(path, reportError);
         } else if (path.extension() == SC_PLUGIN_EXT) {
             // don't need to check result: PlugIn_Load does its own error handling and printing.
             // A `false` return value here just means that loading didn't occur, which is not
             // an error condition for us.
             PlugIn_Load(path);
-        } else {
-            // not a plugin, do nothing
         }
 
-        rditer.increment(ec);
+        iter.increment(ec);
+        if (ec) {
+            scprintf("*** ERROR: Could not iterate on directory '%s': %s\n", SC_Codecvt::path_to_utf8_str(path).c_str(),
+                     ec.message().c_str());
+            return false;
+        }
+    }
+#    else
+    // first only iterate over .scx files
+    while (iter != end) {
+        const fs::path path = *iter; // copy!
+
+        if (fs::is_regular_file(iter->status()) && path.extension() == SC_PLUGIN_EXT) {
+            PlugIn_Load(path);
+            foundScxFile = true;
+        }
+
+        iter.increment(ec);
         if (ec) {
             scprintf("*** ERROR: Could not iterate on directory '%s': %s\n", SC_Codecvt::path_to_utf8_str(path).c_str(),
                      ec.message().c_str());
@@ -403,5 +430,40 @@ static bool PlugIn_LoadDir(const bfs::path& dir, bool reportError) {
         }
     }
 
+    // then iterate over subdirectories and .so files. Since we have already iterated over all files,
+    // we don't necessarily have to check for errors again.
+    try {
+        fs::directory_iterator iter(dir, fs::directory_options::follow_directory_symlink);
+
+        for (const auto& entry : iter) {
+            const fs::path& path = entry.path();
+
+            if (fs::is_directory(path)) {
+                PlugIn_LoadDir(path, reportError, false, foundScxFile);
+            } else if ((isTopLevel || !foundScxFile) && path.extension() == ".so") {
+                // No .scx plugins were found in this directory or any parent directory -> assume the .so file is a
+                // plugin.
+                if (PlugIn_Load(path)) {
+                    scprintf("WARNING: '%s': the .so extension has been deprecated!\n",
+                             SC_Codecvt::path_to_utf8_str(path).c_str());
+
+                    static bool didWarn = false;
+                    if (!didWarn) {
+                        scprintf("*** Please try to upgrade any SC extension where the UGen plugin still has the .so "
+                                 "extension.\n");
+                        scprintf("*** If you already have the latest version, please ask the developer to update the "
+                                 "extension.\n");
+                        scprintf("*** To suppress this warning in the meantime, you can manually change the extension "
+                                 "to .scx.\n");
+                        didWarn = true;
+                    }
+                }
+            }
+        }
+    } catch (...) {}
+#    endif
+
     return true;
 }
+
+#endif // ifndef STATIC_PLUGINS

@@ -1,5 +1,29 @@
 TestString : UnitTest {
 
+    // ------ load (execute) a scd file ----------------------
+
+    // forwarding of args/kwargs to Interpreter.executeFile/compileFile
+	test_load_scd_file_w_args_and_kwargs {
+		var expected = "interior crocodile alligator got chevrolet theatre";
+        var path = PathName(thisMethod.filenameSymbol.asString).pathOnly +/+ "assets" +/+ "TestString.scd";
+        if(File.exists(path)) {
+            this.assertEquals(path.load("interior", "crocodile", "alligator", i: "got", a: "chevrolet", movie: "theatre"), expected);
+        } {
+            Error(path ++ "doesn't exist").throw
+        }
+	}
+
+    // load w/o arguments
+    test_load_scd_file_wo_args_or_kwargs {
+		var expected = 21; // result from defaults
+        var path = PathName(thisMethod.filenameSymbol.asString).pathOnly +/+ "assets" +/+ "TestString.scd";
+        if(File.exists(path)) {
+            this.assertEquals(path.load, expected);
+        } {
+            Error(path ++ "doesn't exist").throw
+        }
+	}
+
 	// ------- path-like operations ---------------------------------------------
 
 	test_withTrailingSlash_onEmptyString_addsSeparator {
@@ -113,6 +137,119 @@ TestString : UnitTest {
 		this.assertEquals(result, expected);
 	}
 
+	test_basename {
+		var paths = [
+			// relative paths
+			"bar.wav" -> "bar.wav", "bar" -> "bar",
+			"bar////" -> "bar", "foo/bar.wav" -> "bar.wav",
+			"foo/bar" -> "bar", "foo////bar" -> "bar",
+			"foo/bar////" -> "bar",
+			// absolute paths
+			"/bar.wav" -> "bar.wav", "///bar" -> "bar",
+			"/foo/bar.wav" -> "bar.wav", "/foo/bar/baz.wav" -> "baz.wav"
+		];
+		paths.do { |x|
+			this.assertEquals(x.key.basename, x.value);
+		}
+	}
+
+	test_basename_withEmptyString {
+		this.assertEquals("".basename, ".");
+	}
+
+	test_basename_withOnlyRootDir {
+		this.assertEquals("/".basename, "/");
+		this.assertEquals("//".basename, "/");
+		this.assertEquals("/////".basename, "/");
+	}
+
+	test_basename_Windows {
+		var paths;
+		if (thisProcess.platform.name == \windows) {
+			paths = [
+				// relative paths
+				"foo\\bar.wav" -> "bar.wav", "foo\\\\bar" -> "bar",
+				"foo\\bar\\\\" -> "bar", "foo\\/\\/bar" -> "bar",
+				"foo\\/\\/" -> "foo", "foo.wav\\/\\/" -> "foo.wav",
+				// absolute paths
+				"C:/foo" -> "foo", "C:\\foo" -> "foo",
+				"C:/bar/foo" -> "foo", "C:/\\/foo\\/\\bar" -> "bar",
+				// only Unix-style root
+				"\\" -> "\\", "\\\\" -> "\\",
+				"\\/\\/" -> "\\", "/\\/\\" -> "/",
+				// only drive
+				"C:/" -> ".", "C:\\" -> ".",
+				"C:/\\/\\" -> ".",
+				// "//foo" and "\\\\foo" are UNC paths!
+				"//foo" -> ".", "//foo/" -> ".",
+				"//foo////" -> ".", "//foo/bar/baz" -> "baz",
+				"\\\\foo" -> ".", "\\\\foo\\" -> ".",
+				"\\\\foo\\\\\\\\" -> ".", "\\\\foo\\bar\\baz" -> "baz"
+			];
+			paths.do { |x|
+				this.assertEquals(x.key.basename, x.value);
+			}
+		}
+	}
+
+	test_dirname {
+		var paths = [
+			// relative paths
+			"foo/bar.wav" -> "foo", "foo/bar" -> "foo",
+			"foo////bar" -> "foo", "foo/bar////" -> "foo",
+			"foo////bar////baz" -> "foo////bar", "bar.wav" -> ".",
+			"bar" -> ".", "bar////" -> ".",
+			// absolute paths
+			"/foo" -> "/", "///foo" -> "/",
+			"/foo/bar" -> "/foo", "///foo///bar" -> "///foo",
+			"/foo/bar/baz" -> "/foo/bar", "///foo//bar///baz" -> "///foo//bar"
+		];
+		paths.do { |x|
+			this.assertEquals(x.key.dirname, x.value);
+		}
+	}
+
+	test_dirname_withEmptyString {
+		this.assertEquals("".dirname, ".");
+	}
+
+	test_dirname_withOnlyRootDir {
+		this.assertEquals("/".dirname, "/");
+		this.assertEquals("/////".dirname, "/");
+	}
+
+	test_dirname_Windows {
+		var paths;
+		if (thisProcess.platform.name == \windows) {
+			paths = [
+				// relative paths
+				"foo\\bar.wav" -> "foo", "foo\\bar" -> "foo",
+				"foo/\\/\\bar" -> "foo", "foo/bar/\\/\\" -> "foo",
+				"foo/\\/\\bar/\\/\\baz" -> "foo/\\/\\bar",
+				"bar.wav/\\/\\" -> ".", "bar/\\/\\" -> ".",
+				// absolute paths
+				"\\foo" -> "\\", "\\\\\\foo" -> "\\",
+				"/\\\\\\foo" -> "/", "\\/foo\\bar" -> "\\/foo",
+				"C:/foo/bar" -> "C:/foo", "C:\\foo\\bar" -> "C:\\foo",
+				"C:\\/\\foo\\/\\bar\\/\\" -> "C:\\/\\foo",
+				// only Unix-style root
+				"\\" -> "\\", "\\\\" -> "\\",
+				"\\/\\/" -> "\\", "/\\/\\" -> "/",
+				// only drive
+				"C:/" -> "C:/", "C:\\" -> "C:\\",
+				"C:/\\/\\" -> "C:/", "C:\\/\\" -> "C:\\",
+				// "//foo" and "\\\\foo" are UNC paths!
+				"//foo" -> "//foo", "//foo/bar" -> "//foo",
+				"//foo////" -> "//foo", "//foo////bar" -> "//foo",
+				"\\\\foo" -> "\\\\foo", "\\\\foo\\bar" -> "\\\\foo",
+				"\\\\foo\\\\\\\\" -> "\\\\foo", "\\\\foo\\\\\\\\bar" -> "\\\\foo"
+			];
+			paths.do { |x|
+				this.assertEquals(x.key.dirname, x.value);
+			}
+		}
+	}
+
 	test_splitext {
 		var result = "/foo/bar/baz.xyz".splitext;
 		var expected = ["/foo/bar/baz", "xyz"];
@@ -165,6 +302,20 @@ TestString : UnitTest {
 		this.assertEquals(result, expected);
 	}
 
+	test_absolutePath_Windows {
+		var drive;
+		if (thisProcess.platform.name == \windows) {
+			drive = Platform.resourceDir[..1];
+			this.assertEquals("C:/test".absolutePath, "C:/test", "absolute path <drive>:/");
+			this.assertEquals("C:\\test".absolutePath, "C:\\test", "absolute path <drive>:\\");
+			this.assertEquals("\\\\system07\\test".absolutePath, "\\\\system07\\test", "absolute path UNC");
+			this.assertEquals("/test".absolutePath, drive ++ "/test", "path starting with /");
+			this.assertEquals("\\test".absolutePath, drive ++ "\\test", "path starting with \\");
+			this.assertEquals("~/test".absolutePath, "~/test".standardizePath, "path starting with ~");
+			this.assertEquals("test".absolutePath, File.getcwd +/+ "test", "relative path");
+		}
+	}
+
 	// ------- time-related operations -----------------------------------------------
 
 	test_asSecs_stringDddHhMmSsSss_convertsToSeconds {
@@ -203,5 +354,78 @@ TestString : UnitTest {
 	test_findRegexp_emptyResult {
 		var result = "the quick brown fox".findRegexp("moo");
 		this.assertEquals(result, Array.new, "Non-matching findRegexp should return empty array");
+	}
+
+	test_largeStringCompileString {
+		var large = String.fill(81920, { |i| "0123456789".wrapAt(i) });
+		var reconstructed = large.asCompileString.interpret;
+		this.assert(large == reconstructed, "A large string's compileString should interpret back to itself");
+	}
+
+	// ------- YAML/JSON -----------------------------------------------
+
+	test_parseYaml_arrays {
+		var yaml = "---\n- first\n- second\n- third";
+		var result = ["first", "second", "third"];
+		var expected = yaml.parseYAML;
+		this.assertEquals(result, expected);
+	}
+
+	test_parseYaml_dictionaries {
+		var yaml = "---\nkeyA: valueA\nkeyB: valueB";
+		var result = Dictionary.newFrom([
+			"keyA", "valueA",
+			"keyB", "valueB"
+		]);
+		var expected = yaml.parseYAML;
+		this.assertEquals(result, expected);
+	}
+
+	test_parseYaml_scalars {
+		var yaml = "--- single_scalar_string";
+		var result = "single_scalar_string";
+		var expected = yaml.parseYAML;
+		this.assertEquals(result, expected);
+	}
+
+	test_parseYaml_nested_structures {
+		var yaml = "---\nparent:\n  - child1\n  - child2\nconfig:\n  status: active";
+		var result = Dictionary.newFrom([
+			"parent", ["child1", "child2"],
+			"config", Dictionary.newFrom(["status", "active"])
+		]);
+		var expected = yaml.parseYAML;
+		this.assertEquals(result, expected);
+	}
+
+	test_parseJson_arrays {
+		var json = "[\"one\", \"two\", \"three\"]";
+		var result = ["one", "two", "three"];
+		var expected = json.parseJSON;
+		this.assertEquals(result, expected);
+	}
+
+	test_parseJson_dictionaries {
+		var json = "{\"node_id\": \"1001\", \"type\": \"sine\"}";
+		var result = Dictionary.newFrom([
+			"node_id", "1001",
+			"type", "sine"
+		]);
+		var expected = json.parseJSON;
+		this.assertEquals(result, expected);
+	}
+
+	test_parseJson_nested {
+		var json = "{\"synth\": {\"freq\": \"440\", \"amp\": \"0.5\"}, \"fx\": [\"reverb\", \"delay\"]}";
+		var result = Dictionary.newFrom([
+			"synth", Dictionary.newFrom(["freq", "440", "amp", "0.5"]),
+			"fx", ["reverb", "delay"]
+		]);
+		var expected = json.parseJSON;
+		this.assertEquals(result, expected);
+	}
+
+	test_asStringLimit {
+		this.assert((0..1024).asString(32).size < (0..1024).asString, "asString should pass on the limit argument and make the string shorter.");
 	}
 }

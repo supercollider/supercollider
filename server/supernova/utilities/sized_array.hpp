@@ -23,8 +23,6 @@
 #include <memory> /* std::allocator */
 #include <type_traits>
 
-#include <boost/mpl/if.hpp>
-
 namespace nova {
 
 /** dynamically sized array
@@ -37,8 +35,10 @@ namespace nova {
  *  functions are called.
  *
  * */
-template <typename T, class Alloc = std::allocator<T>> class sized_array : private Alloc::template rebind<T>::other {
-    typedef typename Alloc::template rebind<T>::other Allocator;
+template <typename T, class Alloc = std::allocator<T>>
+class sized_array : private std::allocator_traits<Alloc>::template rebind_alloc<T> {
+    using alloc_type = typename std::allocator_traits<Alloc>::template rebind_alloc<T>;
+    using alloc_traits = std::allocator_traits<alloc_type>;
 
 public:
     // types
@@ -54,10 +54,10 @@ public:
 
     // construct/copy/destruct
     explicit sized_array(size_type size = 0, T const& def = T()):
-        data_(size ? Allocator::allocate(size) : nullptr),
+        data_(size ? alloc_traits::allocate(*this, size) : nullptr),
         size_(size) {
-        for (size_type i = 0; i != size; ++i)
-            Allocator::construct(data_ + i, def);
+        for (size_type i = 0; i < size; ++i)
+            alloc_traits::construct(*this, data_ + i, def);
     }
 
     sized_array(sized_array& arg) = delete;
@@ -65,20 +65,20 @@ public:
 
 private:
     template <typename int_type> void init_from_int(int_type size) {
-        data_ = Allocator::allocate(size);
+        data_ = alloc_traits::allocate(*this, size);
         size_ = size;
-        for (size_type i = 0; i != size_; ++i)
-            Alloc::construct(data_ + i, T());
+        for (size_type i = 0; i < size_; ++i)
+            alloc_traits::construct(*this, data_ + i, T());
     }
 
     template <typename Container> void init_from_container(Container const& container) {
-        data_ = Allocator::allocate(container.size());
+        data_ = alloc_traits::allocate(*this, container.size());
         size_ = container.size();
 
         size_type index = 0;
         typedef typename Container::const_iterator iterator;
         for (iterator it = container.begin(); it != container.end(); ++it)
-            Allocator::construct(data_ + index++, *it);
+            alloc_traits::construct(*this, data_ + index++, *it);
         assert(index == size());
     }
 
@@ -96,32 +96,33 @@ private:
 
 public:
     template <typename Constructor_arg> explicit sized_array(Constructor_arg const& arg) {
-        typedef
-            typename boost::mpl::if_<std::is_integral<Constructor_arg>, call_int_ctor, call_container_ctor>::type ctor;
+        using ctor = std::conditional_t<std::is_integral_v<Constructor_arg>, call_int_ctor, call_container_ctor>;
         ctor::init(*this, arg);
     }
 
-    explicit sized_array(sized_array&& arg) {
+    explicit sized_array(sized_array&& arg) noexcept {
         data_ = arg.data_;
-        size_ = arg.size();
+        size_ = arg.size_;
         arg.data_ = 0;
         arg.size_ = 0;
     }
 
     /** move assignment */
-    sized_array& operator=(sized_array&& arg) {
-        data_ = arg.data_;
-        size_ = arg.size();
-        arg.data_ = 0;
-        arg.size_ = 0;
+    sized_array& operator=(sized_array&& arg) noexcept {
+        if (&arg != this) {
+            data_ = arg.data_;
+            size_ = arg.size_;
+            arg.data_ = 0;
+            arg.size_ = 0;
+        }
         return *this;
     }
 
-    ~sized_array(void) {
-        for (size_type i = 0; i != size(); ++i)
-            Allocator::destroy(data_ + i);
-        if (size())
-            Allocator::deallocate(data_, size());
+    ~sized_array() {
+        for (size_type i = 0; i < size_; ++i)
+            alloc_traits::destroy(*this, data_ + i);
+        if (size_)
+            alloc_traits::deallocate(*this, data_, size_);
     }
 
     // iterator support
@@ -129,14 +130,14 @@ public:
 
     const_iterator begin() const { return data_; }
 
-    iterator end() { return data_ + size(); }
+    iterator end() { return data_ + size_; }
 
-    const_iterator end() const { return data_ + size(); }
+    const_iterator end() const { return data_ + size_; }
 
     // reverse iterator support
-    reverse_iterator rbegin() { return reverse_iterator(data_ + size()); }
+    reverse_iterator rbegin() { return reverse_iterator(data_ + size_); }
 
-    const_reverse_iterator rbegin() const { return const_reverse_iterator(data_ + size()); }
+    const_reverse_iterator rbegin() const { return const_reverse_iterator(data_ + size_); }
 
     reverse_iterator rend() { return reverse_iterator(data_); }
 
@@ -180,28 +181,28 @@ public:
 
     const T* data() const { return data_; }
 
-    T* c_array() { return data_; }
+    T* data() { return data_; }
 
     // modifiers
     void assign(const T& t) {
-        for (size_type i = 0; i != size_; ++i)
+        for (size_type i = 0; i < size_; ++i)
             data_[i] = t;
     }
 
-    void resize(size_type new_size, T const& t = T()) {
-        T* new_data = Allocator::allocate(new_size);
+    void resize(size_type new_size, T const& value = T()) {
+        T* new_data = alloc_traits::allocate(*this, new_size);
 
-        for (size_type i = 0; i != new_size; ++i)
-            Allocator::construct(new_data + i, t);
+        for (size_type i = 0; i < new_size; ++i)
+            alloc_traits::construct(*this, new_data + i, value);
 
-        std::copy(data_, data_ + (std::min)(new_size, size_), new_data);
+        std::copy(data_, data_ + std::min(new_size, size_), new_data);
 
         T* old_data = data_;
         data_ = new_data;
-        for (size_type i = 0; i != size_; ++i)
-            Allocator::destroy(old_data + i);
+        for (size_type i = 0; i < size_; ++i)
+            alloc_traits::destroy(*this, old_data + i);
         if (size_)
-            Allocator::deallocate(old_data, size_);
+            alloc_traits::deallocate(*this, old_data, size_);
         size_ = new_size;
     }
 

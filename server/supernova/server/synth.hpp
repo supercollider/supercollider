@@ -24,6 +24,7 @@
 #include <cstdint>
 
 #include "node_types.hpp"
+#include "sample_types.hpp"
 #include "synth_definition.hpp"
 #include "utilities/time_tag.hpp"
 
@@ -49,7 +50,7 @@ public:
         return class_ptr->resolve_slot_with_size(str, hashed_str, size_of_slot);
     }
 
-    const char* definition_name(void) const { return class_ptr->name(); }
+    const char* definition_name() const { return class_ptr->name(); }
 
     size_t number_of_slots() const { return class_ptr->number_of_slots(); }
 
@@ -63,7 +64,6 @@ protected:
 
 class abstract_synth : public server_node, public detail::synth_definition_instance {
 public:
-    typedef float sample;
     typedef std::uint_fast16_t samplecount_t;
 
     typedef detail::synth_definition_instance definition_instance;
@@ -74,7 +74,7 @@ protected:
         definition_instance(definition) {}
 
 public:
-    virtual void run(void) = 0;
+    virtual void run() = 0;
 
     virtual float get(slot_index_t slot_id) const = 0;
 
@@ -84,7 +84,7 @@ public:
 
     /** set a slot */
     /* @{ */
-    virtual void set(slot_index_t slot_id, float val) override = 0;
+    void set(slot_index_t slot_id, float val) override = 0;
 
     void set(const char* slot_str, sample val) override { set(slot_str, string_hash(slot_str), val); }
 
@@ -107,9 +107,9 @@ public:
                 this->set(slot_id + i, val[i]);
     }
 
-    virtual void set_control_array(slot_index_t slot_id, size_t n, float* values) override = 0;
+    void set_control_array(slot_index_t slot_id, size_t n, float* values) override = 0;
 
-    virtual void set_control_array_element(slot_index_t slot_id, size_t index, float val) override {
+    void set_control_array_element(slot_index_t slot_id, size_t index, float val) override {
         this->set(slot_id + index, val);
     }
 

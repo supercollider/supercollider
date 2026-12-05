@@ -21,7 +21,7 @@
 
 #include "SC_PlugIn.h"
 
-#include <boost/align/is_aligned.hpp>
+#include "sc_align.hpp"
 
 #ifdef _MSC_VER
 // hypotf is c99, but not c++
@@ -198,8 +198,6 @@ NOVA_SIMD_DEFINE_BINARY_WRAPPER(sc_sqrdif, sc_sqrdif_functor)
 }
 
 #endif
-
-using namespace std; // for math functions
 
 static InterfaceTable* ft;
 
@@ -1145,9 +1143,9 @@ void rrand_d(BinaryOpUGen* unit, int inNumSamples) {
         float xa = DEMANDINPUT_A(0, inNumSamples);
         float xb = DEMANDINPUT_A(1, inNumSamples);
         RGen& rgen = *unit->mParent->mRGen;
-        OUT0(0) = sc_isnan(xa) || sc_isnan(xb)
-            ? NAN
-            : xb > xa ? xa + rgen.frand() * (xb - xa) : (xb + rgen.frand() * (xa - xb));
+        OUT0(0) = sc_isnan(xa) || sc_isnan(xb) ? NAN
+            : xb > xa                          ? xa + rgen.frand() * (xb - xa)
+                                               : (xb + rgen.frand() * (xa - xb));
     } else {
         RESETINPUT(0);
         RESETINPUT(1);
@@ -7311,7 +7309,7 @@ bool ChooseOperatorFunc(BinaryOpUGen* unit) {
             func = ChooseOneSampleFunc(unit);
         }
 #if defined(NOVA_SIMD)
-    } else if (boost::alignment::is_aligned(BUFLENGTH, 16)) {
+    } else if (sc::is_aligned(BUFLENGTH, 16)) {
         /* select normal function for initialization */
         func = ChooseNormalFunc(unit);
         func(unit, 1);

@@ -21,26 +21,16 @@
 #include <fstream>
 #include <sstream>
 
-#include <boost/format.hpp>
-#include <boost/endian/arithmetic.hpp>
-
 #include "sc_synthdef.hpp"
 #include "sc_ugen_factory.hpp"
 
 #include "utilities/sized_array.hpp"
 #include "utilities/exists.hpp"
 
+#include "SC_Endian.h"
+
+
 namespace nova {
-
-typedef std::int16_t int16;
-typedef std::int32_t int32;
-typedef std::int8_t int8;
-
-using boost::endian::big_int16_t;
-using boost::endian::big_int32_t;
-using boost::endian::big_int8_t;
-
-using std::size_t;
 
 namespace {
 
@@ -60,28 +50,31 @@ std::string read_pstring(const char*& buffer, const char* buffer_end) {
     str[int(name_size)] = 0;
 
     buffer += name_size;
+
     return std::string(str);
 }
 
 float read_float(const char*& buffer, const char* buffer_end) {
     verify_synthdef_buffer(buffer, buffer_end);
 
-    big_int32_t data = *(big_int32_t*)buffer;
+    int32_t data;
+    std::memcpy(&data, buffer, 4);
     buffer += 4;
 
-    union {
-        int32_t i;
-        float f;
-    } cast;
+    if constexpr (sc::endian::native == sc::endian::little)
+        data = sc::byteswap(data);
 
-    cast.i = data;
-    return cast.f;
+    float f;
+    static_assert(sizeof(data) == sizeof(f), "size mismatch");
+    std::memcpy(&f, &data, sizeof(f));
+
+    return f;
 }
 
 int8_t read_int8(const char*& buffer, const char* buffer_end) {
     verify_synthdef_buffer(buffer, buffer_end);
 
-    big_int8_t data = *(big_int8_t*)buffer;
+    int8_t data = buffer[0];
     buffer += 1;
     return data;
 }
@@ -90,17 +83,27 @@ int8_t read_int8(const char*& buffer, const char* buffer_end) {
 int16_t read_int16(const char*& buffer, const char* buffer_end) {
     verify_synthdef_buffer(buffer, buffer_end);
 
-    big_int16_t data = *(big_int16_t*)buffer;
+    int16_t data;
+    std::memcpy(&data, buffer, 2);
     buffer += 2;
-    return data;
+
+    if constexpr (sc::endian::native == sc::endian::little)
+        return sc::byteswap(data);
+    else
+        return data;
 }
 
 int32_t read_int32(const char*& buffer, const char* buffer_end) {
     verify_synthdef_buffer(buffer, buffer_end);
 
-    big_int32_t data = *(big_int32_t*)buffer;
+    int32_t data;
+    std::memcpy(&data, buffer, 4);
     buffer += 4;
-    return data;
+
+    if constexpr (sc::endian::native == sc::endian::little)
+        return sc::byteswap(data);
+    else
+        return data;
 }
 
 int32_t read_int(const char*& buffer, const char* buffer_end, int size) {
@@ -109,6 +112,7 @@ int32_t read_int(const char*& buffer, const char* buffer_end, int size) {
 
     if (size == 16)
         return read_int16(buffer, buffer_end);
+
     assert(false);
     return 0;
 }
@@ -116,47 +120,64 @@ int32_t read_int(const char*& buffer, const char* buffer_end, int size) {
 } /* namespace */
 
 std::vector<sc_synthdef> read_synthdefs(const char* buffer, const char* buffer_end) {
-    /* int32 header = */ read_int32(buffer, buffer_end);
-    int32 version = read_int32(buffer, buffer_end);
+    try {
+        std::vector<sc_synthdef> result;
 
-    int16 definition_count = read_int16(buffer, buffer_end);
+        // check header ('SCgf')
+        int32 magic = read_int32(buffer, buffer_end);
+        if (magic != (('S' << 24) | ('C' << 16) | ('g' << 8) | 'f'))
+            throw std::runtime_error("not a synthdef");
 
-    std::vector<sc_synthdef> ret;
+        int32 version = read_int32(buffer, buffer_end);
+        if (version > 3)
+            throw std::runtime_error("version " + std::to_string(version) + " not supported");
 
-    for (int i = 0; i != definition_count; ++i) {
-        try {
-#ifdef __clang__
-            // clang does not like to emplace_back
-            sc_synthdef def(buffer, buffer_end, version);
-            ret.push_back(def);
-#else
-            ret.emplace_back(buffer, buffer_end, version);
-#endif
-        } catch (std::exception const& e) {
-            std::cout << "Exception when reading synthdef: " << e.what() << std::endl;
+        int16 definition_count = read_int16(buffer, buffer_end);
+
+        if (version > 2) {
+            // in version 3, every synth definition starts with a size field (int32) that tells
+            // the size of the entire definition in bytes (including the size field itself).
+            // NB: sc_synthdef() might not read all the fields so we must explicitly set
+            // the begin and end on each iteration!
+            for (int i = 0; i != definition_count; ++i) {
+                size_t synthdef_size = read_int32(buffer, buffer_end);
+                const char* synthdef_end = buffer + synthdef_size - 4;
+                if (synthdef_end > buffer_end)
+                    throw std::runtime_error("wrong synthdef size");
+
+                result.emplace_back(buffer, synthdef_end, version);
+
+                buffer = synthdef_end;
+            }
+        } else {
+            for (int i = 0; i != definition_count; ++i) {
+                result.emplace_back(buffer, buffer_end, version);
+            }
         }
+
+        return result;
+    } catch (std::exception const& e) {
+        std::cout << "Exception when reading synthdef: " << e.what() << std::endl;
+        return {};
     }
-    return ret;
 }
 
-std::vector<sc_synthdef> read_synthdef_file(boost::filesystem::path const& filename) {
-    using namespace std;
-
-    ifstream stream;
-    stream.open(filename.string().c_str());
+std::vector<sc_synthdef> read_synthdef_file(std::filesystem::path const& filename) {
+    std::ifstream stream;
+    stream.open(filename.string().c_str(), std::ifstream::binary);
 
     if (!stream.is_open()) {
-        cout << "cannot open file " << filename << endl;
+        std::cout << "cannot open file " << filename << std::endl;
         return std::vector<sc_synthdef>();
     }
 
     /* get length of file */
-    stream.seekg(0, ios::end);
+    stream.seekg(0, std::ios::end);
     size_t length = stream.tellg();
-    stream.seekg(0, ios::beg);
+    stream.seekg(0, std::ios::beg);
 
     sized_array<char> buffer(length);
-    stream.read(buffer.c_array(), length);
+    stream.read(buffer.data(), buffer.size());
     stream.close();
 
     return read_synthdefs(buffer.begin(), buffer.end());
@@ -189,8 +210,7 @@ sc_synthdef::sc_synthdef(const char*& buffer, const char* buffer_end, int versio
 }
 
 void sc_synthdef::read_synthdef(const char*& buffer, const char* buffer_end, int version) {
-    using namespace std;
-    const int short_int_size = (version == 1) ? 16 : 32;
+    const int short_int_size = (version < 2) ? 16 : 32;
 
     /* read name */
     name_ = symbol(read_pstring(buffer, buffer_end));
@@ -231,6 +251,66 @@ void sc_synthdef::read_synthdef(const char*& buffer, const char* buffer_end, int
         graph.push_back(data);
     }
 
+    /* variants are currently not implemented, so we just skip the data. */
+    int16_t variant_count = read_int16(buffer, buffer_end);
+    for (int i = 0; i != variant_count; ++i) {
+        read_pstring(buffer, buffer_end);
+        for (int j = 0; j != par_count; ++j) {
+            read_float(buffer, buffer_end);
+        }
+    }
+
+    if (version >= 3) {
+        /* Unfortunately, we cannot set the block size or resample factor via a Control
+         * because of the way that Supernova constructs Synths. (The Synth arguments are
+         * only parsed and set after the Synth has been fully constructed. At this point
+         * it is already too late.) If we detect that the user wants to use Controls,
+         * we just post a warning and bash the value to the default.
+         */
+
+        /* reblock */
+        block_size = read_int32(buffer, buffer_end);
+        block_size_index = read_int32(buffer, buffer_end);
+        if (block_size < 0) {
+            /* get block size from Synth Control - not supported yet */
+            std::cout << "WARNING: SynthDef: block size must be a constant (Controls are not supported yet)"
+                      << std::endl;
+            block_size = 0; /* no reblocking */
+        } else if (block_size > 0)
+            reblock_or_resample = true;
+
+        /* resample */
+        resample_factor = read_float(buffer, buffer_end);
+        resample_index = read_int32(buffer, buffer_end);
+        if (resample_factor < 0.0) {
+            /* get resample factor from Synth Control - not supported yet */
+            std::cout << "WARNING: SynthDef: resample factor must be a constant (Controls are not supported yet)"
+                      << std::endl;
+            resample_factor = 1.0; /* no resampling */
+        } else if (resample_factor == 0.0) {
+            /* 0.0 means 'no resampling' */
+            resample_factor = 1.0;
+        } else if (resample_factor != 1.0)
+            reblock_or_resample = true;
+
+        /* local SndBufs */
+        auto local_sndbufs = read_int32(buffer, buffer_end);
+        if (local_sndbufs < 0)
+            throw std::runtime_error("bad local buffer count " + std::to_string(local_sndbufs));
+        local_sndbuf_count = local_sndbufs;
+
+        /* local buses */
+        auto local_audio_buses = read_int32(buffer, buffer_end);
+        if (local_audio_buses < 0)
+            throw std::runtime_error("bad local audio bus channels " + std::to_string(local_audio_buses));
+        local_audio_bus_channels = local_audio_buses;
+
+        auto local_control_buses = read_int32(buffer, buffer_end);
+        if (local_control_buses < 0)
+            throw std::runtime_error("bad local control bus channels " + std::to_string(local_control_buses));
+        local_control_bus_channels = local_control_buses;
+    }
+
     prepare();
 }
 
@@ -268,14 +348,14 @@ public:
         return buffers.size() - 1;
     }
 
-    size_t buffer_count(void) const { return buffers.size(); }
+    size_t buffer_count() const { return buffers.size(); }
 
     void set_last_reference(int32_t buffer_id, size_t ugen_index) { buffers[buffer_id] = ugen_index; }
 };
 
 } /* namespace */
 
-void sc_synthdef::prepare(void) {
+void sc_synthdef::prepare() {
     // FIXME: this currently has quadratic complexity, as buffer_allocator::allocate has linear complexity
     memory_requirement_ = 0;
 
@@ -320,10 +400,11 @@ void sc_synthdef::prepare(void) {
         sc_ugen_def* ugen = sc_factory->find_ugen(current_ugen_spec.name);
         if (unlikely(ugen == nullptr)) {
             /* we cannot prepare the synthdef, if the ugens are not installed */
-            boost::format frmt("Cannot load synth %1%: Unit generator %2% not installed");
-            frmt % name_.c_str() % current_ugen_spec.name.c_str();
+            std::stringstream ss;
+            ss << "Cannot load synth " << name_.c_str() << ": Unit generator " << current_ugen_spec.name.c_str()
+               << " not installed";
 
-            throw std::runtime_error(frmt.str());
+            throw std::runtime_error(ss.str());
         }
 
         current_ugen_spec.prototype = ugen;
@@ -351,16 +432,31 @@ void sc_synthdef::prepare(void) {
         }
     }
 
-    memory_requirement_ += (graph.size() + calc_unit_indices.size() + 1)
-        * sizeof(Unit*); // reserves space for units (one more to allor prefetching)
+    // reserves space for units (one more to allor prefetching) + extra space for alignment
+    memory_requirement_ += (graph.size() + calc_unit_indices.size() + 1) * sizeof(Unit*) + alignof(Unit*);
 
-    // memory that is required to fill the sc_synth data structure
-    // see SC_Graph.h for corresponding data structure
-    // mControls, mControlRates, mAudioBusOffset, mMapControls
-    const size_t param_alloc_size = parameter_count() * (sizeof(float) + sizeof(int) + sizeof(int32) + sizeof(float*));
-    // mWire
-    const size_t constant_alloc_size = constants.size() * sizeof(Wire);
-    const size_t ctor_alloc_size = param_alloc_size + constant_alloc_size;
+    // allocate memory for local Rate objects + extra space for alignemt
+    if (reblock_or_resample)
+        memory_requirement_ += sizeof(Rate) * 2 + alignof(Rate); // extra space for alignment
+
+    // allocate memory for the required Graph structure members, see incude/plugin_interface/SC_Graph.h.
+    // NOTE: some arrays may need to be aligned, so we overallocate by alignof(T).
+    // - parameters: mControls (float), mControlRates (int32), mAudioBusOffset (int32), mMapControls (float*)
+    const size_t param_alloc_size =
+        parameter_count() * (sizeof(float) + 2 * sizeof(int32) + sizeof(float*)) + alignof(float*);
+    // - constants: mWire (Wire)
+    const size_t constant_alloc_size = constants.size() * sizeof(Wire) + alignof(Wire);
+    // - local buffers: mLocalSndBufs (SndBuf)
+    const size_t sndbuf_alloc_size = local_sndbuf_count * sizeof(SndBuf) + alignof(SndBuf);
+    // - local audio buses: mLocalAudioBusTouched (int64)
+    // NOTE: the actual audio bus channels (mLocalAudioBus) can only be allocated
+    // in the sc_scynth ctor once we know the actual Synth block size.
+    const size_t audio_bus_alloc_size = local_audio_bus_channels * sizeof(int64) + alignof(int64);
+    // - local control buses: mLocalControlBus (float), mLocalControlBusTouched (int64)
+    const size_t control_bus_alloc_size = local_control_bus_channels * (sizeof(float) + sizeof(int64)) + alignof(int64);
+
+    const size_t ctor_alloc_size =
+        param_alloc_size + constant_alloc_size * sndbuf_alloc_size + audio_bus_alloc_size + control_bus_alloc_size;
 
     memory_requirement_ += ctor_alloc_size;
 
@@ -370,31 +466,29 @@ void sc_synthdef::prepare(void) {
 }
 
 
-std::string sc_synthdef::dump(void) const {
-    using namespace std;
+std::string sc_synthdef::dump() const {
+    std::stringstream stream;
 
-    stringstream stream;
+    stream << "name " << name().c_str() << std::endl;
 
-    stream << "name " << name().c_str() << endl;
-
-    stream << "constant: " << endl;
+    stream << "constant: " << std::endl;
     for (uint i = 0; i != constants.size(); ++i)
-        stream << "\t" << constants[i] << endl;
+        stream << "\t" << constants[i] << std::endl;
 
-    stream << "parameters: " << endl;
+    stream << "parameters: " << std::endl;
     for (uint i = 0; i != parameters.size(); ++i)
-        stream << "\t" << parameters[i] << endl;
+        stream << "\t" << parameters[i] << std::endl;
 
-    stream << "parameter names: " << endl;
+    stream << "parameter names: " << std::endl;
     for (const auto& elem : parameter_map)
-        stream << "\t" << elem.first.c_str() << " " << elem.second << endl;
+        stream << "\t" << elem.first.c_str() << " " << elem.second << std::endl;
 
-    stream << "ugens: " << endl;
+    stream << "ugens: " << std::endl;
     for (uint i = 0; i != graph.size(); ++i) {
-        stream << "\t" << graph[i].name.c_str() << ": rate " << graph[i].rate << endl;
-        stream << "\tinputs:" << endl;
+        stream << "\t" << graph[i].name.c_str() << ": rate " << graph[i].rate << std::endl;
+        stream << "\tinputs:" << std::endl;
         for (uint j = 0; j != graph[i].input_specs.size(); ++j) {
-            stream << "\t\t" << graph[i].input_specs[j].source << " " << graph[i].input_specs[j].index << endl;
+            stream << "\t\t" << graph[i].input_specs[j].source << " " << graph[i].input_specs[j].index << std::endl;
         }
     }
 

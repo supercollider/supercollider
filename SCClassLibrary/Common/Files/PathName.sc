@@ -80,8 +80,12 @@ PathName {
 	asRelativePath { |relativeTo|
 		var r, a, b, i, mePath;
 		mePath = this.fullPath.absolutePath;
-		relativeTo = (relativeTo ? scroot ).absolutePath;
-		r = thisProcess.platform.pathSeparator;
+		relativeTo = (relativeTo ?? {scroot}).absolutePath;
+		if(thisProcess.platform.name == \windows) {
+			mePath = mePath.tr($/, Platform.pathSeparator);
+			relativeTo = relativeTo.tr($/, Platform.pathSeparator);
+		};
+		r = Platform.pathSeparator;
 
 		a = mePath.split(r);
 		b = relativeTo.split(r);

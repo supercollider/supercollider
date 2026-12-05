@@ -18,14 +18,9 @@
     Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
 */
 
-#ifdef _WIN32
-#    include "SC_Win32Utils.h"
-#endif
-
 #ifdef __APPLE__
 #    include "../../common/SC_Apple.hpp"
 #endif
-
 
 #include "SC_World.h"
 #include "SC_WorldOptions.h"
@@ -39,7 +34,6 @@
 #include "SC_CoreAudio.h"
 #include "SC_Group.h"
 #include "SC_Errors.h"
-#include <stdio.h>
 #include "SC_Prototypes.h"
 #include "SC_Filesystem.hpp"
 #include "SC_Lock.h"
@@ -47,6 +41,15 @@
 #include "../../common/SC_SndFileHelpers.hpp"
 #include "../../common/Samp.hpp"
 #include "SC_StringParser.h"
+#include "SC_fftlib.hpp"
+
+#ifndef NO_NETWORKING
+#    include "SC_ComPort.h"
+#endif
+
+#include <cstdio>
+#include <vector>
+
 #ifdef _WIN32
 #    include <direct.h>
 #else
@@ -75,9 +78,9 @@
 
 #include "server_shm.hpp"
 
-#include <boost/filesystem/path.hpp> // path
+#include <filesystem>
 
-namespace bfs = boost::filesystem;
+namespace fs = std::filesystem;
 
 InterfaceTable gInterfaceTable;
 PrintFunc gPrint = nullptr;
@@ -86,15 +89,12 @@ extern HashTable<struct UnitDef, Malloc>* gUnitDefLib;
 extern HashTable<struct BufGen, Malloc>* gBufGenLib;
 extern HashTable<PlugInCmd, Malloc>* gPlugInCmds;
 
-extern "C" {
-
 #ifdef NO_LIBSNDFILE
-struct SF_INFO {};
+typedef struct SF_INFO SF_INFO;
 #endif
 
-bool SendMsgToEngine(World* inWorld, FifoMsg& inMsg);
-bool SendMsgFromEngine(World* inWorld, FifoMsg& inMsg);
-}
+SCBool SendMsgToEngine(World* inWorld, FifoMsg* inMsg);
+SCBool SendMsgFromEngine(World* inWorld, FifoMsg* inMsg);
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -183,9 +183,21 @@ void sc_SetDenormalFlags() {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static bool getScopeBuffer(World* inWorld, int index, int channels, int maxFrames, ScopeBufferHnd& hnd);
-static void pushScopeBuffer(World* inWorld, ScopeBufferHnd& hnd, int frames);
-static void releaseScopeBuffer(World* inWorld, ScopeBufferHnd& hnd);
+SCBool BufGen_Create(const char* inName, BufGenFunc inFunc);
+
+static SCBool getScopeBuffer(World* inWorld, int index, int channels, int maxFrames, ScopeBufferHnd* hnd);
+static void pushScopeBuffer(World* inWorld, ScopeBufferHnd* hnd, int frames);
+static void releaseScopeBuffer(World* inWorld, ScopeBufferHnd* hnd);
+
+// C API version that takes the SF_INFO by pointer
+SCErr sndfileFormatInfoFromStrings(SF_INFO* info, const char* headerFormat, const char* sampleFormat) {
+    assert(info != nullptr);
+#ifdef NO_LIBSNDFILE
+    return kSCErr_Failed;
+#else
+    return sndfileFormatInfoFromStrings(*info, headerFormat, sampleFormat);
+#endif
+}
 
 void InterfaceTable_Init() {
     InterfaceTable* ft = &gInterfaceTable;
@@ -218,28 +230,26 @@ void InterfaceTable_Init() {
     ft->fSendTrigger = &Node_SendTrigger;
     ft->fSendNodeReply = &Node_SendReply;
 
-
     ft->fDefineUnitCmd = &UnitDef_AddCmd;
+    ft->fDefineUnitCmdEx = &UnitDef_AddCmdEx;
     ft->fDefinePlugInCmd = &PlugIn_DefineCmd;
 
     ft->fSendMsgFromRT = &SendMsgFromEngine;
     ft->fSendMsgToRT = &SendMsgToEngine;
-#ifdef NO_LIBSNDFILE
-    ft->fSndFileFormatInfoFromStrings = NULL;
-#else
+
     ft->fSndFileFormatInfoFromStrings = &sndfileFormatInfoFromStrings;
-#endif
+
     ft->fGetNode = &World_GetNode;
     ft->fGetGraph = &World_GetGraph;
 
     ft->fNRTLock = &World_NRTLock;
     ft->fNRTUnlock = &World_NRTUnlock;
 
-    ft->mUnused0 = false;
-
     ft->fGroup_DeleteAll = &Group_DeleteAll;
     ft->fDoneAction = &Unit_DoneAction;
     ft->fDoAsynchronousCommand = &PerformAsynchronousCommand;
+    ft->fDoAsynchronousCommandEx = &PerformAsynchronousCommandEx;
+    ft->fDoAsyncUnitCommand = &PerformAsyncUnitCommand;
     ft->fBufAlloc = &bufAlloc;
 
     ft->fSCfftCreate = &scfft_create;
@@ -252,7 +262,6 @@ void InterfaceTable_Init() {
     ft->fReleaseScopeBuffer = &releaseScopeBuffer;
 }
 
-void initialize_library(const char* mUGensPluginPath);
 void initializeScheduler();
 
 static void World_LoadGraphDefs(World* world);
@@ -266,12 +275,12 @@ void World_LoadGraphDefs(World* world) {
         SC_StringParser sp(getenv("SC_SYNTHDEF_PATH"), SC_STRPARSE_PATHDELIMITER);
         while (!sp.AtEnd()) {
             GraphDef* list = nullptr;
-            char* path = const_cast<char*>(sp.NextToken());
+            const char* path = sp.NextToken();
             list = GraphDef_LoadDir(world, path, list);
             GraphDef_Define(world, list);
         }
     } else {
-        bfs::path path = SC_Filesystem::instance().getDirectory(DirName::UserAppSupport) / "synthdefs";
+        fs::path path = SC_Filesystem::instance().getDirectory(DirName::UserAppSupport) / "synthdefs";
         if (world->mVerbosity > 0)
             scprintf("Loading synthdefs from default path: %s\n", SC_Codecvt::path_to_utf8_str(path).c_str());
         list = GraphDef_LoadDir(world, path, list);
@@ -279,12 +288,14 @@ void World_LoadGraphDefs(World* world) {
     }
 }
 
+#ifndef NO_NETWORKING
 namespace scsynth {
 void startAsioThread();
 void stopAsioThread();
 bool asioThreadStarted();
+void postAsioThread(std::function<void()> task);
 }
-
+#endif
 
 World* World_New(WorldOptions* inOptions) {
 #if (_POSIX_MEMLOCK - 0) >= 200112L
@@ -316,7 +327,7 @@ World* World_New(WorldOptions* inOptions) {
         static bool gLibInitted = false;
         if (!gLibInitted) {
             InterfaceTable_Init();
-            initialize_library(inOptions->mUGensPluginPath);
+            initializeLibrary(inOptions->mUGensPluginPath);
             initializeScheduler();
             gLibInitted = true;
         }
@@ -341,7 +352,6 @@ World* World_New(WorldOptions* inOptions) {
         hw->mClientIDdict = new ClientIDDict();
         hw->mHiddenID = -8;
         hw->mRecentID = -8;
-
 
         world->mNumUnits = 0;
         world->mNumGraphs = 0;
@@ -463,22 +473,21 @@ World* World_New(WorldOptions* inOptions) {
 #ifdef __APPLE__
             SC::Apple::disableAppNap();
 #endif
-
-
         } else {
             hw->mAudioDriver = nullptr;
         }
 
+#ifndef NO_NETWORKING
         if (!scsynth::asioThreadStarted()) {
             scsynth::startAsioThread();
         }
+#endif
 
     } catch (std::exception& exc) {
         scprintf("Exception in World_New: %s\n", exc.what());
         World_Cleanup(world, true);
         return nullptr;
-    } catch (...) {
-    }
+    } catch (...) {}
     return world;
 }
 
@@ -532,36 +541,43 @@ int World_CopySndBuf(World* world, uint32 index, SndBuf* outBuf, bool onlyIfChan
     return kSCErr_None;
 }
 
-bool nextOSCPacket(FILE* file, OSC_Packet* packet, int64& outTime) {
+bool nextOSCPacket(FILE* file, std::vector<char>& buffer, OSC_Packet& packet, int64& outTime) {
     int32 msglen;
     if (fread(&msglen, 1, sizeof(int32), file) != sizeof(int32))
-        return true;
+        return false;
+
     // msglen is in network byte order
     msglen = OSCint((char*)&msglen);
-    if (msglen > 1073741824) {
-        throw std::runtime_error("OSC packet too long. > 2^30 bytes\n");
+    if (msglen < 0) {
+        std::stringstream ss;
+        ss << "nextOSCPacket: bad message size (" << msglen << ")\n";
+        throw std::runtime_error(ss.str());
     }
-    packet->mData = (char*)realloc((void*)packet->mData, (size_t)msglen);
-    if (!packet->mData)
-        throw std::runtime_error("nextOSCPacket: realloc failed...\n");
 
-    size_t read = fread(packet->mData, 1, msglen, file);
+    // grow buffer on demand
+    if (msglen > buffer.size()) {
+        buffer.resize(msglen);
+    }
+
+    size_t read = fread(buffer.data(), 1, msglen, file);
     if (read != msglen)
         throw std::runtime_error("nextOSCPacket: invalid read of OSC packet\n");
 
-    if (strcmp(packet->mData, "#bundle") != 0)
+    packet.mData = buffer.data();
+    packet.mSize = msglen;
+
+    if (strcmp(packet.mData, "#bundle") != 0)
         throw std::runtime_error("OSC packet not a bundle\n");
 
-    packet->mSize = msglen;
+    outTime = OSCtime(packet.mData + 8);
 
-    outTime = OSCtime(packet->mData + 8);
-    return false;
+    return true;
 }
 
-void PerformOSCBundle(World* inWorld, OSC_Packet* inPacket);
+void PerformOSCBundle(World* inWorld, const OSC_Packet& inPacket);
 
 #ifndef NO_LIBSNDFILE
-void World_NonRealTimeSynthesis(struct World* world, WorldOptions* inOptions) {
+void World_NonRealTimeSynthesis(World* world, WorldOptions* inOptions) {
     if (inOptions->mLoadGraphDefs) {
         World_LoadGraphDefs(world);
     }
@@ -569,81 +585,100 @@ void World_NonRealTimeSynthesis(struct World* world, WorldOptions* inOptions) {
     int fileBufFrames = inOptions->mPreferredHardwareBufferFrameSize;
     if (fileBufFrames <= 0)
         fileBufFrames = 8192;
+    // round fileBufFrames to multiple of bufLength
     int bufMultiple = (fileBufFrames + bufLength - 1) / bufLength;
     fileBufFrames = bufMultiple * bufLength;
 
     // batch process non real time audio
     if (!inOptions->mNonRealTimeOutputFilename)
-        throw std::runtime_error("Non real time output filename is NULL.\n");
+        throw std::runtime_error("Non-real-time output filename is NULL.\n");
 
-    SF_INFO inputFileInfo, outputFileInfo;
-    float* inputFileBuf = nullptr;
-    float* outputFileBuf = nullptr;
+    int numOutputChannels = world->mNumOutputs;
+    std::vector<float> outputFileBuf;
+    outputFileBuf.resize(numOutputChannels * fileBufFrames);
+    {
+        SF_INFO outputFileInfo {};
+        outputFileInfo.channels = numOutputChannels;
+        outputFileInfo.samplerate = inOptions->mPreferredSampleRate;
+        auto err = sndfileFormatInfoFromStrings(outputFileInfo, inOptions->mNonRealTimeOutputHeaderFormat,
+                                                inOptions->mNonRealTimeOutputSampleFormat);
+        if (err != kSCErr_None) {
+            throw std::runtime_error("Bad header or sample format\n");
+        }
+
+        const char* fileName = inOptions->mNonRealTimeOutputFilename;
+        world->hw->mNRTOutputFile = sndfileOpenFromCStr(fileName, SFM_WRITE, &outputFileInfo);
+        if (!world->hw->mNRTOutputFile) {
+            std::stringstream ss;
+            ss << "Couldn't open non-real-time output file '" << fileName << "': " << sf_strerror(nullptr) << "\n";
+            throw std::runtime_error(ss.str());
+        }
+
+        sf_command(world->hw->mNRTOutputFile, SFC_SET_CLIPPING, nullptr, SF_TRUE);
+    }
+
     int numInputChannels = 0;
-    int numOutputChannels;
-
-    outputFileInfo.samplerate = inOptions->mPreferredSampleRate;
-    numOutputChannels = outputFileInfo.channels = world->mNumOutputs;
-    sndfileFormatInfoFromStrings(&outputFileInfo, inOptions->mNonRealTimeOutputHeaderFormat,
-                                 inOptions->mNonRealTimeOutputSampleFormat);
-
-    world->hw->mNRTOutputFile = sndfileOpenFromCStr(inOptions->mNonRealTimeOutputFilename, SFM_WRITE, &outputFileInfo);
-    sf_command(world->hw->mNRTOutputFile, SFC_SET_CLIPPING, nullptr, SF_TRUE);
-
-    if (!world->hw->mNRTOutputFile)
-        throw std::runtime_error("Couldn't open non real time output file.\n");
-
-    outputFileBuf = (float*)calloc(1, world->mNumOutputs * fileBufFrames * sizeof(float));
-
+    std::vector<float> inputFileBuf;
     if (inOptions->mNonRealTimeInputFilename) {
-        world->hw->mNRTInputFile = sndfileOpenFromCStr(inOptions->mNonRealTimeInputFilename, SFM_READ, &inputFileInfo);
-        if (!world->hw->mNRTInputFile)
-            throw std::runtime_error("Couldn't open non real time input file.\n");
+        SF_INFO inputFileInfo {};
+        const char* fileName = inOptions->mNonRealTimeInputFilename;
+        world->hw->mNRTInputFile = sndfileOpenFromCStr(fileName, SFM_READ, &inputFileInfo);
+        if (!world->hw->mNRTInputFile) {
+            std::stringstream ss;
+            ss << "Couldn't open non-real-time input file '" << fileName << "': " << sf_strerror(nullptr) << "\n";
+            throw std::runtime_error(ss.str());
+        }
 
-        inputFileBuf = (float*)calloc(1, inputFileInfo.channels * fileBufFrames * sizeof(float));
-
-        if (world->mNumInputs != (uint32)inputFileInfo.channels)
+        numInputChannels = inputFileInfo.channels;
+        if (numInputChannels != world->mNumInputs)
             scprintf("WARNING: input file channels didn't match number of inputs specified in options.\n");
+        // Keep the number of input bus channels!
+        // Otherwise clients would operate with a wrong private audio bus offset!
 
-        numInputChannels = world->mNumInputs = inputFileInfo.channels; // force it.
+        inputFileBuf.resize(numInputChannels * fileBufFrames);
 
         if (inputFileInfo.samplerate != (int)inOptions->mPreferredSampleRate)
             scprintf("WARNING: input file sample rate does not equal output sample rate.\n");
-
     } else {
         world->hw->mNRTInputFile = nullptr;
     }
 
     FILE* cmdFile;
-    if (inOptions->mNonRealTimeCmdFilename) {
+    if (auto fileName = inOptions->mNonRealTimeCmdFilename) {
 #    ifdef _WIN32
         cmdFile = fopen(inOptions->mNonRealTimeCmdFilename, "rb");
 #    else
         cmdFile = fopen(inOptions->mNonRealTimeCmdFilename, "r");
 #    endif
+        if (!cmdFile) {
+            std::stringstream ss;
+            ss << "Couldn't open non-real-time command file '" << cmdFile << "'\n";
+            throw std::runtime_error(ss.str());
+        }
     } else
         cmdFile = stdin;
-    if (!cmdFile)
-        throw std::runtime_error("Couldn't open non real time command file.\n");
 
-    OSC_Packet packet;
-    memset(&packet, 0, sizeof(packet));
-    packet.mData = (char*)malloc(8192);
+    std::vector<char> buffer;
+    buffer.reserve(8192);
+
+    OSC_Packet packet {};
     packet.mIsBundle = true;
     packet.mReplyAddr.mReplyFunc = null_reply_func;
 
-    int64 schedTime;
-    if (nextOSCPacket(cmdFile, &packet, schedTime))
+    int64 schedTime = 0;
+
+    if (!nextOSCPacket(cmdFile, buffer, packet, schedTime))
         throw std::runtime_error("command file empty.\n");
+
     int64 prevTime = schedTime;
 
     World_SetSampleRate(world, inOptions->mPreferredSampleRate);
     World_Start(world);
 
     int64 oscTime = 0;
-    double oscToSeconds = 1. / pow(2., 32.);
-    double oscToSamples = inOptions->mPreferredSampleRate * oscToSeconds;
-    int64 oscInc = (int64)((double)bufLength / oscToSamples);
+    const double oscToSeconds = 1.0 / pow(2.0, 32.0);
+    const double oscToSamples = inOptions->mPreferredSampleRate * oscToSeconds;
+    const double samplesToOSC = std::pow(2.0, 32.0) / inOptions->mPreferredSampleRate;
 
     if (inOptions->mVerbosity >= 0) {
         printf("start time %g\n", schedTime * oscToSeconds);
@@ -653,44 +688,51 @@ void World_NonRealTimeSynthesis(struct World* world, WorldOptions* inOptions) {
     int inBufStep = numInputChannels * bufLength;
     int outBufStep = numOutputChannels * bufLength;
     float* inputBuses = world->mAudioBus + world->mNumOutputs * bufLength;
-    float* outputBuses = world->mAudioBus;
+    const float* outputBuses = world->mAudioBus;
     int32* inputTouched = world->mAudioBusTouched + world->mNumOutputs;
-    int32* outputTouched = world->mAudioBusTouched;
-    for (; run;) {
-        int bufFramesCalculated = 0;
-        float* inBufPos = inputFileBuf;
-        float* outBufPos = outputFileBuf;
+    const int32* outputTouched = world->mAudioBusTouched;
+
+    while (run) {
+        sf_count_t bufFramesCalculated = 0;
+        float* inBufPos = inputFileBuf.data();
+        float* outBufPos = outputFileBuf.data();
 
         if (world->hw->mNRTInputFile) {
-            int framesRead = sf_readf_float(world->hw->mNRTInputFile, inputFileBuf, fileBufFrames);
+            int framesRead = sf_readf_float(world->hw->mNRTInputFile, inputFileBuf.data(), fileBufFrames);
             if (framesRead < fileBufFrames) {
-                memset(inputFileBuf + framesRead * numInputChannels, 0,
-                       (fileBufFrames - framesRead) * numInputChannels * sizeof(float));
+                std::fill_n(inputFileBuf.data() + framesRead * numInputChannels,
+                            (fileBufFrames - framesRead) * numInputChannels, 0);
             }
         }
 
         for (int i = 0; i < bufMultiple && run; ++i) {
-            int bufCounter = world->mBufCounter;
+            const int bufCounter = world->mBufCounter;
 
-            // deinterleave input to input buses
-            if (inputFileBuf) {
-                float* inBus = inputBuses;
-                for (int j = 0; j < numInputChannels; ++j, inBus += bufLength) {
-                    float* inFileBufPtr = inBufPos + j;
+            // deinterleave input buffer to input buses
+            // NOTE: the number of input buses does not have to match the number of input channels!
+            // Extra input channels are ignored, missing input channels are replaced with silence.
+            float* inBus = inputBuses;
+            for (int j = 0; j < world->mNumInputs; ++j, inBus += bufLength) {
+                if (j < numInputChannels) {
+                    const float* inFileBufPtr = inBufPos + j;
                     for (int k = 0; k < bufLength; ++k) {
                         inBus[k] = *inFileBufPtr;
                         inFileBufPtr += numInputChannels;
                     }
-                    inputTouched[j] = bufCounter;
+                } else {
+                    std::fill_n(inBus, bufLength, 0.f);
                 }
+                inputTouched[j] = bufCounter;
             }
 
-            // execute ready commands
-            int64 nextTime = oscTime + oscInc;
+            // execute ready commands.
+            // NOTE: instead of incrementing the OSC time every tick, we calculate it from the
+            // buffer counter to avoid cumulative errors.
+            const int64 nextTime = static_cast<int64>((bufCounter + 1) * bufLength * samplesToOSC);
 
             while (schedTime <= nextTime) {
-                float diffTime = (float)(schedTime - oscTime) * oscToSamples + 0.5;
-                float diffTimeFloor = floor(diffTime);
+                const float diffTime = (float)(schedTime - oscTime) * oscToSamples + 0.5;
+                const float diffTimeFloor = floor(diffTime);
                 world->mSampleOffset = (int)diffTimeFloor;
                 world->mSubsampleOffset = diffTime - diffTimeFloor;
 
@@ -699,12 +741,12 @@ void World_NonRealTimeSynthesis(struct World* world, WorldOptions* inOptions) {
                 else if (world->mSampleOffset >= bufLength)
                     world->mSampleOffset = bufLength - 1;
 
-
-                PerformOSCBundle(world, &packet);
-                if (nextOSCPacket(cmdFile, &packet, schedTime)) {
+                PerformOSCBundle(world, packet);
+                if (!nextOSCPacket(cmdFile, buffer, packet, schedTime)) {
                     run = false;
                     break;
                 }
+
                 if (inOptions->mVerbosity >= 0) {
                     printf("nextOSCPacket %g\n", schedTime * oscToSeconds);
                 }
@@ -718,8 +760,8 @@ void World_NonRealTimeSynthesis(struct World* world, WorldOptions* inOptions) {
 
             World_Run(world);
 
-            // interleave output to output buffer
-            float* outBus = outputBuses;
+            // interleave output buses to output buffer
+            const float* outBus = outputBuses;
             for (int j = 0; j < numOutputChannels; ++j, outBus += bufLength) {
                 float* outFileBufPtr = outBufPos + j;
                 if (outputTouched[j] == bufCounter) {
@@ -734,6 +776,7 @@ void World_NonRealTimeSynthesis(struct World* world, WorldOptions* inOptions) {
                     }
                 }
             }
+
             bufFramesCalculated += bufLength;
             inBufPos += inBufStep;
             outBufPos += outBufStep;
@@ -743,7 +786,7 @@ void World_NonRealTimeSynthesis(struct World* world, WorldOptions* inOptions) {
 
     Bail:
         // write output
-        sf_writef_float(world->hw->mNRTOutputFile, outputFileBuf, bufFramesCalculated);
+        sf_writef_float(world->hw->mNRTOutputFile, outputFileBuf.data(), bufFramesCalculated);
     }
 
     if (cmdFile != stdin)
@@ -756,18 +799,15 @@ void World_NonRealTimeSynthesis(struct World* world, WorldOptions* inOptions) {
         world->hw->mNRTInputFile = nullptr;
     }
 
-    free(packet.mData);
     World_Cleanup(world, true);
 }
 #endif // !NO_LIBSNDFILE
 
-void World_WaitForQuit(struct World* inWorld, bool unload_plugins) {
+void World_WaitForQuit(World* inWorld, bool unloadPlugins) {
     try {
         inWorld->hw->mQuitProgram->wait();
-        World_Cleanup(inWorld, unload_plugins);
-    } catch (std::exception& exc) {
-        scprintf("Exception in World_WaitForQuit: %s\n", exc.what());
-    } catch (...) {
+        World_Cleanup(inWorld, unloadPlugins);
+    } catch (std::exception& exc) { scprintf("Exception in World_WaitForQuit: %s\n", exc.what()); } catch (...) {
     }
 }
 
@@ -821,15 +861,39 @@ void World_RemoveGraphDef(World* inWorld, GraphDef* inGraphDef) {
     inWorld->hw->mGraphDefLib->Remove(inGraphDef);
 }
 
+/** @brief implements the \c /d_freeAll command */
 void World_FreeAllGraphDefs(World* inWorld) {
     GrafDefTable* lib = inWorld->hw->mGraphDefLib;
     int size = lib->TableSize();
+    GraphDef* defList = nullptr;
+
     for (int i = 0; i < size; ++i) {
         GraphDef* def = lib->AtIndex(i);
-        if (def)
-            GraphDef_Free(def);
+        if (def) {
+            if (inWorld->mRealTime) {
+                assert(def->mRefCount > 0);
+                if (--def->mRefCount == 0) {
+                    // add to list
+                    assert(def->mNext == nullptr);
+                    def->mNext = defList;
+                    defList = def;
+                }
+            } else {
+                // release it immediately
+                GraphDef_Release(inWorld, def);
+            }
+        }
     }
+
     lib->MakeEmpty();
+
+    if (defList) {
+        // free all released GraphDefs with a single command
+        DeleteGraphDefMsg msg;
+        msg.mWorld = inWorld;
+        msg.mDefList = defList;
+        inWorld->hw->mDeleteGraphDefs.Write(msg);
+    }
 }
 
 GraphDef* World_GetGraphDef(World* inWorld, int32* inKey) { return inWorld->hw->mGraphDefLib->Get(inKey); }
@@ -925,26 +989,45 @@ void World_Start(World* inWorld) {
     inWorld->mRunning = true;
 }
 
-void World_Cleanup(World* world, bool unload_plugins) {
+void World_Cleanup(World* world, bool unloadPlugins) {
     if (!world)
         return;
 
+    HiddenWorld* hw = world->hw;
+    assert(hw != nullptr);
+
+    hw->mTerminating = true;
+
+#ifndef NO_NETWORKING
     if (scsynth::asioThreadStarted()) {
+        if (world->mRealTime) {
+            // We close all open UDP and TCP ports on the ASIO thread and let any pending tasks
+            // finish gracefully. Note that we only actually destroy the ports *after* we have
+            // joined the ASIO thread because that's when we know there are no more pending tasks.
+            scsynth::postAsioThread([hw]() {
+                if (hw->mUdpInPort)
+                    hw->mUdpInPort->close();
+                if (hw->mTcpInPort)
+                    hw->mTcpInPort->close();
+            });
+        }
+
+        // let the ASIO thread finish/cancel all pending tasks and then join it.
         scsynth::stopAsioThread();
     }
+#endif
 
-    if (unload_plugins)
-        deinitialize_library();
-
-    HiddenWorld* hw = world->hw;
-
-    if (hw && world->mRealTime)
+    if (world->mRealTime)
         hw->mAudioDriver->Stop();
 
     world->mRunning = false;
 
     if (world->mTopGroup)
         Group_DeleteAll(world->mTopGroup);
+
+    // NOTE: only unload plugins after all Nodes have been destroyed,
+    // but before the World is cleaned up!
+    deinitializeLibrary(unloadPlugins);
 
     reinterpret_cast<SC_Lock*>(world->mDriverLock)->lock();
     if (hw) {
@@ -980,11 +1063,13 @@ void World_Cleanup(World* world, bool unload_plugins) {
     free_alig(world->mControlBusTouched);
     free_alig(world->mAudioBusTouched);
     if (hw->mShmem) {
+        hw->mShmem->disconnect();
         delete hw->mShmem;
     } else
         free_alig(world->mControlBus);
     free_alig(world->mAudioBus);
     delete[] world->mRGen;
+
     if (hw) {
 #ifndef NO_LIBSNDFILE
         if (hw->mNRTInputFile)
@@ -993,6 +1078,10 @@ void World_Cleanup(World* world, bool unload_plugins) {
             sf_close(hw->mNRTOutputFile);
         if (hw->mNRTCmdFile)
             fclose(hw->mNRTCmdFile);
+#endif
+#ifndef NO_NETWORKING
+        delete hw->mUdpInPort;
+        delete hw->mTcpInPort;
 #endif
         delete hw->mUsers;
         delete hw->mAvailableClientIDs;
@@ -1006,38 +1095,67 @@ void World_Cleanup(World* world, bool unload_plugins) {
     free_alig(world);
 }
 
-
 void World_NRTLock(World* world) { reinterpret_cast<SC_Lock*>(world->mNRTLock)->lock(); }
 
 void World_NRTUnlock(World* world) { reinterpret_cast<SC_Lock*>(world->mNRTLock)->unlock(); }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool getScopeBuffer(World* inWorld, int index, int channels, int maxFrames, ScopeBufferHnd& hnd) {
+/** @brief Remove a client from the client list.
+ *
+ *  @note Only call on the NRT thread resp. with the NRT thread locked.
+ *
+ *  @details This function is called in two places:
+ *  1. `NotifyCmd::Stage2` which handles the removal of UDP clients via `/notify 0`.
+ *  2. `~SC_TcpConnection` which is called when a TCP connection has been closed
+ *
+ *  Contrary to UDP, TCP is stateful, i.e. a socket can get closed and we should avoid writing into
+ *  it after it has been closed. Since there is no way of knowing if a UDP connection got dropped,
+ *  we keep all UDP clients alive and can be reclaimed by a client via the internal logic of `/notify`.
+ */
+bool World_RemoveClient(World* inWorld, const ReplyAddress& clientAddress) {
+    auto* hw = inWorld->hw;
+
+    if (const auto it = hw->mUsers->find(clientAddress); it != hw->mUsers->end()) {
+        // make client ID free to be picked up by others again
+        const auto clientId = hw->mClientIDdict->at(clientAddress);
+        hw->mAvailableClientIDs->push_back(clientId);
+        // remove it elsewhere
+        hw->mClientIDdict->erase(clientAddress);
+        hw->mUsers->erase(it);
+        return true;
+    }
+
+    return false;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+SCBool getScopeBuffer(World* inWorld, int index, int channels, int maxFrames, ScopeBufferHnd* hnd) {
     server_shared_memory_creator* shm = inWorld->hw->mShmem;
 
     scope_buffer_writer writer = shm->get_scope_buffer_writer(index, channels, maxFrames);
 
     if (writer.valid()) {
-        hnd.internalData = writer.buffer;
-        hnd.data = writer.data();
-        hnd.channels = channels;
-        hnd.maxFrames = maxFrames;
+        hnd->internalData = writer.buffer;
+        hnd->data = writer.data();
+        hnd->channels = channels;
+        hnd->maxFrames = maxFrames;
         return true;
     } else {
-        hnd.internalData = nullptr;
+        hnd->internalData = nullptr;
         return false;
     }
 }
 
-void pushScopeBuffer(World* inWorld, ScopeBufferHnd& hnd, int frames) {
-    scope_buffer_writer writer(reinterpret_cast<scope_buffer*>(hnd.internalData));
+void pushScopeBuffer(World* inWorld, ScopeBufferHnd* hnd, int frames) {
+    scope_buffer_writer writer(reinterpret_cast<scope_buffer*>(hnd->internalData));
     writer.push(frames);
-    hnd.data = writer.data();
+    hnd->data = writer.data();
 }
 
-void releaseScopeBuffer(World* inWorld, ScopeBufferHnd& hnd) {
-    scope_buffer_writer writer(reinterpret_cast<scope_buffer*>(hnd.internalData));
+void releaseScopeBuffer(World* inWorld, ScopeBufferHnd* hnd) {
+    scope_buffer_writer writer(reinterpret_cast<scope_buffer*>(hnd->internalData));
     server_shared_memory_creator* shm = inWorld->hw->mShmem;
     shm->release_scope_buffer_writer(writer);
 }
@@ -1080,7 +1198,7 @@ void TriggerMsg::Perform() {
     packet.addi(mTriggerID);
     packet.addf(mValue);
 
-    for (auto addr : *mWorld->hw->mUsers)
+    for (const auto& addr : *mWorld->hw->mUsers)
         SendReply(&addr, packet.data(), packet.size());
 }
 
@@ -1103,7 +1221,7 @@ void NodeReplyMsg::Perform() {
         packet.addf(mValues[i]);
     }
 
-    for (auto addr : *mWorld->hw->mUsers)
+    for (const auto& addr : *mWorld->hw->mUsers)
         SendReply(&addr, packet.data(), packet.size());
 
     // Free memory in realtime thread
@@ -1167,25 +1285,46 @@ void NodeEndMsg::Perform() {
         packet.addi(mIsGroup);
     }
 
-    for (auto addr : *mWorld->hw->mUsers)
+    for (const auto& addr : *mWorld->hw->mUsers)
         SendReply(&addr, packet.data(), packet.size());
 }
 
-void DeleteGraphDefMsg::Perform() { GraphDef_Free(mDef); }
+void DeleteGraphDefMsg::Perform() {
+    for (GraphDef* def = mDefList; def != nullptr;) {
+        GraphDef* next = def->mNext;
 
-void NotifyNoArgs(World* inWorld, char* inString);
+        // notify clients
+        small_scpacket packet;
+        packet.adds("/d_removed");
+        packet.maketags(2);
+        packet.addtag(',');
+        packet.addtag('s');
+        packet.adds((char*)def->mNodeDef.mName);
+
+        for (const auto& addr : *mWorld->hw->mUsers) {
+            SendReply(&addr, packet.data(), packet.size());
+        }
+
+        GraphDef_Free(def);
+
+        def = next;
+    }
+}
+
 void NotifyNoArgs(World* inWorld, char* inString) {
     small_scpacket packet;
     packet.adds(inString);
 
-    for (auto addr : *inWorld->hw->mUsers)
+    for (const auto& addr : *inWorld->hw->mUsers)
         SendReply(&addr, packet.data(), packet.size());
 }
 
 
-bool SendMsgToEngine(World* inWorld, FifoMsg& inMsg) { return inWorld->hw->mAudioDriver->SendMsgToEngine(inMsg); }
+SCBool SendMsgToEngine(World* inWorld, FifoMsg* inMsg) { return inWorld->hw->mAudioDriver->SendMsgToEngine(*inMsg); }
 
-bool SendMsgFromEngine(World* inWorld, FifoMsg& inMsg) { return inWorld->hw->mAudioDriver->SendMsgFromEngine(inMsg); }
+SCBool SendMsgFromEngine(World* inWorld, FifoMsg* inMsg) {
+    return inWorld->hw->mAudioDriver->SendMsgFromEngine(*inMsg);
+}
 
 void SetPrintFunc(PrintFunc func) { gPrint = func; }
 

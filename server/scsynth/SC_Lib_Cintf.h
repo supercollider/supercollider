@@ -24,14 +24,15 @@
 #include "SC_Reply.h"
 #include "SC_OSC_Commands.h"
 
+struct World;
 
-typedef SCErr (*SC_CommandFunc)(struct World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
+typedef SCErr (*SC_CommandFunc)(World* inWorld, int32 inSize, const char* inData, const ReplyAddress* inReply);
 
 class SC_LibCmd : public SC_NamedObj {
 public:
     SC_LibCmd(SC_CommandFunc inFunc);
 
-    SCErr Perform(struct World* inWorld, int inSize, char* inData, ReplyAddress* inReply);
+    SCErr Perform(World* inWorld, const char* inData, int32 inSize, const ReplyAddress* inReply);
 
 private:
     SC_CommandFunc mFunc;
@@ -40,8 +41,9 @@ private:
 extern Malloc gMalloc;
 extern HashTable<class SC_LibCmd, Malloc>* gCmdLib;
 
-void initialize_library(const char* mUGensPluginPath);
-void deinitialize_library();
+void initializeLibrary(const char* ugensPluginPath);
+void deinitializeLibrary(bool unloadPlugins);
+
 SCErr NewCommand(const char* inPath, uint32 inCommandNumber, SC_CommandFunc inFunc);
 
 extern SC_LibCmd* gCmdArray[NUMBER_OF_COMMANDS];

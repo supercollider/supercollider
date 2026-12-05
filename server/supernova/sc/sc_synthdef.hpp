@@ -22,9 +22,9 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <filesystem>
 
 #include <boost/align/aligned_allocator.hpp>
-#include <boost/filesystem/path.hpp>
 
 #include "utilities/named_hash_entry.hpp"
 
@@ -79,9 +79,16 @@ public:
         char_vector output_specs; /* calculation rates */
         std::vector<int32_t, boost::alignment::aligned_allocator<int32_t, 64>> buffer_mapping;
 
-        std::size_t memory_requirement(void) const {
-            return input_specs.size() * (sizeof(Wire*) + sizeof(float*))
-                + output_specs.size() * (sizeof(Wire*) + sizeof(float*)) + output_specs.size() * sizeof(Wire);
+        std::size_t memory_requirement() const {
+            // All arrays have the same alignment. Since they are allocated immediately after the Unit,
+            // which has at least the same alignment requirement, no extra memory is needed for alignment.
+            // See also sc_ugen_factory::construct().
+            static_assert(alignof(Wire) == alignof(float*), "alignment error");
+            // Wire** mInput + float** mInBuf
+            const auto input_size = input_specs.size() * (sizeof(Wire*) + sizeof(float*));
+            // Wire** mOutput + float** mOutBuf + Wire array
+            const auto output_size = output_specs.size() * (sizeof(Wire*) + sizeof(float*) + sizeof(Wire));
+            return input_size + output_size;
         }
 
         class sc_ugen_def* prototype;
@@ -101,17 +108,17 @@ public:
     sc_synthdef(sc_synthdef const& rhs) = default;
     sc_synthdef& operator=(sc_synthdef const& rhs) = default;
 
-    std::string dump(void) const;
+    std::string dump() const;
 
-    symbol const& name(void) const { return name_; }
+    symbol const& name() const { return name_; }
 
-    std::size_t parameter_count(void) const { return parameters.size(); }
+    std::size_t parameter_count() const { return parameters.size(); }
 
-    std::size_t unit_count(void) const { return graph.size(); }
+    std::size_t unit_count() const { return graph.size(); }
 
-    std::size_t calc_unit_count(void) const { return calc_unit_indices.size(); }
+    std::size_t calc_unit_count() const { return calc_unit_indices.size(); }
 
-    std::size_t memory_requirement(void) const {
+    std::size_t memory_requirement() const {
         assert(memory_requirement_);
         return memory_requirement_;
     }
@@ -120,20 +127,33 @@ private:
     void read_synthdef(const char*& data, const char* end, int version);
 
     /** assign buffers, collect memory requirement & cache ugen prototype */
-    void prepare(void);
+    void prepare();
 
     symbol name_;
     float_vector constants;
     float_vector parameters;
     parameter_index_map_t parameter_map;
 
+    int32_t block_size = 0; /**< Synth block size. 0 = same as Server. */
+    uint32_t block_size_index = 0; /**< control index for block size. Not used yet. */
+
+    float resample_factor = 1.0; /**< resample factor. 1.0 or 0.0 = no resampling. */
+    uint32_t resample_index = 0; /**< control index for resample factor. Not used yet. */
+
+    bool reblock_or_resample = false;
+
+    uint32_t local_sndbuf_count = 0;
+
+    uint32_t local_audio_bus_channels = 0;
+    uint32_t local_control_bus_channels = 0;
+
     graph_t graph;
-    unsigned int buffer_count;
+    uint32_t buffer_count = 0;
     calc_units_t calc_unit_indices; /**< indices of the units, that need to be calculated */
-    std::size_t memory_requirement_;
+    std::size_t memory_requirement_ = 0;
 };
 
 std::vector<sc_synthdef> read_synthdefs(const char* buffer, const char* buffer_end);
-std::vector<sc_synthdef> read_synthdef_file(boost::filesystem::path const& filename);
+std::vector<sc_synthdef> read_synthdef_file(std::filesystem::path const& filename);
 
 } /* namespace nova */

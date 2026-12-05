@@ -33,14 +33,20 @@ namespace nova {
  *
  *  callback for non-rt to rt thread synchronization. since it is using
  *  a locked internal memory pool, instances should not be allocated
- *  from the real-time thread
+ *  from the real-time thread.
  *
- * */
+ *  static_pooled_class declares its own new and delete operators which
+ *  are inherited by all child classes. This means that any instance
+ *  of audio_sync_callback that is allocated with a new-expression
+ *  is actually allocated from the static memory pool. Similarly,
+ *  if an instance is destroyed with a delete-expression, it is
+ *  returned to the memory pool.
+ */
 struct audio_sync_callback
     : public static_pooled_class<audio_sync_callback, 1 << 20 /* 1mb pool of realtime memory */, true, 16> {
     virtual ~audio_sync_callback() = default;
 
-    virtual void run(void) = 0;
+    virtual void run() = 0;
 };
 
 /** scheduler class of the nova server
@@ -63,7 +69,7 @@ template <class thread_init_functor = nop_thread_init> class scheduler {
     public:
         reset_queue_cb(scheduler* sched, dsp_thread_queue_ptr& qptr): sched(sched), qptr(qptr) {}
 
-        void run(void) override {
+        void run() override {
             sched->reset_queue_sync(qptr);
             /** todo: later free the queue in a helper thread */
         }
@@ -79,14 +85,15 @@ protected:
 
 public:
     /* start thread_count - 1 scheduler threads */
-    scheduler(thread_count_t thread_count = 1, bool realtime = false):
-        threads(thread_count, !realtime, thread_init_functor(realtime)) {}
+    scheduler(thread_count_t thread_count = 1, bool realtime = false, bool pin_threads = false):
+        threads(thread_count, !realtime, thread_init_functor(realtime, pin_threads)) {}
 
-    void start_dsp_threads(void) { threads.start_threads(); }
+    void start_dsp_threads() { threads.start_threads(); }
 
     void terminate() {
         cbs.run_callbacks(); // audio backend must be closed by now
         threads.terminate_threads();
+        threads.release_queue();
     }
 
     void add_sync_callback(audio_sync_callback* cb) {

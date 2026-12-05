@@ -22,17 +22,15 @@
 #include <string>
 #include <vector>
 
-#include "SC_Win32Utils.h"
 #include "SC_ServerBootDelayWarning.h"
 
-#include <boost/filesystem/path.hpp>
+#include <filesystem>
 #include <boost/algorithm/string.hpp>
 
 #include "server.hpp"
-#include "server_args.hpp"
 
-#include "SC_Version.hpp"
 #include "SC_EventLoop.hpp"
+#include "SC_ServerProgramOptions.hpp"
 
 #include "../sc/sc_ugen_factory.hpp"
 #include "../sc/sc_synth_definition.hpp"
@@ -48,51 +46,53 @@
 #    include <SC_Apple.hpp>
 #endif
 
-#ifndef _WIN32
-#    include <unistd.h> // for _POSIX_MEMLOCK
+#ifdef _WIN32
+#    include "SC_Codecvt.hpp"
 #endif
 
 #if (_POSIX_MEMLOCK - 0) >= 200112L
+#    include <unistd.h>
 #    include <sys/resource.h>
 #    include <sys/mman.h>
 #endif
 
 #include "SC_Filesystem.hpp"
-#ifndef _WIN32
-const char pathSeparator[] = ":";
-#else
+#ifdef _WIN32
 const char pathSeparator[] = ";";
+#else
+const char pathSeparator[] = ":";
 #endif
 
-using namespace nova;
-using namespace std;
 using DirName = SC_Filesystem::DirName;
+
+namespace nova {
+void parse_hardware_topology();
+}
+
+using namespace nova;
 
 namespace {
 
 /* signal handler */
 void terminate(int i) { instance->terminate(); }
 
-void register_signal_handler(void) {
+void register_signal_handler() {
     void (*prev_fn)(int);
 
     prev_fn = ::signal(SIGINT, terminate);
 }
 
 #ifdef JACK_BACKEND
-void connect_jack_ports(void) {
-    using namespace boost;
-    using namespace boost::algorithm;
-
+void connect_jack_ports() {
     const char* input_string = getenv("SC_JACK_DEFAULT_INPUTS");
     if (input_string) {
-        string input_port(input_string);
+        std::string input_port(input_string);
 
-        if (input_port.find(",") == string::npos)
+        if (input_port.find(",") == std::string::npos)
             instance->connect_all_inputs(input_port.c_str());
         else {
-            vector<string> portnames;
-            boost::split(portnames, input_port, is_any_of(","));
+            std::vector<std::string> portnames;
+            boost::split(portnames, input_port, boost::algorithm::is_any_of(","));
             for (size_t i = 0; i != portnames.size(); ++i)
                 instance->connect_input(i, portnames[i].c_str());
         }
@@ -100,54 +100,56 @@ void connect_jack_ports(void) {
 
     const char* output_string = getenv("SC_JACK_DEFAULT_OUTPUTS");
     if (output_string) {
-        string output_port(output_string);
+        std::string output_port(output_string);
 
-        if (output_port.find(",") == string::npos)
+        if (output_port.find(",") == std::string::npos)
             instance->connect_all_outputs(output_port.c_str());
         else {
-            vector<string> portnames;
-            boost::split(portnames, output_port, is_any_of(","));
+            std::vector<std::string> portnames;
+            boost::split(portnames, output_port, boost::algorithm::is_any_of(","));
             for (size_t i = 0; i != portnames.size(); ++i)
                 instance->connect_output(i, portnames[i].c_str());
         }
     }
 }
 
-void get_jack_names(server_arguments const& args, string& server_name, string& client_name) {
+void get_jack_names(ServerProgramOptions const& args, std::string& server_name, std::string& client_name) {
     client_name = "supernova";
 
-    if (!args.hw_name.empty() && !args.hw_name[0].empty()) {
-        vector<string> names;
-        boost::split(names, args.hw_name[0], boost::algorithm::is_any_of(":"));
+    if (auto devname = args.mInDeviceName; devname && devname[0] != '\0') {
+        std::vector<std::string> names;
+        boost::split(names, devname, boost::algorithm::is_any_of(":"));
 
         if (names.size() == 1) {
+            // <server>
             server_name = names[0];
         } else if (names.size() == 2) {
+            // <server:client>
             server_name = names[0];
             client_name = names[1];
         } else {
-            cout << "Error: cannot parse hardware device name. Using defaults." << endl;
+            std::cout << "Error: cannot parse hardware device name. Using defaults." << std::endl;
         }
     }
 }
 
-void start_audio_backend(server_arguments const& args) {
-    string server_name, client_name;
+void start_audio_backend(ServerProgramOptions const& args) {
+    std::string server_name, client_name;
     get_jack_names(args, server_name, client_name);
 
-    instance->open_client(server_name, client_name, args.input_channels, args.output_channels, args.blocksize);
+    instance->open_client(server_name, client_name, args.mNumInputBusChannels, args.mNumOutputBusChannels,
+                          args.mBufLength);
     instance->prepare_backend();
     instance->activate_audio();
 
     unsigned int real_sampling_rate = instance->get_samplerate();
 
-    if (args.samplerate != real_sampling_rate) {
-        if (args.samplerate) {
-            cout << "Samplerate mismatch between command line argument and jack" << endl;
-            cout << "Forcing samplerate of " << real_sampling_rate << "Hz" << endl;
+    if (args.mPreferredSampleRate != real_sampling_rate) {
+        if (args.mPreferredSampleRate) {
+            std::cout << "Samplerate mismatch between command line argument and jack." << std::endl;
+            std::cout << "Forcing samplerate of " << real_sampling_rate << "Hz." << std::endl;
         }
 
-        server_arguments::set_samplerate((uint32_t)real_sampling_rate);
         sc_factory->reset_sampling_rate(real_sampling_rate);
     }
 
@@ -156,47 +158,41 @@ void start_audio_backend(server_arguments const& args) {
 
 #elif defined(PORTAUDIO_BACKEND)
 
-void start_audio_backend(server_arguments const& args) {
-    int input_channels = args.input_channels;
-    int output_channels = args.output_channels;
+void start_audio_backend(ServerProgramOptions const& args) {
+    int input_channels = args.mNumInputBusChannels;
+    int output_channels = args.mNumOutputBusChannels;
 
-    std::string input_device, output_device;
     // if input_device/output_device are empty, default audio device will be chosen
-    if (!args.hw_name.empty()) {
-        if (args.hw_name.size() == 1) {
-            input_device = output_device = args.hw_name[0];
-        } else {
-            input_device = args.hw_name[0];
-            output_device = args.hw_name[1];
-        }
-    }
+    std::string input_device;
+    if (args.mInDeviceName && input_channels > 0)
+        input_device = args.mInDeviceName;
 
-    if (input_channels == 0)
-        input_device.clear();
-    if (output_channels == 0)
-        output_device.clear();
+    std::string output_device;
+    if (args.mOutDeviceName && output_channels > 0)
+        output_device = args.mOutDeviceName;
 
     std::cout << "Requested audio devices:" << std::endl;
     if (input_channels)
         std::cout << "  In: " << (input_device.empty() ? "(default)" : input_device) << std::endl;
     if (output_channels)
         std::cout << "  Out: " << (output_device.empty() ? "(default)" : output_device) << std::endl;
-#    ifdef __APPLE__
-    bool success = instance->open_stream(input_device, input_channels, output_device, output_channels, args.samplerate,
-                                         args.blocksize, args.hardware_buffer_size, args.safety_clip_threshold);
-#    else
-    bool success = instance->open_stream(input_device, input_channels, output_device, output_channels, args.samplerate,
-                                         args.blocksize, args.hardware_buffer_size, 0);
-#    endif
+    bool success =
+        instance->open_stream(input_device, input_channels, output_device, output_channels, args.mPreferredSampleRate,
+                              args.mBufLength, args.mPreferredHardwareBufferFrameSize, args.mSafetyClipThreshold);
     if (!success) {
         std::cout << "*** ERROR: could not open audio devices." << std::endl;
         exit(1);
     }
 
+    // get real sample rate from audio backend
     unsigned int real_sampling_rate = instance->get_samplerate();
 
-    if (args.samplerate != real_sampling_rate) {
-        server_arguments::set_samplerate((uint32_t)real_sampling_rate);
+    if (args.mPreferredSampleRate != real_sampling_rate) {
+        if (args.mPreferredSampleRate) {
+            std::cout << "Samplerate mismatch between command line argument and audio device." << std::endl;
+            std::cout << "Forcing samplerate of " << real_sampling_rate << "Hz." << std::endl;
+        }
+
         sc_factory->reset_sampling_rate(real_sampling_rate);
     }
 
@@ -210,107 +206,80 @@ void start_audio_backend(server_arguments const& args) {
 
 #else
 
-void start_audio_backend(server_arguments const& args) {}
+void start_audio_backend(ServerProgramOptions const& args) {}
 
 #endif
 
-void set_plugin_paths(server_arguments const& args, nova::sc_ugen_factory* factory) {
-    if (!args.ugen_paths.empty()) {
-        for (path const& path1 : args.ugen_paths) {
-            vector<std::string> directories;
-            boost::split(directories, path1.string(), boost::is_any_of(pathSeparator));
-            for (string const& path : directories) {
-                factory->load_plugin_folder(path);
-            }
-        }
-    } else {
-#ifdef SC_PLUGIN_DIR
-        factory->load_plugin_folder(SC_PLUGIN_DIR);
-#endif
-        factory->load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::Resource) / SC_PLUGIN_DIR_NAME);
-        factory->load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::SystemExtension));
-        factory->load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::UserExtension));
-        const char* env_plugin_path = getenv("SC_PLUGIN_PATH");
-        if (env_plugin_path) {
-            vector<std::string> directories;
-            boost::split(directories, env_plugin_path, boost::is_any_of(pathSeparator));
-            for (string const& path : directories) {
-                factory->load_plugin_folder(path);
-            }
-        }
-    }
-
-#ifndef NDEBUG
-    cout << "Unit Generators initialized" << endl;
-#endif
-}
-
-void load_synthdef_folder(nova_server& server, path const& folder, bool verbose) {
+void load_synthdef_folder(nova_server& server, fs::path const& folder, bool verbose) {
     if (verbose)
         std::cout << "Loading synthdefs from path: " << folder.string() << std::endl;
 
     register_synthdefs(server, sc_read_synthdefs_dir(folder));
 }
 
-void load_synthdefs(nova_server& server, server_arguments const& args) {
-    using namespace std;
-
+void load_synthdefs(nova_server& server, ServerProgramOptions const& args) {
 #ifndef NDEBUG
     auto start_time = std::chrono::high_resolution_clock::now();
 #endif
 
-    if (args.load_synthdefs) {
+    if (args.mLoadGraphDefs) {
         const char* env_synthdef_path = getenv("SC_SYNTHDEF_PATH");
-        vector<path> directories;
+        std::vector<fs::path> directories;
         if (env_synthdef_path) {
             boost::split(directories, env_synthdef_path, boost::is_any_of(pathSeparator));
         } else {
-            path synthdef_path = SC_Filesystem::instance().getDirectory(DirName::UserAppSupport);
+            auto synthdef_path = SC_Filesystem::instance().getDirectory(DirName::UserAppSupport);
             directories.push_back(synthdef_path / "synthdefs");
         }
 
-        for (path const& directory : directories)
-            load_synthdef_folder(server, directory, args.verbosity > 0);
+        for (auto const& directory : directories)
+            load_synthdef_folder(server, directory, args.mVerbosity > 0);
     }
 #ifndef NDEBUG
     auto end_time = std::chrono::high_resolution_clock::now();
-    cout << "SynthDefs loaded in "
-         << std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count() << " ms" << endl;
+    std::cout << "SynthDefs loaded in "
+              << std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count() << " ms"
+              << std::endl;
 #endif
 }
 
 void drop_rt_scheduling() {
+    // Thread priorities are only inherited on Linux, BSD etc., but not on macOS or Windows!
+    // WARNING: on macOS, setting a thread priority of 0 would turn the main thread into
+    // a background thread and seriously degrade performance, especially on Apple Silicon!
+#if !defined(_WIN32) && !defined(__APPLE__)
     bool success = nova::thread_set_priority(0);
     if (!success)
-        cout << "Warning: cannot drop rt priority" << endl;
+        std::cout << "Warning: cannot drop rt priority" << std::endl;
+#endif
 }
 
-void enable_core_dumps(void) {
+void enable_core_dumps() {
 #ifdef __LINUX__
     rlimit core_limit = { RLIM_INFINITY, RLIM_INFINITY };
     assert(setrlimit(RLIMIT_CORE, &core_limit) == 0); // enable core dumps for debug builds
 #endif
 }
 
-void lock_memory(server_arguments const& args) {
+void lock_memory(ServerProgramOptions const& args) {
 #if (_POSIX_MEMLOCK - 0) >= 200112L
-    if (args.memory_locking) {
+    if (args.mMemoryLocking) {
         bool lock_memory = false;
 
         rlimit limit;
 
         int failure = getrlimit(RLIMIT_MEMLOCK, &limit);
         if (failure)
-            printf("getrlimit failure\n");
+            std::cout << "getrlimit failure." << std::endl;
         else {
             if (limit.rlim_cur == RLIM_INFINITY and limit.rlim_max == RLIM_INFINITY)
                 lock_memory = true;
             else
-                printf("memory locking disabled due to resource limiting\n");
+                std::cout << "memory locking disabled due to resource limiting." << std::endl;
 
             if (lock_memory) {
                 if (mlockall(MCL_FUTURE) != -1)
-                    printf("memory locking enabled.\n");
+                    std::cout << "memory locking enabled." << std::endl;
             }
         }
     }
@@ -320,17 +289,22 @@ void lock_memory(server_arguments const& args) {
 } /* namespace */
 
 int supernova_main(int argc, char* argv[]) {
-    drop_rt_scheduling(); // when being called from sclang, we inherit a low rt-scheduling priority. but we don't want
-                          // it!
+    drop_rt_scheduling(); // when being called from sclang, we inherit a low rt-scheduling priority.
+                          // but we don't want it!
     enable_core_dumps();
 
-    server_arguments::initialize(argc, argv);
-    server_arguments const& args = server_arguments::instance();
+    ServerProgramOptions args;
 
-    if (args.dump_version) {
-        cout << "supernova " << SC_VersionString() << " (" << SC_BuildString() << ")" << endl;
-        return 0;
+    try {
+        if (!args.parse(argc, argv))
+            return 0;
+    } catch (std::runtime_error const& e) {
+        std::cout << "Error parsing command line arguments:" << std::endl << e.what() << std::endl << std::endl;
+        std::cout << "Use the -h/--help option for help." << std::endl;
+        return EXIT_FAILURE;
     }
+
+    parse_hardware_topology();
 
     EventLoop::setup();
 #ifdef __APPLE__
@@ -342,44 +316,55 @@ int supernova_main(int argc, char* argv[]) {
     SC::Apple::disableAppNap();
 #endif
 
-    rt_pool.init(args.rt_pool_size * 1024, args.memory_locking);
+    rt_pool.init(args.mRealTimeMemorySize * 1024, args.mMemoryLocking);
     lock_memory(args);
 
-    cout << "Supernova booting" << endl;
+    std::cout << "Supernova booting" << std::endl;
 #ifndef NDEBUG
-    cout << "compiled for debugging" << endl;
+    std::cout << "compiled for debugging" << std::endl;
 #endif
 
-    startServerBootDelayWarningTimer();
+    ServerBootDelayWarningTimer bootDelayWarningTimer;
+    bootDelayWarningTimer.start();
 
     // FIXME should have more granular error handling
     try {
-        server_shared_memory_creator::cleanup(args.port());
+        server_shared_memory_creator::cleanup(args.mSharedMemoryID);
+
         nova_server server(args);
         register_signal_handler();
 
-        set_plugin_paths(args, sc_factory.get());
+        sc_factory->load_plugins(args);
+
         load_synthdefs(server, args);
 
-        stopServerBootDelayWarningTimer();
-
-        if (!args.non_rt) {
+        if (args.mRealTime) {
             try {
                 start_audio_backend(args);
-                cout << "Supernova ready" << endl;
-            } catch (exception const& e) {
-                cout << "\n*** ERROR: could not start audio backend: " << e.what() << endl;
-                exit(1);
+                // Server is ready!
+                bootDelayWarningTimer.stop();
+                std::cout << "Supernova ready" << std::endl;
+            } catch (std::exception const& e) {
+                std::cout << "\n*** ERROR: could not start audio backend: " << e.what() << std::endl;
+                exit(EXIT_FAILURE);
             }
             EventLoop::run([&server]() { server.run(); });
-        } else
-            server.run_nonrt_synthesis(args);
-    } catch (const std::exception& exc) {
-        cout << "\n*** ERROR: in main(): " << exc.what() << endl;
-        exit(1);
+        } else {
+            // Server is ready!
+            bootDelayWarningTimer.stop();
+            try {
+                server.run_nonrt_synthesis(args);
+            } catch (std::exception const& e) {
+                std::cout << "Non-rt synthesis failed: " << e.what() << std::endl;
+                exit(EXIT_FAILURE);
+            }
+        }
+    } catch (std::exception const& exc) {
+        std::cout << "\n*** ERROR: in main(): " << exc.what() << std::endl;
+        exit(EXIT_FAILURE);
     } catch (...) {
-        cout << "\n*** ERROR: unknown error in main()" << endl;
-        exit(1);
+        std::cout << "\n*** ERROR: unknown error in main()" << std::endl;
+        exit(EXIT_FAILURE);
     }
 
     return 0;
@@ -389,26 +374,29 @@ int supernova_main(int argc, char* argv[]) {
 
 int wmain(int argc, wchar_t** wargv) {
     // convert args to utf-8
+    std::vector<std::string> utf8_args;
     std::vector<char*> argv;
-    for (int i = 0; i < argc; i++) {
-        auto argSize = WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, nullptr, 0, nullptr, nullptr);
-        argv.push_back(new char[argSize]);
-        WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, argv[i], argSize, nullptr, nullptr);
+    utf8_args.reserve(argc);
+    argv.reserve(argc + 1);
+
+    for (int i = 0; i < argc; ++i) {
+        utf8_args.push_back(SC_Codecvt::utf16_to_utf8_str(wargv[i]));
     }
+    for (auto& str : utf8_args) {
+        argv.push_back(str.data());
+    }
+    argv.push_back(nullptr); // argv termination
 
     // set codepage to UTF-8 and remember the old codepage
     auto oldCodePage = GetConsoleOutputCP();
     if (!SetConsoleOutputCP(65001))
-        cout << "WARNING: could not set codepage to UTF-8" << endl;
+        std::cout << "WARNING: could not set codepage to UTF-8" << std::endl;
 
     // run main
-    int result = supernova_main(argv.size(), argv.data());
+    int result = supernova_main(argc, argv.data());
 
     // reset codepage from UTF-8
     SetConsoleOutputCP(oldCodePage);
-    // clear vector with converted args
-    for (auto* arg : argv)
-        delete[] arg;
 
     return result;
 }

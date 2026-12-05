@@ -27,6 +27,12 @@ Score {
 		score = score.add(bundle)
 	}
 
+	addSystemSynthDefs {
+		SystemSynthDefs.synthDefs.do { |synthDef|
+			this.add([0, [\d_recv, synthDef.asBytes]])
+		}
+	}
+
 	*playFromFile { arg path, server;
 		var list;
 		list = thisProcess.interpreter.executeFile(path);
@@ -37,7 +43,7 @@ Score {
 		^this.new(list).play(server);
 	}
 	sort {
-		score = score.sort({ arg a, b; b[0] >= a[0] });
+		score = score.sort({ arg a, b; a[0] <= b[0] });
 	}
 	play { arg server, clock, quant=0.0;
 		var size, osccmd, timekeep, inserver, rout;
@@ -108,8 +114,8 @@ Score {
 		unixCmd(program + " -N" + oscFilePath.quote
 			+ if(inputFilePath.notNil, { inputFilePath.quote }, { "_" })
 			+ outputFilePath.quote
-			+ sampleRate + headerFormat + sampleFormat +
-			(options ? Score.options).asOptionsString
+			+ sampleRate + headerFormat + sampleFormat
+			+ (options ? Score.options).asOptionsString
 			+ completionString, action);
 	}
 

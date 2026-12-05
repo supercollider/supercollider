@@ -19,7 +19,6 @@
 */
 
 
-#include "SC_Win32Utils.h"
 #include "SC_Graph.h"
 #include "SC_GraphDef.h"
 #include "SC_Unit.h"
@@ -34,11 +33,13 @@
 #include "SC_Prototypes.h"
 #include "SC_Errors.h"
 #include "Unroll.h"
-
-void Unit_ChooseMulAddFunc(Unit* unit);
+#include "SC_ReplyImpl.hpp"
+#include "clz.h"
+#include "sc_linear_allocator.hpp"
 
 struct QueuedCmd {
     struct QueuedCmd* mNext;
+    ReplyAddress mReplyAddress;
     int mSize;
     char mData[1];
 };
@@ -48,7 +49,7 @@ struct QueuedCmd {
 void Graph_FirstCalc(Graph* inGraph);
 void Graph_NullFirstCalc(Graph* inGraph);
 
-void Graph_Dtor(Graph* inGraph) {
+static void Graph_Dtor(Graph* inGraph) {
     // scprintf("->Graph_Dtor %d\n", inGraph->mNode.mID);
     World* world = inGraph->mNode.mWorld;
     uint32 numUnits = inGraph->mNumUnits;
@@ -63,9 +64,23 @@ void Graph_Dtor(Graph* inGraph) {
                 (dtor)(unit);
         }
     }
+
+#if 1
+    for (int i = 0; i < inGraph->mNumLocalSndBufs; ++i) {
+        if (inGraph->mLocalSndBufs[i].data != nullptr) {
+            scprintf("ERROR: Graph_Dtor: LocalSndBuf %d not released!\n");
+        }
+    }
+#endif
+
+    // free local audio bus memory!
+    if (inGraph->mLocalAudioBusMemory) {
+        World_Free(inGraph->mNode.mWorld, inGraph->mLocalAudioBusMemory);
+    }
+
     // free queued Unit commands
-    // AFAICT this can only happen if a Graph is created, Unit commands are sent and the Graph
-    // is deleted all at the same time stamp.
+    // AFAICT this can only happen if a Graph is created, Unit commands are sent and
+    // the Graph is deleted all at in the same control block.
     QueuedCmd* cmd = (QueuedCmd*)inGraph->mPrivate;
     while (cmd) {
         QueuedCmd* next = cmd->mNext;
@@ -75,23 +90,58 @@ void Graph_Dtor(Graph* inGraph) {
     world->mNumUnits -= numUnits;
     world->mNumGraphs--;
 
-    GraphDef* def = GRAPHDEF(inGraph);
-    if (--def->mRefCount <= 0) {
-        if (world->mRealTime)
-            GraphDef_DeleteMsg(world, def);
-        else
-            GraphDef_Free(def);
-    }
+    GraphDef_Release(world, GRAPHDEF(inGraph));
 
     Node_Dtor(&inGraph->mNode);
     // scprintf("<-Graph_Dtor\n");
 }
 
+// This is called by asynchronous unit commands to prevent the Graph
+// from being destroyed while the command is still pending.
+void Graph_AddRef(Graph* inGraph) {
+    // this should only be called on Graphs that are still alive!
+    assert(inGraph->mRefCount > 0);
+    inGraph->mRefCount++;
+}
+
+// This is called by asynchronous unit commands after they have finished.
+// If the reference count reaches zero, the Graph will finally be destroyed.
+void Graph_Release(Graph* inGraph) {
+    assert(inGraph->mRefCount > 0);
+    if (--inGraph->mRefCount == 0) {
+        Graph_Dtor(inGraph);
+    }
+}
+
+// This is called when a Graph resp. one of its parent Nodes is freed by the user.
+void Graph_Delete(Graph* inGraph) {
+    assert(inGraph->mRefCount > 0);
+    int newRefCount = --inGraph->mRefCount;
+    if (newRefCount > 0) {
+        // the Graph is being referenced by one or more asynchronous unit commands.
+        // We keep it alive, but remove it from the Node tree. Async unit commands
+        // can call Graph_HasParent() to check whether the Graph has been removed.
+        Node_Remove(&inGraph->mNode);
+        // Also remove the Node from the World so that the ID becomes free again.
+        // This also prevents users from (accidentally) re-adding the Graph to
+        // the Server tree.
+        World_RemoveNode(inGraph->mNode.mWorld, &inGraph->mNode);
+    } else {
+        // Nobody else is referencing the Graph, so we can immediately destroy it.
+        Graph_Dtor(inGraph);
+    }
+}
+
+// This is called by asynchronous unit commands to check whether the
+// owning Graph has been removed.
+bool Graph_HasParent(const Graph* inGraph) { return inGraph->mNode.mParent != nullptr; }
+
 ////////////////////////////////////////////////////////////////////////////////
 
-int Graph_New(struct World* inWorld, struct GraphDef* inGraphDef, int32 inID, struct sc_msg_iter* args,
-              Graph** outGraph, bool argtype) // true for normal args , false for setn type args
-{
+static void Graph_Ctor(World* inWorld, GraphDef* inGraphDef, Graph* graph, sc_msg_iter* msg, bool argtype);
+
+// 'argtype' is true for normal args, false for setn type args
+SCErr Graph_New(World* inWorld, GraphDef* inGraphDef, int32 inID, sc_msg_iter* args, Graph** outGraph, bool argtype) {
     Graph* graph;
     int err = Node_New(inWorld, &inGraphDef->mNodeDef, inID, (Node**)&graph);
     if (err)
@@ -101,48 +151,39 @@ int Graph_New(struct World* inWorld, struct GraphDef* inGraphDef, int32 inID, st
     return err;
 }
 
-void Graph_Ctor(World* inWorld, GraphDef* inGraphDef, Graph* graph, sc_msg_iter* msg,
-                bool argtype) // true for normal args , false for setn type args
-{
+// 'argtype' is true for normal args, false for setn type args
+static void Graph_Ctor(World* inWorld, GraphDef* inGraphDef, Graph* graph, sc_msg_iter* msg, bool argtype) {
     // scprintf("->Graph_Ctor\n");
 
-    // hit the memory allocator only once.
-    char* memory = (char*)graph + sizeof(Graph);
+    // 'graph' has been overallocated to hold the entire memory chunk for this Graph and its members.
+    // To allocate the Graph members, we have to intialize the linear allocator with the pointer
+    // just past the Graph structure itself.
+    sc::linear_allocator alloc((char*)graph + sizeof(Graph), (char*)graph + inGraphDef->mNodeDef.mAllocSize);
 
     // allocate space for children
     uint32 numUnits = inGraphDef->mNumUnitSpecs;
     graph->mNumUnits = numUnits;
     inWorld->mNumUnits += numUnits;
     inWorld->mNumGraphs++;
-    graph->mUnits = (Unit**)memory;
-    memory += inGraphDef->mUnitsAllocSize;
+    graph->mUnits = alloc.alloc<Unit*>(numUnits);
 
     // set calc func
     graph->mNode.mCalcFunc = (NodeCalcFunc)&Graph_FirstCalc;
 
     // allocate wires
     graph->mNumWires = inGraphDef->mNumWires;
-    graph->mWire = (Wire*)memory;
-    memory += inGraphDef->mWiresAllocSize;
+    graph->mWire = alloc.alloc<Wire>(graph->mNumWires);
 
     graph->mNumCalcUnits = inGraphDef->mNumCalcUnits;
-    graph->mCalcUnits = (Unit**)memory;
-    memory += inGraphDef->mCalcUnitsAllocSize;
+    graph->mCalcUnits = alloc.alloc<Unit*>(graph->mNumCalcUnits);
 
     // initialize controls
     uint32 numControls = inGraphDef->mNumControls;
     graph->mNumControls = numControls;
-    graph->mControls = (float*)memory;
-    memory += inGraphDef->mControlAllocSize;
-
-    graph->mAudioBusOffsets = (int32*)memory;
-    memory += inGraphDef->mAudioMapBusOffsetSize;
-
-    graph->mMapControls = (float**)memory;
-    memory += inGraphDef->mMapControlsAllocSize;
-
-    graph->mControlRates = (int*)memory;
-    memory += inGraphDef->mMapControlRatesAllocSize;
+    graph->mControls = alloc.alloc<float>(numControls);
+    graph->mAudioBusOffsets = alloc.alloc<int32>(numControls);
+    graph->mControlRates = alloc.alloc<int32>(numControls);
+    graph->mMapControls = alloc.alloc<float*>(numControls);
 
     {
         float* graphControls = graph->mControls;
@@ -239,69 +280,7 @@ void Graph_Ctor(World* inWorld, GraphDef* inGraphDef, Graph* graph, sc_msg_iter*
                 } while (loop);
             }
         }
-    }
-
-
-    //{
-    //	    while( msg->remain()>=8) {
-    //		int i = 0;
-    //		int loop = 0;
-    //		if (msg->nextTag('i') == 's') {
-    //		    int32* name = msg->gets4();
-    //		    int32 hash = Hash(name);
-    //		    if (msg->nextTag('f') == '[' ) {
-    //			    msg->count++;
-    //			    loop = 1;
-    //		    }
-    //		    do {
-    //			if (msg->nextTag('f') == 's' ) {
-    //			    const char* string = msg->gets();
-    //			    if ( *string == 'c') {
-    //				int bus = sc_atoi(string+1);
-    //				Graph_MapControl(graph, hash, name, i, bus);
-    //			    }
-    //			} else {
-    //			    if (msg->nextTag('f') == ']' ) {
-    //				msg->count++;
-    //				loop = 0;
-    //			    } else {
-    //				float32 value = msg->getf();
-    //				Graph_SetControl(graph, hash, name, i, value);
-    //			    }
-    //			}
-    //			++i;
-    //		    }
-    //		    while (loop);
-    //		} else {
-    //		    int32 index = msg->geti();
-    //		    if (msg->nextTag('f') == '[' ) {
-    //			msg->count++;
-    //			loop = 1;
-    //		    }
-    //		    do {
-    //			if (msg->nextTag('f') == 's') {
-    //			    const char* string = msg->gets();
-    //			    if (*string == 'c') {
-    //				int bus = sc_atoi(string+1);
-    //				Graph_MapControl(graph, index + i, bus);
-    //			    }
-    //			} else {
-    //			    if (msg->nextTag('f') == ']' ) {
-    //				msg->count++;
-    //				loop = 0;
-    //			    } else {
-    //				float32 value = msg->getf();
-    //				Graph_SetControl(graph, index + i, value);
-    //			    }
-    //			}
-    //			++i;
-    //		    }
-    //		    while (loop);
-    //		}
-    //	    }
-    //
-    //	}
-    else {
+    } else {
         while (msg->remain()) {
             if (msg->nextTag('i') == 's') {
                 int32* name = msg->gets4();
@@ -370,15 +349,182 @@ void Graph_Ctor(World* inWorld, GraphDef* inGraphDef, Graph* graph, sc_msg_iter*
     graph->mSubsampleOffset = inWorld->mSubsampleOffset;
     graph->mRGen = inWorld->mRGen; // defaults to rgen zero.
 
-    graph->mLocalAudioBusUnit = nullptr;
-    graph->mLocalControlBusUnit = nullptr;
+    // resampling and reblocking
+    int32 blockSize = 0;
+    float upsample = 0;
+    graph->mFlags = 0;
 
-    graph->localBufNum = 0;
-    graph->localMaxBufNum = 0; // this is set from synth
+    // quick test that also makes sure that we have allocated memory for the Rate objects.
+    if (inGraphDef->mMaybeResampleOrReblock) {
+        // 1. upsample
+        // NOTE: first get the upsample factor because it is needed for the block size calculation.
+        upsample = inGraphDef->mResampleFactor;
+        if (upsample < 0.0) {
+            // get resample factor from Synth Control
+            uint32 index = inGraphDef->mResampleIndex;
+            if (index < graph->mNumControls) {
+                upsample = graph->mMapControls[index][0];
+            } else {
+                scprintf("ERROR: resample control index %d out of range!\n", index);
+                upsample = 1.0;
+            }
+        }
 
-    // so far mPrivate is only used for queued unit commands,
-    // i.e. it just points to the head of the list.
-    graph->mPrivate = nullptr;
+        if (upsample == 0.0) {
+            // treat 0.0 as no resampling
+            upsample = 1.0;
+        } else if (upsample > 1.0) {
+            // make sure that 'upsample' is a power of two!
+            if (ISPOWEROFTWO((int)upsample)) {
+                upsample = (int)upsample;
+                graph->mFlags |= kGraph_Resample; // ok
+            } else {
+                scprintf("WARNING: Synth: upsample factor (%f) not a power of two\n", upsample);
+                upsample = 1.0;
+            }
+        } else if (upsample < 0.0) {
+            scprintf("WARNING: Synth: bad resample factor (%f)\n", upsample);
+            upsample = 1.0;
+        } else if (upsample < 1.0) {
+            scprintf("WARNING: Synth: downsampling (%f) not supported (yet)\n", upsample);
+            upsample = 1.0;
+        }
+
+        // 2. block size
+        blockSize = inGraphDef->mBlockSize;
+        if (blockSize < 0) {
+            // get block size from Synth Control
+            uint32 index = inGraphDef->mBlockSizeIndex;
+            if (index < graph->mNumControls) {
+                blockSize = graph->mMapControls[index][0];
+            } else {
+                scprintf("ERROR: block size control index %d out of range!\n", index);
+                blockSize = 0;
+            }
+        }
+
+        // 0 means 'no reblocking'
+        if (blockSize != 0) {
+            if (!ISPOWEROFTWO(blockSize)) {
+                scprintf("WARNING: Synth: block size (%d) not a power of two\n", blockSize);
+                // use Server block size
+                blockSize = inWorld->mBufLength;
+            }
+
+            const int32_t effectiveBlockSize = blockSize / static_cast<int32_t>(upsample);
+            if (effectiveBlockSize > inWorld->mBufLength) {
+                // The effective block size cannot be larger than the Server block size.
+                // For now, let's keep the upsample factor and adjust the block size accordingly.
+                const int32_t originalBlockSize = blockSize;
+                blockSize = inWorld->mBufLength * static_cast<int32_t>(upsample);
+                scprintf("WARNING: Synth: block size (%d) too large for resample factor (%f). "
+                         "Adjusting block size to %d samples.\n",
+                         originalBlockSize, upsample, blockSize);
+            }
+
+            // Make sure we have enough wire buffer space!
+            // This is necessary so that we can later safely set the wire buffer pointers.
+            if (blockSize > inWorld->mBufLength) {
+                const int32_t availableBufferSpace = inWorld->hw->mMaxWireBufs * inWorld->mBufLength;
+                const int32_t requiredBufferSpace = inGraphDef->mNumWireBufs * blockSize;
+                if (requiredBufferSpace > availableBufferSpace) {
+                    const int32_t originalBlockSize = blockSize;
+                    blockSize = availableBufferSpace / inGraphDef->mNumWireBufs;
+                    assert(blockSize >= inWorld->mBufLength);
+                    const int32_t minNumWireBufs = requiredBufferSpace / inWorld->mBufLength;
+                    scprintf("WARNING: Synth: too little wire buffer space for block size (%d) and "
+                             "resample factor (%f). Adjusting block size to %d samples. Please increase "
+                             "the number of wire buffers in the Server Options to at least %d. \n",
+                             originalBlockSize, upsample, blockSize, minNumWireBufs);
+                }
+            }
+
+            if (blockSize != inWorld->mBufLength) {
+                graph->mFlags |= kGraph_Reblock; // ok
+            }
+        } else {
+            // use Server block size
+            blockSize = inWorld->mBufLength;
+        }
+    }
+
+    if (graph->mFlags & kGraph_ReblockOrResample) {
+        // reblock and/or upsample -> use our own local Rate objects
+        assert(inGraphDef->mMaybeResampleOrReblock);
+        assert(upsample > 0 && blockSize > 0);
+
+        graph->mNumTicks = (inWorld->mBufLength * upsample) / blockSize;
+        graph->mTickCounter = 0;
+        double sampleRate = inWorld->mSampleRate * upsample;
+
+        Rate* rates = alloc.alloc<Rate>(2);
+
+        graph->mFullRate = rates;
+        Rate_Init(graph->mFullRate, sampleRate, blockSize);
+
+        graph->mBufRate = rates + 1;
+        Rate_Init(graph->mBufRate, sampleRate / blockSize, 1);
+    } else {
+        // no reblocking or upsampling -> use the global rates
+        graph->mNumTicks = 1;
+        graph->mTickCounter = 0;
+        graph->mFullRate = &inWorld->mFullRate;
+        graph->mBufRate = &inWorld->mBufRate;
+        blockSize = inWorld->mBufLength;
+    }
+    //  scprintf("Graph_Ctor: block size: %d, upsample: %f, ticks: %d\n",
+    //           blockSize, upsample, graph->mNumTicks);
+
+    // set up local SndBufs
+    int numLocalSndBufs = inGraphDef->mNumLocalSndBufs;
+    graph->mNumLocalSndBufs = numLocalSndBufs;
+    if (numLocalSndBufs > 0) {
+        graph->mLocalSndBufs = alloc.alloc<SndBuf>(numLocalSndBufs);
+        for (int i = 0; i < numLocalSndBufs; ++i) {
+            // zero-initialize!
+            new (&graph->mLocalSndBufs[i]) SndBuf {};
+        }
+    }
+
+    // set up local audio buses
+    graph->mLocalAudioBus = nullptr;
+    graph->mLocalAudioBusTouched = nullptr;
+    graph->mLocalAudioBusMemory = nullptr;
+    int numLocalAudioBusChannels = inGraphDef->mNumLocalAudioBusChannels;
+    graph->mNumLocalAudioBusChannels = numLocalAudioBusChannels;
+    if (numLocalAudioBusChannels > 0) {
+        static constexpr size_t alignment = 64;
+        const auto audioBusSamples = numLocalAudioBusChannels * blockSize;
+        void* chunk = World_Alloc(inWorld, audioBusSamples * sizeof(float) + alignment);
+        if (chunk) {
+            graph->mLocalAudioBus = reinterpret_cast<float*>(sc::align_up(chunk, alignment));
+            std::fill_n(graph->mLocalAudioBus, audioBusSamples, 0.f);
+
+            graph->mLocalAudioBusTouched = alloc.alloc<int64>(numLocalAudioBusChannels);
+            std::fill_n(graph->mLocalAudioBusTouched, numLocalAudioBusChannels, -1);
+
+            // keep a pointer to the actual memory block! See Graph_Dtor().
+            graph->mLocalAudioBusMemory = chunk;
+        } else {
+            scprintf("ERROR: Graph: could not allocate local audio bus, increase server's RT memory "
+                     "(e.g. via ServerOptions)\n");
+            graph->mNumLocalAudioBusChannels = 0;
+        }
+    }
+
+    // set up local control buses
+    int numLocalControlBusChannels = inGraphDef->mNumLocalControlBusChannels;
+    graph->mNumLocalControlBusChannels = numLocalControlBusChannels;
+    if (numLocalControlBusChannels > 0) {
+        graph->mLocalControlBus = alloc.alloc<float>(numLocalControlBusChannels);
+        std::fill_n(graph->mLocalControlBus, numLocalControlBusChannels, 0.f);
+
+        graph->mLocalControlBusTouched = alloc.alloc<int64>(numLocalControlBusChannels);
+        std::fill_n(graph->mLocalControlBusTouched, numLocalControlBusChannels, -1);
+    } else {
+        graph->mLocalControlBus = nullptr;
+        graph->mLocalControlBusTouched = nullptr;
+    }
 
     // initialize units
     // scprintf("initialize units\n");
@@ -389,9 +535,10 @@ void Graph_Ctor(World* inWorld, GraphDef* inGraphDef, Graph* graph, sc_msg_iter*
     float* bufspace = inWorld->hw->mWireBufSpace;
     uint32 wireCtr = numConstants; // never more than numConstants + numOutputs
     UnitSpec* unitSpec = inGraphDef->mUnitSpecs;
+
     for (uint32 i = 0; i < numUnits; ++i, ++unitSpec) {
         // construct unit from spec
-        Unit* unit = Unit_New(inWorld, unitSpec, memory);
+        Unit* unit = Unit_New(inWorld, graph, unitSpec, alloc);
 
         // set parent
         unit->mParent = graph;
@@ -427,7 +574,13 @@ void Graph_Ctor(World* inWorld, GraphDef* inGraphDef, Graph* graph, sc_msg_iter*
                 for (uint32 j = 0; j < numOutputs; ++j, ++wire, ++outputSpec) {
                     wire->mFromUnit = unit;
                     wire->mCalcRate = calc_FullRate;
-                    wire->mBuffer = bufspace + outputSpec->mBufferIndex;
+                    // In a normal Graph, wire buffers have the same size as the Server block size.
+                    // A reblocked Graph, however, needs a different buffer size, especially when
+                    // its own block size is *larger* than the Server block size. (Otherwise we would
+                    // overwrite subsequent buffers.) Since the wire buffer space is a single large
+                    // array, we can simply multiply the wire buffer index by the Graph block size.
+                    // Note that we have already checked that we have enough wire buffer space.
+                    wire->mBuffer = bufspace + outputSpec->mBufferIndex * blockSize;
                     unitOutput[j] = wire;
                     unitOutBuf[j] = wire->mBuffer;
                 }
@@ -447,15 +600,31 @@ void Graph_Ctor(World* inWorld, GraphDef* inGraphDef, Graph* graph, sc_msg_iter*
         }
     }
 
+    assert(alloc.check_bounds());
+
+    // so far mPrivate is only used for queued unit commands,
+    // i.e. it just points to the head of the list.
+    graph->mPrivate = nullptr;
+
+    graph->mRefCount = 1;
+
     inGraphDef->mRefCount++;
 }
 
-void Graph_QueueUnitCmd(Graph* inGraph, int inSize, const char* inData) {
+void Graph_QueueUnitCmd(Graph* inGraph, int inSize, const char* inData, const ReplyAddress* inReplyAddress) {
     // put the unit command on a queue and dispatch it right after the first
     // calc function, i.e. after calling the unit constructors.
     // scprintf("->Graph_QueueUnitCmd\n");
     QueuedCmd* cmd = (QueuedCmd*)World_Alloc(inGraph->mNode.mWorld, sizeof(QueuedCmd) + inSize);
+    if (cmd == nullptr) {
+        scprintf("ERROR: could not queue unit command: RT alloc failed.\n");
+        return;
+    }
     cmd->mNext = nullptr;
+    if (inReplyAddress)
+        cmd->mReplyAddress = *inReplyAddress;
+    else
+        cmd->mReplyAddress.mReplyFunc = null_reply_func;
     cmd->mSize = inSize;
     memcpy(cmd->mData, inData, inSize);
     if (inGraph->mPrivate) {
@@ -487,7 +656,7 @@ static void Graph_DispatchUnitCmds(Graph* inGraph) {
         int32* cmdName = msg.gets4();
         UnitCmd* cmd = unitDef->mCmds->Get(cmdName);
 
-        (cmd->mFunc)(unit, &msg);
+        Unit_RunCommand(cmd, unit, &msg, &item->mReplyAddress);
 
         World_Free(inGraph->mNode.mWorld, item);
 
@@ -541,39 +710,47 @@ void Graph_Calc(Graph* inGraph) {
 
     int unroll8 = numCalcUnits / 8;
     int remain8 = numCalcUnits % 8;
-    int i = 0;
-
-    for (int j = 0; j != unroll8; i += 8, ++j) {
-        Graph_Calc_unit(calcUnits[i]);
-        Graph_Calc_unit(calcUnits[i + 1]);
-        Graph_Calc_unit(calcUnits[i + 2]);
-        Graph_Calc_unit(calcUnits[i + 3]);
-        Graph_Calc_unit(calcUnits[i + 4]);
-        Graph_Calc_unit(calcUnits[i + 5]);
-        Graph_Calc_unit(calcUnits[i + 6]);
-        Graph_Calc_unit(calcUnits[i + 7]);
-    }
-
     int unroll4 = remain8 / 4;
     int remain4 = remain8 % 4;
-    if (unroll4) {
-        Graph_Calc_unit(calcUnits[i]);
-        Graph_Calc_unit(calcUnits[i + 1]);
-        Graph_Calc_unit(calcUnits[i + 2]);
-        Graph_Calc_unit(calcUnits[i + 3]);
-        i += 4;
-    }
-
     int unroll2 = remain4 / 2;
     int remain2 = remain4 % 2;
-    if (unroll2) {
-        Graph_Calc_unit(calcUnits[i]);
-        Graph_Calc_unit(calcUnits[i + 1]);
-        i += 2;
-    }
 
-    if (remain2)
-        Graph_Calc_unit(calcUnits[i]);
+    int numTicks = inGraph->mNumTicks;
+
+    for (int k = 0; k < numTicks; ++k) {
+        // set before calling Graph_Calc_unit()!
+        inGraph->mTickCounter = k;
+
+        int i = 0;
+
+        for (int j = 0; j != unroll8; i += 8, ++j) {
+            Graph_Calc_unit(calcUnits[i]);
+            Graph_Calc_unit(calcUnits[i + 1]);
+            Graph_Calc_unit(calcUnits[i + 2]);
+            Graph_Calc_unit(calcUnits[i + 3]);
+            Graph_Calc_unit(calcUnits[i + 4]);
+            Graph_Calc_unit(calcUnits[i + 5]);
+            Graph_Calc_unit(calcUnits[i + 6]);
+            Graph_Calc_unit(calcUnits[i + 7]);
+        }
+
+        if (unroll4) {
+            Graph_Calc_unit(calcUnits[i]);
+            Graph_Calc_unit(calcUnits[i + 1]);
+            Graph_Calc_unit(calcUnits[i + 2]);
+            Graph_Calc_unit(calcUnits[i + 3]);
+            i += 4;
+        }
+
+        if (unroll2) {
+            Graph_Calc_unit(calcUnits[i]);
+            Graph_Calc_unit(calcUnits[i + 1]);
+            i += 2;
+        }
+
+        if (remain2)
+            Graph_Calc_unit(calcUnits[i]);
+    }
 
     // scprintf("<-Graph_Calc\n");
 }
@@ -582,21 +759,39 @@ void Graph_CalcTrace(Graph* inGraph);
 void Graph_CalcTrace(Graph* inGraph) {
     uint32 numCalcUnits = inGraph->mNumCalcUnits;
     Unit** calcUnits = inGraph->mCalcUnits;
-    scprintf("\nTRACE %d  %s    #units: %d\n", inGraph->mNode.mID, inGraph->mNode.mDef->mName, numCalcUnits);
-    for (uint32 i = 0; i < numCalcUnits; ++i) {
-        Unit* unit = calcUnits[i];
-        scprintf("  unit %d %s\n    in ", i, (char*)unit->mUnitDef->mUnitDefName);
-        for (uint32 j = 0; j < unit->mNumInputs; ++j) {
-            scprintf(" %g", ZIN0(j));
-        }
-        scprintf("\n");
-        (unit->mCalcFunc)(unit, unit->mBufLength);
-        scprintf("    out");
-        for (uint32 j = 0; j < unit->mNumOutputs; ++j) {
-            scprintf(" %g", ZOUT0(j));
-        }
-        scprintf("\n");
+
+    if (inGraph->mFlags & kGraph_ReblockOrResample) {
+        scprintf("\nTRACE %d  %s    #units: %d, block size: %d, sr: %d\n", inGraph->mNode.mID,
+                 inGraph->mNode.mDef->mName, numCalcUnits, inGraph->mFullRate->mBufLength,
+                 (int)inGraph->mFullRate->mSampleRate);
+    } else {
+        scprintf("\nTRACE %d  %s    #units: %d\n", inGraph->mNode.mID, inGraph->mNode.mDef->mName, numCalcUnits);
     }
+
+    int numTicks = inGraph->mNumTicks;
+
+    for (int k = 0; k < numTicks; ++k) {
+        if (numTicks > 1)
+            scprintf("tick %d of %d:\n", k + 1, numTicks);
+
+        inGraph->mTickCounter = k;
+
+        for (uint32 i = 0; i < numCalcUnits; ++i) {
+            Unit* unit = calcUnits[i];
+            scprintf("  unit %d %s\n    in ", i, (char*)unit->mUnitDef->mUnitDefName);
+            for (uint32 j = 0; j < unit->mNumInputs; ++j) {
+                scprintf(" %g", unit->mInBuf[j][0]);
+            }
+            scprintf("\n");
+            (unit->mCalcFunc)(unit, unit->mBufLength);
+            scprintf("    out");
+            for (uint32 j = 0; j < unit->mNumOutputs; ++j) {
+                scprintf(" %g", unit->mOutBuf[j][0]);
+            }
+            scprintf("\n");
+        }
+    }
+
     inGraph->mNode.mCalcFunc = (NodeCalcFunc)&Graph_Calc;
 }
 
@@ -607,14 +802,14 @@ void Graph_Trace(Graph* inGraph) {
 }
 
 
-int Graph_GetControl(Graph* inGraph, uint32 inIndex, float& outValue) {
+SCErr Graph_GetControl(Graph* inGraph, uint32 inIndex, float& outValue) {
     if (inIndex >= GRAPHDEF(inGraph)->mNumControls)
         return kSCErr_IndexOutOfRange;
     outValue = inGraph->mControls[inIndex];
     return kSCErr_None;
 }
 
-int Graph_GetControl(Graph* inGraph, int32 inHash, int32* inName, uint32 inIndex, float& outValue) {
+SCErr Graph_GetControl(Graph* inGraph, int32 inHash, int32* inName, uint32 inIndex, float& outValue) {
     ParamSpecTable* table = GRAPH_PARAM_TABLE(inGraph);
     ParamSpec* spec = table->Get(inHash, inName);
     if (!spec || inIndex >= spec->mNumChannels)

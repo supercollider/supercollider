@@ -75,21 +75,24 @@ void FFTTrigger_next(FFTTrigger* unit, int inNumSamples);
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
-static int FFTBase_Ctor(FFTBase* unit, int frmsizinput) {
+static bool FFTBase_Ctor(FFTBase* unit, int frmsizinput) {
     World* world = unit->mWorld;
 
-    uint32 bufnum = (uint32)ZIN0(0);
+    int32 bufnum = (int32)ZIN0(0);
+    if (bufnum < 0)
+        return false;
+
     SndBuf* buf;
     if (bufnum >= world->mNumSndBufs) {
         int localBufNum = bufnum - world->mNumSndBufs;
         Graph* parent = unit->mParent;
-        if (localBufNum <= parent->localMaxBufNum) {
+        if (localBufNum < parent->mNumLocalSndBufs) {
             buf = parent->mLocalSndBufs + localBufNum;
         } else {
             if (unit->mWorld->mVerbosity > -1) {
                 Print("FFTBase_Ctor error: invalid buffer number: %i.\n", bufnum);
             }
-            return 0;
+            return false;
         }
     } else {
         buf = world->mSndBufs + bufnum;
@@ -99,7 +102,7 @@ static int FFTBase_Ctor(FFTBase* unit, int frmsizinput) {
         if (unit->mWorld->mVerbosity > -1) {
             Print("FFTBase_Ctor error: Buffer %i not initialised.\n", bufnum);
         }
-        return 0;
+        return false;
     }
 
     unit->m_fftsndbuf = buf;
@@ -119,23 +122,22 @@ static int FFTBase_Ctor(FFTBase* unit, int frmsizinput) {
     // allow it.
     if (!ISPOWEROFTWO(unit->m_fullbufsize)) {
         Print("FFTBase_Ctor error: buffer size (%i) not a power of two.\n", unit->m_fullbufsize);
-        return 0;
+        return false;
     } else if (!ISPOWEROFTWO(unit->m_audiosize)) {
         Print("FFTBase_Ctor error: audio frame size (%i) not a power of two.\n", unit->m_audiosize);
-        return 0;
+        return false;
     } else if (unit->m_audiosize < SC_FFT_MINSIZE
-               || (((int)(unit->m_audiosize / unit->mWorld->mFullRate.mBufLength)) * unit->mWorld->mFullRate.mBufLength
-                   != unit->m_audiosize)) {
+               || (((int)(unit->m_audiosize / FULLBUFLENGTH)) * FULLBUFLENGTH != unit->m_audiosize)) {
         Print("FFTBase_Ctor error: audio frame size (%i) not a multiple of the block size (%i).\n", unit->m_audiosize,
-              unit->mWorld->mFullRate.mBufLength);
-        return 0;
+              FULLBUFLENGTH);
+        return false;
     }
 
     unit->m_pos = 0;
 
     ZOUT0(0) = ZIN0(0);
 
-    return 1;
+    return true;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -153,14 +155,14 @@ void FFT_Ctor(FFT* unit) {
     int audiosize = unit->m_audiosize * sizeof(float);
 
     int hopsize = (int)(sc_max(sc_min(ZIN0(2), 1.f), 0.f) * unit->m_audiosize);
-    if (hopsize < unit->mWorld->mFullRate.mBufLength) {
+    if (hopsize < FULLBUFLENGTH) {
         Print("FFT_Ctor: hopsize smaller than SC's block size (%i) - automatically corrected.\n", hopsize,
-              unit->mWorld->mFullRate.mBufLength);
-        hopsize = unit->mWorld->mFullRate.mBufLength;
-    } else if (((int)(hopsize / unit->mWorld->mFullRate.mBufLength)) * unit->mWorld->mFullRate.mBufLength != hopsize) {
+              FULLBUFLENGTH);
+        hopsize = FULLBUFLENGTH;
+    } else if (((int)(hopsize / FULLBUFLENGTH)) * FULLBUFLENGTH != hopsize) {
         Print("FFT_Ctor: hopsize (%i) not an exact multiple of SC's block size (%i) - automatically corrected.\n",
-              hopsize, unit->mWorld->mFullRate.mBufLength);
-        hopsize = ((int)(hopsize / unit->mWorld->mFullRate.mBufLength)) * unit->mWorld->mFullRate.mBufLength;
+              hopsize, FULLBUFLENGTH);
+        hopsize = ((int)(hopsize / FULLBUFLENGTH)) * FULLBUFLENGTH;
     }
     unit->m_hopsize = hopsize;
     unit->m_shuntsize = unit->m_audiosize - hopsize;
@@ -179,7 +181,7 @@ void FFT_Ctor(FFT* unit) {
     //	unit->m_hopsize, unit->m_shuntsize, unit->m_bufsize, unit->m_wintype);
 
     if (INRATE(1) == calc_FullRate) {
-        unit->m_numSamples = unit->mWorld->mFullRate.mBufLength;
+        unit->m_numSamples = FULLBUFLENGTH;
     } else {
         unit->m_numSamples = 1;
     }
@@ -257,7 +259,7 @@ void IFFT_Ctor(IFFT* unit) {
     unit->m_pos = 0; // unit->m_audiosize;
 
     if (unit->mCalcRate == calc_FullRate) {
-        unit->m_numSamples = unit->mWorld->mFullRate.mBufLength;
+        unit->m_numSamples = FULLBUFLENGTH;
     } else {
         unit->m_numSamples = 1;
     }
@@ -350,7 +352,7 @@ void FFTTrigger_Ctor(FFTTrigger* unit) {
     if (bufnum >= world->mNumSndBufs) {
         int localBufNum = bufnum - world->mNumSndBufs;
         Graph* parent = unit->mParent;
-        if (localBufNum <= parent->localMaxBufNum) {
+        if (localBufNum < parent->mNumLocalSndBufs) {
             buf = parent->mLocalSndBufs + localBufNum;
         } else {
             bufnum = 0;
@@ -366,7 +368,7 @@ void FFTTrigger_Ctor(FFTTrigger* unit) {
     unit->m_fftbufnum = bufnum;
     unit->m_fullbufsize = buf->samples;
 
-    int numSamples = unit->mWorld->mFullRate.mBufLength;
+    int numSamples = FULLBUFLENGTH;
     float dataHopSize = IN0(1);
     unit->m_numPeriods = unit->m_periodsRemain = (int)(((float)unit->m_fullbufsize * dataHopSize) / numSamples) - 1;
 

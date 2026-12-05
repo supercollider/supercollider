@@ -1,5 +1,4 @@
 #include <boost/test/unit_test.hpp>
-#include <boost/thread.hpp>
 
 #define protected public
 
@@ -10,7 +9,7 @@
 using namespace nova;
 
 namespace {
-void tick(void) {}
+void tick() {}
 }
 
 BOOST_AUTO_TEST_CASE(frontend_test_1) {

@@ -21,20 +21,18 @@
 
 #include "SC_Group.h"
 #include "SC_SynthDef.h"
+#include "SC_Unit.h"
 #include "SC_World.h"
 #include "SC_WorldOptions.h"
 #include "SC_Errors.h"
-#include <stdio.h>
-#include <stdexcept>
-#include <limits.h>
 #include "SC_Prototypes.h"
 #include "SC_HiddenWorld.h"
-#include "Unroll.h"
+
 
 void Node_StateMsg(Node* inNode, int inState);
 
 // create a new node
-int Node_New(World* inWorld, NodeDef* def, int32 inID, Node** outNode) {
+SCErr Node_New(World* inWorld, NodeDef* def, int32 inID, Node** outNode) {
     if (inID < 0) {
         if (inID == -1) { // -1 means generate an id for the event
             HiddenWorld* hw = inWorld->hw;
@@ -85,6 +83,8 @@ void Node_Dtor(Node* inNode) {
 // remove a node from a group
 void Node_Remove(Node* s) {
     Group* group = s->mParent;
+    if (group == nullptr)
+        return;
 
     if (s->mPrev)
         s->mPrev->mNext = s->mNext;
@@ -132,7 +132,7 @@ void Node_Delete(Node* inNode) {
     if (inNode->mIsGroup)
         Group_Dtor((Group*)inNode);
     else
-        Graph_Dtor((Graph*)inNode);
+        Graph_Delete((Graph*)inNode);
 }
 
 // add a node after another one
@@ -373,8 +373,6 @@ void Node_StateMsg(Node* inNode, int inState) {
     msg.mState = inState;
     world->hw->mNodeEnds.Write(msg);
 }
-
-#include "SC_Unit.h"
 
 void Unit_DoneAction(int doneAction, Unit* unit) {
     switch (doneAction) {

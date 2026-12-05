@@ -5,15 +5,20 @@ categories::  UGens>InOut
 
 Description::
 
-LocalIn defines buses that are local to the enclosing synth. These are
-like the global buses, but are more convenient if you want to implement a
-self contained effect that uses a feedback processing loop.
+LocalIn reads from buses that are local to the enclosing Synth.
+These are like the global buses, but are more convenient if you want to
+implement a self contained effect that uses a feedback processing loop.
 
-There can only be one audio rate and one control rate LocalIn per
-SynthDef. The audio can be written to the bus using
-link::Classes/LocalOut:: .
+note::Local buses are necessary for feedback in a reblocked/upsampled Synth!
+Global buses cannot be used for that purpose.::
 
-warning::
+The local bus channels are allocated automatically. You can have as many
+LocalIn instances as you wanted, but note that they always refer to the same channels.
+(Before SC 3.15 you could only have a single audio-rate and control-rate instance.)
+
+Audio can be written to the bus with link::Classes/LocalOut::.
+
+note::
 Audio written to a  link::Classes/LocalOut::  will not be read by a
 corresponding LocalIn until the next cycle, i.e. one block size of
 samples later. Because of this it is important to take this additional
@@ -63,21 +68,21 @@ code::
 	in = Mix.fill(12, {
 		Pan2.ar(
 			Decay2.ar(Dust.ar(0.05), 0.1, 0.5, 0.1)
-				* FSinOsc.ar(IRand(36,84).midicps).cubed.max(0),
-			Rand(-1,1))
+				* FSinOsc.ar(IRand(36, 84).midicps).cubed.max(0),
+			Rand(-1, 1))
 	});
 	in = in + Pan2.ar(Decay2.ar(Dust.ar(0.03), 0.04, 0.3) * BrownNoise.ar, 0);
 
-	4.do { in = AllpassN.ar(in, 0.03, {Rand(0.005,0.02)}.dup, 1); };
+	4.do { in = AllpassN.ar(in, 0.03, { Rand(0.005, 0.02) }.dup, 1) };
 
 	local = LocalIn.ar(2) * 0.98;
 	local = OnePole.ar(local, 0.5);
 
 	local = Rotate2.ar(local[0], local[1], 0.23);
-	local = AllpassN.ar(local, 0.05, {Rand(0.01,0.05)}.dup, 2);
+	local = AllpassN.ar(local, 0.05, { Rand(0.01, 0.05) }.dup, 2);
 
-	local = DelayN.ar(local, 0.3, [0.19,0.26]);
-	local = AllpassN.ar(local, 0.05, {Rand(0.03,0.15)}.dup, 2);
+	local = DelayN.ar(local, 0.3, [0.19, 0.26]);
+	local = AllpassN.ar(local, 0.05, { Rand(0.03, 0.15) }.dup, 2);
 
 	local = LeakDC.ar(local);
 	local = local + in;
@@ -132,4 +137,3 @@ code::
 }.play(s, 1);
 )
 ::
-

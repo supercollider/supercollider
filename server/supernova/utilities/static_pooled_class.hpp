@@ -20,8 +20,6 @@
 
 #include <cstddef>
 
-#include <boost/mpl/if.hpp>
-
 #include "freelist.hpp"
 #include "static_pool.hpp"
 
@@ -53,9 +51,9 @@ namespace nova {
 template <typename tag, std::size_t pool_size, bool pool_locking = false, unsigned int recover_count = 0>
 class static_pooled_class {
 protected:
-    static_pooled_class(void) = default;
+    static_pooled_class() = default;
     static_pooled_class(static_pooled_class const& rhs) = default;
-    ~static_pooled_class(void) = default;
+    ~static_pooled_class() = default;
 
 private:
     /** free one object from freelist
@@ -63,7 +61,7 @@ private:
      *  \return true if freelist is empty
      *
      * */
-    static inline bool free_one_disposed_object(void) {
+    static inline bool free_one_disposed_object() {
         void* chunk = disposed_objects.pop();
         if (chunk == nullptr)
             return true;
@@ -97,10 +95,14 @@ private:
         }
     };
 
-    typedef
-        typename boost::mpl::if_c<(recover_count > 0), dispose_n_object_allocator, disposing_allocator>::type allocator;
+    using allocator = std::conditional_t<(recover_count > 0), dispose_n_object_allocator, disposing_allocator>;
 
 public:
+    /** allocate memory from the static memory pool.
+     *
+     *  @note if pool_locking is \c false, this function must only be called from a single thread!
+     *  This is also used externally, see movable_array or movable_string.
+     */
     static inline void* allocate(std::size_t size) {
 #ifndef NOVA_MEMORY_DEBUGGING
         size = std::max(2 * sizeof(void*), size); /* size requirement for lockfree freelist */
@@ -110,15 +112,24 @@ public:
 #endif
     }
 
+    /** custom operator new
+     *
+     *  This is called when a derived class is created with a new-expression.
+     */
     inline void* operator new(std::size_t size) { return allocate(size); }
 
-    static inline void free_disposed_objects(void) {
+    static inline void free_disposed_objects() {
         for (;;) {
             if (free_one_disposed_object())
                 return;
         }
     }
 
+    /** return memory to the static memory pool.
+     *
+     *  @note this can be called from any thread!
+     *  This is also used externally, see movable_array or movable_string.
+     */
     static inline void deallocate(void* p) {
 #ifndef NOVA_MEMORY_DEBUGGING
         disposed_objects.push(p);
@@ -127,6 +138,10 @@ public:
 #endif
     }
 
+    /** custom operator delete
+     *
+     *  This is called when a derived class is destroyed with a delete-expression.
+     */
     inline void operator delete(void* p) { deallocate(p); }
 
     typedef static_pool<pool_size, pool_locking> object_pool_type;

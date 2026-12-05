@@ -18,23 +18,28 @@
     Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
 */
 
-
 #pragma once
 
 #include "SC_Types.h"
 #include "SC_SndBuf.h"
 
+#ifdef __cplusplus
+#    include <type_traits>
+#endif
+
+struct World;
+
 typedef void (*UnitCtorFunc)(struct Unit* inUnit);
 typedef void (*UnitDtorFunc)(struct Unit* inUnit);
 
-typedef void (*UnitCalcFunc)(struct Unit* inThing, int inNumSamples);
+typedef void (*UnitCalcFunc)(struct Unit* inUnit, int32 inNumSamples);
 
 struct SC_Unit_Extensions {
     float* todo;
 };
 
 struct Unit {
-    struct World* mWorld;
+    World* mWorld;
     struct UnitDef* mUnitDef;
     struct Graph* mParent;
     uint32 mNumInputs, mNumOutputs; // changed from uint16 for synthdef ver 2
@@ -44,28 +49,36 @@ struct Unit {
     int16 mDone;
     struct Wire **mInput, **mOutput;
     struct Rate* mRate;
-    SC_Unit_Extensions*
+    struct SC_Unit_Extensions*
         mExtensions; // future proofing and backwards compatibility; used to be SC_Dimension struct pointer
     float **mInBuf, **mOutBuf;
 
     UnitCalcFunc mCalcFunc;
-    int mBufLength;
+    int32 mBufLength;
 };
 
 typedef struct Unit Unit;
 
 enum { kUnitDef_CantAliasInputsToOutputs = 1 };
 
-#ifdef _WIN32
+// Only define IN and OUT macros if the header is consumed by a plugin
+// to avoid problems with Windows header includes.
+// If a plugin author needs Windows headers, they must include them
+// *before* all SC headers!
+#ifndef BUILDING_SCSYNTH
+
+#    ifdef _WIN32
 // Win32 headers (included by C std library headers) define IN and OUT macros
 // for their own purposes.
-#    undef IN
-#    undef OUT
-#endif
+#        undef IN
+#        undef OUT
+#    endif
 
 // These return float* pointers to input and output buffers.
-#define IN(index) (unit->mInBuf[index])
-#define OUT(index) (unit->mOutBuf[index])
+#    define IN(index) (unit->mInBuf[index])
+#    define OUT(index) (unit->mOutBuf[index])
+
+#endif // BUILDING_SCSYNTH
 
 // These return a float value. Used for control rate inputs and outputs.
 #define IN0(index) (IN(index)[0])
@@ -82,17 +95,31 @@ enum { kUnitDef_CantAliasInputsToOutputs = 1 };
 
 #define ClearUnitOnMemFailed                                                                                           \
     Print("%s: alloc failed, increase server's RT memory (e.g. via ServerOptions)\n", __func__);                       \
-    SETCALC(*ClearUnitOutputs);                                                                                        \
-    unit->mDone = true;                                                                                                \
+    SETCALC(ClearUnitOutputs);                                                                                         \
+    ClearUnitOutputs(unit, 1);                                                                                         \
+    unit->mDone = kSCTrue;                                                                                             \
     return;
 
+// macro for handling RT allocation failures. Example usage:
+//     unit->mBuf = RTAlloc(mWorld, numBytes);
+//     ClearUnitIfMemFailed(unit->mBuf);
 #define ClearUnitIfMemFailed(condition)                                                                                \
     if (!(condition)) {                                                                                                \
         ClearUnitOnMemFailed                                                                                           \
     }
 
+#ifdef __cplusplus
+template <typename ToType, typename Value>
+[[nodiscard]] inline constexpr auto copyAndCastToTypeOfFirstArg(const ToType&, const Value& value) noexcept {
+    using TargetT = std::remove_cv_t<std::remove_reference_t<ToType>>;
+    return static_cast<TargetT>(value);
+}
+#else
+#    define copyAndCastToTypeOfFirstArg(ToType, value) (value)
+#endif
+
 // calculate a slope for control rate interpolation to audio rate.
-#define CALCSLOPE(next, prev) ((next - prev) * sc_typeof_cast(next) unit->mRate->mSlopeFactor)
+#define CALCSLOPE(next, prev) ((next - prev) * copyAndCastToTypeOfFirstArg(next, unit->mRate->mSlopeFactor))
 
 // get useful values
 #define SAMPLERATE (unit->mRate->mSampleRate)
@@ -100,8 +127,10 @@ enum { kUnitDef_CantAliasInputsToOutputs = 1 };
 #define BUFLENGTH (unit->mBufLength)
 #define BUFRATE (unit->mRate->mBufRate)
 #define BUFDUR (unit->mRate->mBufDuration)
-#define FULLRATE (unit->mWorld->mFullRate.mSampleRate)
-#define FULLBUFLENGTH (unit->mWorld->mFullRate.mBufLength)
+#define FULLRATE (unit->mParent->mFullRate->mSampleRate)
+#define FULLSAMPLEDUR (unit->mParent->mFullRate->mSampleDur)
+#define FULLBUFLENGTH (unit->mParent->mFullRate->mBufLength)
+#define REBLOCK_OR_RESAMPLE (unit->mParent->mFlags & kGraph_ReblockOrResample)
 
 #ifdef SUPERNOVA
 
@@ -121,14 +150,14 @@ template <bool shared1, bool shared2> struct buffer_lock2 {
         }
     }
 
-    ~buffer_lock2(void) {
+    ~buffer_lock2() {
         unlock1();
         if (buf1_ != buf2_)
             unlock2();
     }
 
 private:
-    void lock1(void) {
+    void lock1() {
         if (buf1_->isLocal)
             return;
 
@@ -138,7 +167,7 @@ private:
             buf1_->lock.lock_shared();
     }
 
-    bool lock2(void) {
+    bool lock2() {
         if (buf2_->isLocal)
             return true;
 
@@ -148,7 +177,7 @@ private:
             return buf2_->lock.try_lock_shared();
     }
 
-    void unlock1(void) {
+    void unlock1() {
         if (buf1_->isLocal)
             return;
 
@@ -158,7 +187,7 @@ private:
             buf1_->lock.unlock_shared();
     }
 
-    void unlock2(void) {
+    void unlock2() {
         if (buf2_->isLocal)
             return;
 
@@ -182,7 +211,7 @@ template <bool shared> struct buffer_lock {
         }
     }
 
-    ~buffer_lock(void) {
+    ~buffer_lock() {
         if (!buf_->isLocal) {
             if (shared)
                 buf_->lock.unlock_shared();
@@ -269,7 +298,7 @@ template <bool shared> struct buffer_lock {
         if (bufnum >= world->mNumSndBufs) {                                                                            \
             int localBufNum = bufnum - world->mNumSndBufs;                                                             \
             Graph* parent = unit->mParent;                                                                             \
-            if (localBufNum <= parent->localBufNum) {                                                                  \
+            if (localBufNum < parent->mNumLocalSndBufs) {                                                              \
                 unit->m_buf = parent->mLocalSndBufs + localBufNum;                                                     \
             } else {                                                                                                   \
                 bufnum = 0;                                                                                            \
@@ -300,7 +329,7 @@ template <bool shared> struct buffer_lock {
         if (bufnum >= world->mNumSndBufs) {                                                                            \
             int localBufNum = bufnum - world->mNumSndBufs;                                                             \
             Graph* parent = unit->mParent;                                                                             \
-            if (localBufNum <= parent->localBufNum) {                                                                  \
+            if (localBufNum < parent->mNumLocalSndBufs) {                                                              \
                 unit->m_buf = parent->mLocalSndBufs + localBufNum;                                                     \
             } else {                                                                                                   \
                 bufnum = 0;                                                                                            \
@@ -329,7 +358,7 @@ template <bool shared> struct buffer_lock {
         if (bufnum >= world->mNumSndBufs) {                                                                            \
             int localBufNum = bufnum - world->mNumSndBufs;                                                             \
             Graph* parent = unit->mParent;                                                                             \
-            if (localBufNum <= parent->localBufNum) {                                                                  \
+            if (localBufNum < parent->mNumLocalSndBufs) {                                                              \
                 unit->m_buf = parent->mLocalSndBufs + localBufNum;                                                     \
             } else {                                                                                                   \
                 bufnum = 0;                                                                                            \
@@ -360,6 +389,3 @@ template <bool shared> struct buffer_lock {
     rgen.s1 = s1;                                                                                                      \
     rgen.s2 = s2;                                                                                                      \
     rgen.s3 = s3;
-
-typedef void (*UnitCmdFunc)(struct Unit* unit, struct sc_msg_iter* args);
-typedef void (*PlugInCmdFunc)(World* inWorld, void* inUserData, struct sc_msg_iter* args, void* replyAddr);

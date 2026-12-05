@@ -110,6 +110,23 @@ String[char] : RawArray {
 	isString { ^true }
 	asString { ^this }
 	asCompileString {
+		var out;
+		var safeLiteralSize = 81920 - 10; // leave some head room, see PyrLexer.h for where this is defined.
+		// The compiler limits literals (pertinently string literals) to 81920 characters,
+		//	 as defined in PyrLexer.h - MAXYYLEN
+		// 81910 leaves a little headroom
+		^if(this.size <= safeLiteralSize) {
+			this.prAsCompileString
+		} {
+			out = "[";
+			this.clump(safeLiteralSize).do { |substr, i|
+				if(i > 0) { out = out ++ ", " };
+				out = out ++ substr.prAsCompileString;
+			};
+			out ++ "].join"
+		}
+	}
+	prAsCompileString {
 		_String_AsCompileString
 		^this.primitiveFailed
 	}
@@ -130,6 +147,7 @@ String[char] : RawArray {
 	format { arg ... items; ^this.prFormat( items.collect(_.asString) ) }
 	prFormat { arg items; _String_Format ^this.primitiveFailed }
 	matchRegexp { arg string, start = 0, end; _String_Regexp ^this.primitiveFailed }
+	replaceRegexp { |regex, with| _String_ReplaceRegex ^this.primitiveFailed }
 
 	fformat { arg ... args;
 		var str, resArgs, val, func;
@@ -245,6 +263,25 @@ String[char] : RawArray {
 		_String_FindBackwards
 		^this.primitiveFailed
 	}
+	findSimilarIn { |array, maxEditDistance, minSimilarity, prioritizeCapitalization = true|
+		var names, editDistances, bestMatchIndices, searchFor;
+		if(prioritizeCapitalization) {
+			names = array.collect { |x| x.asString.toLower };
+			searchFor = this.toLower;
+		} {
+			names = array.collect { |x| x.asString };
+			searchFor = this;
+		};
+
+		editDistances = names.collect(editDistance(_, searchFor));
+		bestMatchIndices = editDistances.order;
+		bestMatchIndices = bestMatchIndices.select { |i|
+			maxEditDistance.isNil or: { editDistances[i] <= maxEditDistance }
+			and:
+			{ minSimilarity.isNil or: { similarity(names[i], searchFor) >= minSimilarity } }
+		}
+		^array[bestMatchIndices]
+	}
 	endsWith { arg string;
 		^this.contains(string, this.size - string.size)
 	}
@@ -346,10 +383,6 @@ String[char] : RawArray {
 		_String_StandardizePath
 		^this.primitiveFailed
 	}
-	realPath {
-		_String_RealPath
-		^this.primitiveFailed
-	}
 
 	withTrailingSlash {
 		^if(this.isEmpty or: { this.last.isPathSeparator.not }) {
@@ -377,23 +410,24 @@ String[char] : RawArray {
 	}
 
 	pathMatch { _StringPathMatch ^this.primitiveFailed } // glob
-	load {
-		^thisProcess.interpreter.executeFile(this);
+
+	load { |... args, kwargs|
+		^thisProcess.interpreter.performArgs(\prExecuteFile, [this] ++ args, kwargs)
 	}
-	loadPaths { arg warn = true, action;
+	loadPaths { | warn = true, action, args, kwargs |
 		var paths = this.pathMatch;
 		if(warn and:{paths.isEmpty}) { ("no files found for this path:" + this.quote).warn };
 		^paths.collect({ arg path;
-			var result = thisProcess.interpreter.executeFile(path);
+			var result = thisProcess.interpreter.performArgs(\prExecuteFile, [path] ++ args, kwargs);
 			action.value(path, result);
 			result
 		});
 	}
-	loadRelative { arg warn = true, action;
+	loadRelative { | warn = true, action, args, kwargs |
 		var path = thisProcess.nowExecutingPath;
 		if(path.isNil) { Error("can't load relative to an unsaved file.\nPath to resolve: \"%\"\n".format(this)).throw };
 		if(path.basename == this) { Error("should not load a file from itself").throw };
-		^(path.dirname ++ thisProcess.platform.pathSeparator ++ this).loadPaths(warn, action)
+		^(path.dirname ++ thisProcess.platform.pathSeparator ++ this).loadPaths(warn, action, args, kwargs)
 	}
 	resolveRelative {
 		var path, caller;
@@ -471,7 +505,6 @@ String[char] : RawArray {
 	}
 	asAbsolutePath {
 			// changed because there is no need to create a separate object
-			// when String already knows how to make an absolute path
 		^this.absolutePath;  // was ^PathName(this).asAbsolutePath
 	}
 

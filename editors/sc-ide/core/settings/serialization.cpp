@@ -28,6 +28,7 @@
 #include <boost/iostreams/concepts.hpp>
 #include <boost/iostreams/stream.hpp>
 #include <iostream>
+#include <QIODevice>
 
 namespace ScIDE { namespace Settings {
 
@@ -213,19 +214,24 @@ static void writeTextFormat(const QTextCharFormat& fm, YAML::Emitter& out) {
 }
 
 static void writeValue(const QVariant& var, YAML::Emitter& out) {
-    switch (var.type()) {
-    case QVariant::Invalid: {
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    int typeId = var.userType();
+#else
+    int typeId = var.typeId();
+#endif
+    switch (typeId) {
+    case QMetaType::UnknownType: {
         out << YAML::Null;
         break;
     }
-    case QVariant::KeySequence: {
+    case QMetaType::QKeySequence: {
         QKeySequence kseq = var.value<QKeySequence>();
 
         out << kseq.toString(QKeySequence::PortableText).toUtf8().constData();
 
         break;
     }
-    case QVariant::List: {
+    case QMetaType::QVariantList: {
         out << YAML::LocalTag("QVariantList") << YAML::BeginSeq;
 
         QVariantList list = var.value<QVariantList>();
@@ -236,7 +242,7 @@ static void writeValue(const QVariant& var, YAML::Emitter& out) {
 
         break;
     }
-    case QVariant::Map: {
+    case QMetaType::QVariantMap: {
         out << YAML::LocalTag("QVariantMap") << YAML::BeginMap;
 
         QVariantMap map = var.value<QVariantMap>();
@@ -251,18 +257,13 @@ static void writeValue(const QVariant& var, YAML::Emitter& out) {
 
         break;
     }
-    case QVariant::UserType: {
-        int utype = var.userType();
-
-        if (utype == qMetaTypeId<QTextCharFormat>()) {
+    default: {
+        if (typeId == qMetaTypeId<QTextCharFormat>()) {
             writeTextFormat(var.value<QTextCharFormat>(), out);
         } else {
             out << var.toString().toUtf8().constData();
         }
         break;
-    }
-    default: {
-        out << var.toString().toUtf8().constData();
     }
     }
 }
@@ -331,19 +332,22 @@ QSettings::Format serializationFormat() {
 }
 
 void printSettings(const QSettings* settings) {
-    using namespace std;
-
-    cout << "config filename: " << settings->fileName().toStdString() << endl;
+    std::cout << "config filename: " << settings->fileName().toStdString() << std::endl;
     QStringList keys = settings->allKeys();
-    cout << "num keys: " << keys.count() << endl;
+    std::cout << "num keys: " << keys.size() << std::endl;
     Q_FOREACH (QString key, keys) {
         QVariant var = settings->value(key);
-        if (var.type() == QVariant::Invalid)
-            cout << key.toStdString() << ": <null>" << endl;
-        else if (var.type() == QVariant::String)
-            cout << key.toStdString() << ": " << var.toString().toStdString() << endl;
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+        int typeId = var.userType();
+#else
+        int typeId = var.typeId();
+#endif
+        if (typeId == QMetaType::UnknownType)
+            std::cout << key.toStdString() << ": <null>" << std::endl;
+        else if (typeId == QMetaType::QString)
+            std::cout << key.toStdString() << ": " << var.toString().toStdString() << std::endl;
         else
-            cout << key.toStdString() << ": <unknown value type>" << endl;
+            std::cout << key.toStdString() << ": <unknown value type>" << std::endl;
     }
 }
 

@@ -187,6 +187,47 @@ TestArray : UnitTest {
 		}
 	}
 
+	test_sort {
+		// sort is supposed to be stable, i.e. it should not change the relative order of elements that compare equal
+		var test = { |n, reverse=false|
+			// [ a, 0 ], [ a, 1 ], ... [ a, x-1 ], [ b, 0 ], [ b, 1 ], ... [ b, y-1 ], [ c, 0 ], [ c, 1 ], ... [ c, z-1 ], etc.
+			// where a, b, c, etc. are unique random numbers and x, y, z, etc. are random numbers between 2 and limit-1.
+			var i, k, limit = min(n.div(2), 16);
+			var usedIndexes = Set();
+			var array = [];
+			while { array.size < n } {
+				k = rrand(2, limit-1);
+				// rand(n) because sure we always have spare indexes
+				while { i = rand(n); usedIndexes.includes(i) };
+				usedIndexes.add(i);
+				array = array.addAll((0..k).collect { |j| [ i, j ] });
+			};
+			// clamp to n
+			array = array.keep(n);
+			// sort by the first element
+			if (reverse) {
+				array.sort { |a, b| a[0] >= b[0] };
+			} {
+				array.sort { |a, b| a[0] <= b[0] };
+			};
+			// check if the relative order of elements that compare equal has been preserved
+			array.separate({ |a, b| a[0] != b[0] }).every { |elem, i|
+				elem.every { |x, j| x[1] == j }
+			};
+		};
+
+		// seed the thread's rgen to get deterministic results
+		thisThread.randSeed_(2517);
+
+		// test with different sizes
+		[ 5, 7, 16, 50, 113, 247, 1001 ].do { |n|
+			4.do {
+				this.assert(test.value(n), false);
+				this.assert(test.value(n), true);
+			}
+		}
+	}
+
 	// ----- editDistance and similarity --------------------------------------------
 
 	test_editDistance_emptyThis_isSizeThat {
@@ -340,6 +381,91 @@ TestArray : UnitTest {
 	test_mirror_twoElementArray_size { this.assertEquals([1, 2].mirror.size, 3); }
 	test_mirror1_twoElementArray_size { this.assertEquals([1, 2].mirror1.size, 2); }
 	test_mirror2_twoElementArray_size { this.assertEquals([1, 2].mirror2.size, 4); }
+
+	test_is_rectangular_flat {
+	    this.assert([1, 2, 3, 4].isRectangular, "isRectangular: flat arrays, [n1, n2,...], should always be rectangular");
+    }
+	test_is_rectangular_nested_flat {
+	    this.assert([[1, 2, 3, 4]].isRectangular, "isRectangular: single nested flat array, [[n1, n2 ...]] should be rectangular");
+    }
+	test_is_rectangular_square {
+	    this.assert([[1, 2], [3, 4]].isRectangular, "isRectangular: square matrix is rectangular");
+    }
+	test_is_rectangular_deep {
+	    this.assert([[[[[1], [2]], [[3], [4]]]]].isRectangular, "isRectangular: should work at any depth");
+    }
+	test_is_rectangular_false_case {
+	    this.assert([1, [2, 3]].isRectangular.not, "isRectangular: should reject different dimension sizes");
+    }
+	test_is_rectangular_with_raw_array {
+	    this.assert([FloatArray[1,2], Signal[3,4]].isRectangular, "isRectangular: should work on RawArrays (true case)");
+    }
+	test_is_rectangular_with_raw_array_false_case {
+	    this.assert([FloatArray[1,2], Signal[3,4,5]].isRectangular.not, "isRectangular: should work on RawArrays (false case)");
+	}
+
+	// ----- hungarianSolve --------------------------------------------
+
+	test_hungarianSolve_basic {
+		//wikipedia example ("https://en.wikipedia.org/wiki/Hungarian_algorithm")
+		var costMatrix = [
+			[8, 4, 7],
+			[5, 2, 3],
+			[9, 4, 8]
+		];
+		var expected = [15.0, [0, 2, 1]];
+		this.assertEquals(costMatrix.hungarianSolve, expected);
+	}
+	test_hungarianSolve_rectangular {
+		var costMatrix = [
+			[ 90,  76,  75,  70 ],
+			[ 35,  85,  55,  65 ],
+			[125,  95,  90, 105 ]
+		];
+		var expected = [195.0, [3, 0, 2]];
+		this.assertEquals(costMatrix.hungarianSolve, expected);
+	}
+	test_hungarianSolve_negative_float {
+		var costMatrixSolved = [
+			[ -1.34,  2.46772,  3.2361,  4.87654 ],
+			[  5.345987, -6.12567,  7,  8.346 ],
+			[  -3.5679, 346.239,  -1.233,  0.34646 ],
+		].hungarianSolve;
+		var expected = [-8.69867, [0, 1, 2]];
+		this.assert(costMatrixSolved[0].equalWithPrecision(expected[0]) && costMatrixSolved[1] == expected[1]);
+	}
+	test_hungarianSolve_empty {
+		var costMatrix = [
+		];
+		var expected = [0.0, []];
+		this.assertEquals(costMatrix.hungarianSolve, expected);
+	}
+	test_hungarianSolve_inf {
+		var costMatrix = [
+			[inf, 4, 7],
+			[5, 2, 3],
+			[9, 4, 8]
+		];
+		var expected = [16.0, [1, 2, 0]];
+		this.assertEquals(costMatrix.hungarianSolve, expected);
+	}
+	test_hungarianSolve_zero {
+		var costMatrix = [
+			[8, 4, 7],
+			[5, 2, 3],
+			[9, 4, 0]
+		];
+		var expected = [9.0, [1, 0, 2]];
+		this.assertEquals(costMatrix.hungarianSolve, expected);
+	}
+	test_hungarianSolve_notANumber {
+		try {[
+			["hey", 4, 7],
+			[5, 2, 3],
+			[9, 4, \there]
+		].hungarianSolve}
+		{|error| this.assert(error.isKindOf(PrimitiveFailedError)) }
+	}
 
 } // End class
 

@@ -40,8 +40,10 @@
 #include <QLabel>
 #include <QScrollBar>
 #include <QApplication>
-#include <QDesktopWidget>
+#include <QScreen>
+#include <QWindow>
 #include <QProxyStyle>
+#include <QFile>
 
 namespace ScIDE {
 
@@ -66,33 +68,17 @@ public:
         mLabel->setTextFormat(Qt::RichText);
         mLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 
-        // Qt 4 had a class called "QGtkStyle" which allowed Qt to access the
-        // native style of the window manager in Linux and other *nix systems.
-        // It was removed in Qt 5, so we don't have that option anymore. We have
-        // to hardcode the colors now. In the future, this should be configurable
-        // by the user.
+        QFont font = Main::settings()->codeFont();
+        font.setPointSizeF(parent->font().pointSizeF() * 0.8f);
+        mLabel->setFont(font);
 
-        // This #if used to be "#if defined(Q_WS_X11)", and then NetBSD was
-        // excluded (commit c3017f5) because QGtkStyle was not defined on that
-        // system. Qt 5 got rid of the Q_WS_ macros, so we changed Q_WS_X11 to
-        // Q_OS_UNIX && !Q_OS_MAC as a best guess. The NetBSD check is probably
-        // vestigial, but we REALLY needed to get this fix through since Linux
-        // users have had unreadable autocomplete widgets for almost 18 months
-        // now. We figured it was best to leave it alone.
+        auto palette = mLabel->palette();
+        auto textTheme = Main::settings()->getThemeVal("text");
+        palette.setColor(QPalette::ToolTipText, textTheme.foreground().color());
+        palette.setColor(QPalette::ToolTipBase, textTheme.background().color());
+        mLabel->setPalette(palette);
 
-        // See: https://github.com/supercollider/supercollider/pull/2762
-
-#if defined(Q_OS_UNIX) && !defined(Q_OS_MAC) && !defined(__NetBSD__)
-        QPalette p;
-        p.setColor(QPalette::Window, QColor(255, 255, 220));
-        p.setColor(QPalette::WindowText, Qt::black);
-        setPalette(p);
-#else
-        QPalette p(palette());
-        p.setColor(QPalette::Window, p.color(QPalette::ToolTipBase));
-        setPalette(p);
-        mLabel->setForegroundRole(QPalette::ToolTipText);
-#endif
+        mHighlightColor = Main::settings()->getThemeVal("symbol").foreground().color();
     }
 
     void showMethod(const AutoCompleter::MethodCall& methodCall, int argNum, const QRect& cursorRect) {
@@ -102,19 +88,19 @@ public:
         QString text;
 
         if (methodCall.functionalNotation) {
-            addArgument(text, "receiver", QString(), argNum == 0);
+            addArgument(text, "receiver", QString(), argNum == 0, mHighlightColor);
             --argNum;
             if (argc)
-                text += ", &nbsp;&nbsp;";
+                text += ", ";
         }
 
         for (int i = 0; i < argc; ++i) {
             const ScLanguage::Argument& arg = method->arguments[i];
 
-            addArgument(text, arg.name, arg.defaultValue, argNum == i);
+            addArgument(text, arg.name, arg.defaultValue, argNum == i, mHighlightColor);
 
             if (i != argc - 1)
-                text += ", &nbsp;&nbsp;";
+                text += ", ";
         }
 
         mLabel->setText(text);
@@ -126,18 +112,22 @@ public:
     }
 
 private:
-    void static addArgument(QString& text, const QString& argText, const QString& valText, bool highlight) {
+    void static addArgument(QString& text, const QString& argText, const QString& valText, bool highlight,
+                            const QColor& highlightColor) {
         if (highlight) {
-            text += QString("<span style=\""
-                            //"text-decoration: underline;"
-                            "font-weight: bold;"
-                            "\">");
+            text += QStringLiteral("<span style=\""
+                                   "font-weight: bold;"
+                                   "color: rgb(%1, %2, %3);"
+                                   "\">")
+                        .arg(highlightColor.red())
+                        .arg(highlightColor.green())
+                        .arg(highlightColor.blue());
         }
 
         text += argText;
 
         if (!valText.isEmpty())
-            text += " = " + valText;
+            text += "=" + valText;
 
         if (highlight)
             text += "</span>";
@@ -157,7 +147,7 @@ private:
         QWidget* parentWid = parentWidget();
         QWidget* referenceWidget = parentWid ? parentWid : this;
 
-        QRect screen = QApplication::desktop()->availableGeometry(referenceWidget);
+        QRect screen = referenceWidget->screen()->availableGeometry();
         if (!screen.contains(rect)) {
             if (rect.right() > screen.right())
                 rect.moveRight(screen.right());
@@ -174,20 +164,21 @@ private:
 
     QLabel* mLabel;
     QRect mTargetRect;
+    QColor mHighlightColor;
 };
 
 AutoCompleter::AutoCompleter(ScCodeEditor* editor): QObject(editor), mEditor(editor) {
     mCompletion.on = false;
     mEditor->installEventFilter(this);
 
-    connect(editor, SIGNAL(cursorPositionChanged()), this, SLOT(onCursorChanged()));
-    connect(editor->horizontalScrollBar(), SIGNAL(valueChanged(int)), this, SLOT(hideWidgets()));
-    connect(editor->verticalScrollBar(), SIGNAL(valueChanged(int)), this, SLOT(hideWidgets()));
-    connect(Main::scProcess(), SIGNAL(introspectionChanged()), this, SLOT(clearMethodCallStack()));
+    connect(editor, &ScCodeEditor::cursorPositionChanged, this, &AutoCompleter::onCursorChanged);
+    connect(editor->horizontalScrollBar(), &QScrollBar::valueChanged, this, &AutoCompleter::hideWidgets);
+    connect(editor->verticalScrollBar(), &QScrollBar::valueChanged, this, &AutoCompleter::hideWidgets);
+    connect(Main::scProcess(), &ScProcess::introspectionChanged, this, &AutoCompleter::clearMethodCallStack);
 }
 
 void AutoCompleter::documentChanged(QTextDocument* doc) {
-    connect(doc, SIGNAL(contentsChange(int, int, int)), this, SLOT(onContentsChange(int, int, int)));
+    connect(doc, &QTextDocument::contentsChange, this, &AutoCompleter::onContentsChange);
 }
 
 inline QTextDocument* AutoCompleter::document() { return static_cast<QPlainTextEdit*>(mEditor)->document(); }
@@ -469,7 +460,7 @@ void AutoCompleter::showCompletionMenu(bool forceShow) {
 
     mCompletion.menu = menu;
 
-    connect(menu, SIGNAL(finished(int)), this, SLOT(onCompletionMenuFinished(int)));
+    connect(menu, &CompletionMenu::finished, this, &AutoCompleter::onCompletionMenuFinished);
 
     QRect popupTargetRect = globalCursorRect(mCompletion.pos).adjusted(0, -5, 0, 5);
 
@@ -477,9 +468,9 @@ void AutoCompleter::showCompletionMenu(bool forceShow) {
 
     updateCompletionMenu(forceShow);
 
-    if (mCompletion.type == ClassCompletion && Main::settings()->value("IDE/editor/showAutocompleteHelp").toBool()) {
-        connect(menu, SIGNAL(itemChanged(int)), this, SLOT(updateCompletionMenuInfo()));
-        connect(menu, SIGNAL(infoClicked(QString)), this, SLOT(gotoHelp(QString)));
+    if (Main::settings()->value("IDE/editor/showAutocompleteHelp").toBool()) {
+        connect(menu, &CompletionMenu::itemChanged, this, &AutoCompleter::updateCompletionMenuInfo);
+        connect(menu, &CompletionMenu::infoClicked, this, &AutoCompleter::gotoHelp);
         updateCompletionMenuInfo();
     }
 }
@@ -505,7 +496,9 @@ CompletionMenu* AutoCompleter::menuForClassCompletion(CompletionDescription cons
 
     for (ClassMap::const_iterator it = matchStart; it != matchEnd; ++it) {
         Class* klass = it->second.data();
-        menu->addItem(new QStandardItem(klass->name));
+        auto* item = new QStandardItem(klass->name);
+        menu->addItem(item);
+        item->setData(QVariant::fromValue(klass), CompletionMenu::ClassRole);
     }
 
     menu->adapt();
@@ -567,6 +560,7 @@ CompletionMenu* AutoCompleter::menuForClassMethodCompletion(CompletionDescriptio
         QStandardItem* item = new QStandardItem();
         item->setText(methodName + detail.arg(method->ownerClass->name));
         item->setData(QVariant::fromValue(method), CompletionMenu::MethodRole);
+        item->setData(QVariant::fromValue(method->ownerClass), CompletionMenu::ClassRole);
         item->setData(methodName, CompletionMenu::CompletionRole);
         menu->addItem(item);
     }
@@ -596,28 +590,18 @@ CompletionMenu* AutoCompleter::menuForMethodCompletion(CompletionDescription con
     CompletionMenu* menu = new CompletionMenu(editor);
     menu->setCompletionRole(CompletionMenu::CompletionRole);
 
-    for (MethodMap::const_iterator it = matchStart; it != matchEnd;) {
+    for (MethodMap::const_iterator it = matchStart; it != matchEnd; ++it) {
         const Method* method = it->second.data();
-
-        std::pair<MethodMap::const_iterator, MethodMap::const_iterator> range = methods.equal_range(it->first);
-
-        int count = std::distance(range.first, range.second);
 
         QStandardItem* item = new QStandardItem();
 
         QString methodName = method->name.get();
-        QString detail(" [ %1 ]");
-        if (count == 1) {
-            item->setText(methodName + detail.arg(method->ownerClass->name));
-            item->setData(QVariant::fromValue(method), CompletionMenu::MethodRole);
-        } else
-            item->setText(methodName + detail.arg(count));
-
+        item->setText(methodName + QStringLiteral(" [ %1 ]").arg(method->ownerClass->name));
+        item->setData(QVariant::fromValue(method), CompletionMenu::MethodRole);
         item->setData(methodName, CompletionMenu::CompletionRole);
+        item->setData(QVariant::fromValue(method->ownerClass), CompletionMenu::ClassRole);
 
         menu->addItem(item);
-
-        it = range.second;
     }
 
     menu->adapt();
@@ -702,9 +686,9 @@ void AutoCompleter::updateCompletionMenu(bool forceShow) {
     if (!mCompletion.text.isEmpty()) {
         QString pattern = mCompletion.text;
         pattern.prepend("^");
-        menu->model()->setFilterRegExp(pattern);
+        menu->model()->setFilterRegularExpression(pattern);
     } else
-        menu->model()->setFilterRegExp(QString());
+        menu->model()->setFilterRegularExpression(QString());
 
     if (menu->model()->hasChildren()) {
         menu->view()->setCurrentIndex(menu->model()->index(0, 0));
@@ -718,7 +702,7 @@ void AutoCompleter::updateCompletionMenu(bool forceShow) {
     } else
         menu->hide();
 
-    if (mCompletion.type == ClassCompletion && Main::settings()->value("IDE/editor/showAutocompleteHelp").toBool())
+    if (Main::settings()->value("IDE/editor/showAutocompleteHelp").toBool())
         updateCompletionMenuInfo();
 }
 
@@ -749,24 +733,69 @@ void AutoCompleter::onCompletionMenuFinished(int result) {
     // quitCompletion("cancelled");
 }
 
-void AutoCompleter::updateCompletionMenuInfo() {
-    DocNode* node = parseHelpClass(findHelpClass(mCompletion.menu->currentText()));
-    if (!node) {
-        mCompletion.menu->addInfo(QString());
-        return;
-    }
-
+QString AutoCompleter::fillClassHelp(DocNode* node) const {
     QString examples = parseClassElement(node, "EXAMPLES");
     if (!examples.isEmpty())
         examples.prepend("<h4>Examples</h4>");
     // MSVStudio 2013 does not concatenate multiple QStringliterals ("""") properly
     // see http://blog.qt.io/blog/2014/06/13/qt-weekly-13-qstringliteral/
-    QString infos = QStringLiteral("<h4>%1</h4>%2%3<p><a href=\"%4\">go to help</a>")
-                        .arg(parseClassElement(node, "SUMMARY"))
-                        .arg(parseClassElement(node, "DESCRIPTION"))
-                        .arg(examples)
-                        .arg(mCompletion.menu->currentText());
-    mCompletion.menu->addInfo(infos);
+    return QStringLiteral("<h4>%1</h4>%2%3<p><a href=\"%4\">go to help</a>")
+        .arg(parseClassElement(node, "SUMMARY"))
+        .arg(parseClassElement(node, "DESCRIPTION"))
+        .arg(examples)
+        .arg(mCompletion.menu->currentText());
+}
+
+QString AutoCompleter::fillMethodHelp(const DocNode& node, const QString& methodName, const QString& className) const {
+    QString instanceMethods = getMethodDocs(node, methodName, false);
+    return QStringLiteral("<h4><code>%1-%2</code></h4>%3").arg(className).arg(methodName).arg(instanceMethods);
+}
+
+QString AutoCompleter::fillClassMethodHelp(const DocNode& node, const QString& methodName,
+                                           const QString& className) const {
+    QString instanceMethods = getMethodDocs(node, methodName, true);
+    return QStringLiteral("<h4><code>%1#%2</code></h4>%3").arg(className).arg(methodName).arg(instanceMethods);
+}
+
+void AutoCompleter::updateCompletionMenuInfo() {
+    const auto* klass = mCompletion.menu->currentClass();
+    if (!klass) {
+        return;
+    }
+    auto className = klass->name.get();
+    // strip Meta_ prefix for resolution of docs
+    if (className.startsWith("Meta_")) {
+        className.remove(0, 5);
+    }
+
+    DocNode* node = parseHelpClass(findHelpClass(className));
+    if (!node) {
+        mCompletion.menu->addInfo(QString());
+        return;
+    }
+
+    auto methodName = mCompletion.menu->currentText();
+    // setter methods are appended with `_`, but SCDoc maps does not have documentation for a setter method,
+    // so we fall back to the getter method.
+    if (methodName.endsWith("_")) {
+        methodName.chop(1);
+    }
+
+    QString info;
+    switch (mCompletion.type) {
+    case ClassCompletion:
+        info = fillClassHelp(node);
+        break;
+    case MethodCompletion:
+        info = fillMethodHelp(*node, methodName, className);
+        break;
+    case ClassMethodCompletion:
+        info = fillClassMethodHelp(*node, methodName, className);
+        break;
+    case InvalidCompletion:
+        break;
+    };
+    mCompletion.menu->addInfo(info);
     doc_node_free_tree(node);
 }
 
@@ -914,6 +943,7 @@ const ScLanguage::Method* AutoCompleter::disambiguateMethod(const QString& metho
             QStandardItem* item = new QStandardItem();
             item->setText(method->name + " (" + method->ownerClass->name + ')');
             item->setData(QVariant::fromValue(method), CompletionMenu::MethodRole);
+            item->setData(QVariant::fromValue(method->ownerClass), CompletionMenu::ClassRole);
             menu->addItem(item);
         }
 
@@ -1187,11 +1217,44 @@ QString AutoCompleter::parseClassElement(DocNode* node, QString element) {
     return QString();
 }
 
+bool isMatchingMethod(const DocNode& node, QString methodName) {
+    if (QString(node.id) == "METHODNAMES" && node.n_childs > 0 && node.children[0]->text == methodName) {
+        return true;
+    }
+    for (int i = 0; i < node.n_childs; i++) {
+        if (isMatchingMethod(*node.children[i], methodName))
+            return true;
+    }
+    return false;
+}
+
+QString AutoCompleter::getMethodDocs(const DocNode& node, QString methodName, bool isClassMethod) const {
+    if (QString(node.id) == (isClassMethod ? "CMETHOD" : "IMETHOD") && isMatchingMethod(node, methodName)
+        && node.n_childs >= 2) {
+        QString str;
+        // first child is method name, which we want to skip here
+        // we want straight access to the body of the method doc
+        parseClassNode(node.children[1], &str);
+        return str;
+    }
+
+    for (int i = 0; i < node.n_childs; i++) {
+        QString ret = getMethodDocs(*node.children[i], methodName, isClassMethod);
+        if (!ret.isEmpty())
+            return ret;
+    }
+
+    return QString();
+}
+
 void AutoCompleter::parseClassNode(DocNode* node, QString* str) {
     QString id = node->id;
 
     if (id == "NOTE")
         str->append("<br><br>Note:<br>");
+
+    if (id == "ARGUMENTS")
+        str->append("<br>");
 
     if (node->text) {
         if (id == "LINK") {
@@ -1206,6 +1269,8 @@ void AutoCompleter::parseClassNode(DocNode* node, QString* str) {
             str->append(QStringLiteral("<code>%1</code>").arg(node->text));
         } else if (id == "CODEBLOCK") {
             str->append(QStringLiteral("<pre><code>%1</code></pre>").arg(node->text));
+        } else if (id == "ARGUMENT") {
+            str->append(QStringLiteral("<br><code><b>%1</b></code>: ").arg(node->text));
         } else {
             str->append(node->text);
         }

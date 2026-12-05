@@ -16,8 +16,6 @@
 //  the Free Software Foundation, Inc., 59 Temple Place - Suite 330,
 //  Boston, MA 02111-1307, USA.
 
-#include <iostream>
-
 // AppleClang workaround
 #if defined(__apple_build_version__) && __apple_build_version__ > 10000000
 #    define BOOST_ASIO_HAS_STD_STRING_VIEW 1
@@ -28,10 +26,7 @@
 #    define BOOST_ASIO_HAS_STD_STRING_VIEW 1
 #endif
 
-#include <boost/asio/placeholders.hpp>
 #include <boost/asio/read.hpp>
-#include <boost/bind/bind.hpp>
-
 
 #include "osc/OscOutboundPacketStream.h"
 #include "osc/OscPrintReceivedElements.h"
@@ -40,22 +35,32 @@
 #include "sc_osc_handler.hpp"
 #include "../server/server.hpp"
 #include "utilities/sized_array.hpp"
+#include "../../common/SC_ServerProgramOptions.hpp"
 
 #include "SC_OSC_Commands.h"
 #include "SC_Version.hpp"
 #include "SC_FifoMsg.h"
 
+#include <algorithm>
+#include <cassert>
+#include <iostream>
+
 #ifdef _WIN32
 #    include "malloc.h" // for alloca
 #endif
 
+using namespace std::placeholders;
+
 namespace nova {
 
-using namespace std;
 using nova::detail::endpoint_ptr;
 using nova::detail::nova_endpoint;
 
 namespace {
+
+// max. UDP payload size = 65535 - 8 (UDP header) - 20 (IPv4 header) = 65507
+// -> round down to a multiple of 16 -> 65504
+constexpr size_t max_udp_payload_size = 65504;
 
 int32_t last_generated = 0;
 
@@ -140,250 +145,224 @@ spin_lock system_callback_allocator_lock;
 
 struct movable_string {
     /** allocate new string, only allowed to be called from the rt context */
-    explicit movable_string(const char* str) {
-        size_t length = strlen(str) + 1; /* terminating \0 */
-        char* data = (char*)system_callback::allocate(length);
-        strcpy(data, str);
+    explicit movable_string(std::string_view str) {
+        char* data = (char*)system_callback::allocate(str.size() + 1); // make space for null-terminator
+        memcpy(data, str.data(), str.size());
+        data[str.size()] = '\0';
+
         data_ = data;
+        size_ = str.size();
     }
 
     movable_string(movable_string const& rhs) = delete;
     movable_string operator=(movable_string const& rhs) = delete;
 
-    movable_string(movable_string&& rhs) {
+    movable_string(movable_string&& rhs) noexcept {
         data_ = rhs.data_;
-        const_cast<movable_string&>(rhs).data_ = nullptr;
+        size_ = rhs.size_;
+        rhs.data_ = nullptr;
+        rhs.size_ = 0;
     }
 
-    ~movable_string(void) {
-        if (data_)
-            system_callback::deallocate((char*)data_);
+    movable_string& operator=(movable_string&& rhs) noexcept {
+        if (&rhs != this) {
+            if (data_)
+                system_callback::deallocate(data_);
+
+            data_ = rhs.data_;
+            size_ = rhs.size_;
+
+            rhs.data_ = nullptr;
+            rhs.size_ = 0;
+        }
+        return *this;
     }
 
-    const char* c_str(void) const { return data_; }
+    ~movable_string() {
+        if (data_) {
+            system_callback::deallocate(data_);
+            data_ = nullptr;
+        }
+        size_ = 0;
+    }
+
+    const char* c_str() const { return data_; }
+
+    size_t size() const { return size_; }
 
 private:
-    const char* data_ = nullptr;
+    char* data_ = nullptr;
+    size_t size_ = 0;
 };
 
 template <typename T> struct movable_array {
     /** allocate new array, only allowed to be called from the rt context */
-    movable_array(size_t length, const T* data, bool locked = false): length_(length) {
-        data_ = (T*)system_callback::allocate(length * sizeof(T));
-        for (size_t i = 0; i != length; ++i)
-            data_[i] = data[i];
+    movable_array(const T* data, size_t size): size_(size) {
+        data_ = (T*)system_callback::allocate(size * sizeof(T));
+        std::copy(data, data + size, data_);
     }
 
     movable_array& operator=(movable_array const& rhs) = delete;
     movable_array(movable_array const& rhs) = delete;
 
-    movable_array(movable_array&& rhs): length_(rhs.length_), data_(rhs.data_) { rhs.data_ = nullptr; }
-
-    movable_array& operator=(movable_array&& rhs) {
-        if (data_)
-            system_callback::deallocate(data_);
-
-        length_ = rhs.length_;
-        data_ = rhs.data_;
-
+    movable_array(movable_array&& rhs) noexcept: data_(rhs.data_), size_(rhs.size_) {
         rhs.data_ = nullptr;
+        rhs.size_ = 0;
+    }
 
+    movable_array& operator=(movable_array&& rhs) noexcept {
+        if (&rhs != this) {
+            if (data_)
+                system_callback::deallocate(data_);
+
+            data_ = rhs.data_;
+            size_ = rhs.size_;
+
+            rhs.data_ = nullptr;
+            rhs.size_ = 0;
+        }
         return *this;
     }
 
-    ~movable_array(void) {
-        if (!data_)
-            return;
-        system_callback::deallocate(data_);
-        data_ = nullptr;
+    ~movable_array() {
+        if (data_) {
+            system_callback::deallocate(data_);
+            data_ = nullptr;
+        }
+        size_ = 0;
     }
 
-    const T* data(void) const { return data_; }
+    const T* data() const { return data_; }
 
-    const T& operator[](size_t index) const { return data_[index]; }
+    const T& operator[](size_t index) const {
+        assert(index < size_);
+        return data_[index];
+    }
 
-    size_t size(void) const { return length_; }
+    size_t size() const { return size_; }
 
 private:
-    size_t length_ = 0;
     T* data_;
+    size_t size_ = 0;
 };
 
 template <typename T> static inline void consume(T&& object) {
     T sink(std::forward<T>(object)); // move object here (and destroy)
 }
 
-void send_done_message(endpoint_ptr const& endpoint, const char* cmd) {
+template <typename... Args> void send_done_message(endpoint_ptr const& endpoint, const char* cmd, Args const&... args) {
     if (endpoint) {
-        char buffer[1024];
-        osc::OutboundPacketStream p(buffer, 1024);
-        p << osc::BeginMessage("/done") << cmd << osc::EndMessage;
+        std::array<char, 1024> buffer;
+        osc::OutboundPacketStream p(buffer.data(), buffer.size());
+        p << osc::BeginMessage("/done") << cmd;
+        (p << ... << args) << osc::EndMessage;
 
         endpoint->send(p.Data(), p.Size());
     }
 }
 
-void send_done_message(endpoint_ptr const& endpoint, const char* cmd, osc::int32 index) {
+template <typename... Args> void send_fail_message(endpoint_ptr const& endpoint, const char* cmd, Args const&... args) {
     if (endpoint) {
-        char buffer[1024];
-        osc::OutboundPacketStream p(buffer, 1024);
-        p << osc::BeginMessage("/done") << cmd << index << osc::EndMessage;
+        std::array<char, 8192> buffer;
+        osc::OutboundPacketStream p(buffer.data(), buffer.size());
+        p << osc::BeginMessage("/fail") << cmd;
+        (p << ... << args) << osc::EndMessage;
 
         endpoint->send(p.Data(), p.Size());
     }
 }
 
-void send_fail_message(endpoint_ptr const& endpoint, const char* cmd, const char* content) {
-    if (endpoint) {
-        char buffer[8192];
-        osc::OutboundPacketStream p(buffer, 8192);
-        p << osc::BeginMessage("/fail") << cmd << content << osc::EndMessage;
-
-        endpoint->send(p.Data(), p.Size());
-    }
-}
-
-void send_fail_message(endpoint_ptr const& endpoint, const char* cmd, const char* content, int id) {
-    if (endpoint) {
-        char buffer[8192];
-        osc::OutboundPacketStream p(buffer, 8192);
-        p << osc::BeginMessage("/fail") << cmd << content << (osc::int32)id << osc::EndMessage;
-
-        endpoint->send(p.Data(), p.Size());
-    }
-}
-
-
+/** functor for scheduling callbacks from the audio thread (= RT) to the system thread or IO thread (= NRT).
+ *  @see system_callback for more details.
+ */
 template <typename Functor> struct fn_system_callback : public system_callback {
     fn_system_callback(Functor const& fn): fn_(fn) {}
 
-    fn_system_callback(Functor&& fn): fn_(std::forward<Functor>(fn)) {}
+    fn_system_callback(Functor&& fn): fn_(std::move(fn)) {}
 
-    void run(void) override { fn_(); }
+    void run() override { fn_(); }
 
     Functor fn_;
 };
 
+/** functor for scheduling callbacks from the system thread or IO thread (= NRT) to the audio thread (= RT).
+ *  @see audio_sync_callback for more details.
+ */
 template <typename Functor> struct fn_sync_callback : public audio_sync_callback {
     fn_sync_callback(Functor const& fn): fn_(fn) {}
 
-    fn_sync_callback(Functor&& fn): fn_(std::forward<Functor>(fn)) {}
+    fn_sync_callback(Functor&& fn): fn_(std::move(fn)) {}
 
-    void run(void) override { fn_(); }
+    void run() override { fn_(); }
 
     Functor fn_;
 };
 
 /** helper class for dispatching real-time and non real-time osc command callbacks
  *
- *  uses template specialization to avoid unnecessary callback rescheduling
+ *  uses template specialization to avoid unnecessary callback rescheduling in NRT mode
  */
 template <typename DerivedClass> struct cmd_dispatcher_base {
-    template <typename A> static void free_in_rt_thread(A&& object) {
-        DerivedClass::fire_rt_callback([object = std::move(object)]() mutable { consume(std::move(object)); });
-    }
-
-    template <typename A, typename B> static void free_in_rt_thread(A&& object1, B&& object2) {
-        DerivedClass::fire_rt_callback([object1 = std::move(object1), object2 = std::move(object2)]() mutable {
-            consume(std::move(object1));
-            consume(std::move(object2));
+    /** free one or more (movable) objects on the RT thread */
+    template <typename... T> static void free_in_rt_thread(T&&... objects) {
+        DerivedClass::fire_rt_callback([objects = std::make_tuple(std::forward<T>(objects)...)]() mutable {
+            std::apply([](auto&... elems) { (consume(std::move(elems)), ...); }, objects);
         });
     }
 
-    template <typename A, typename B, typename C> static void free_in_rt_thread(A&& object1, B&& object2, C&& object3) {
-        DerivedClass::fire_rt_callback(
-            [object1 = std::move(object1), object2 = std::move(object2), object3 = std::move(object3)]() mutable {
-                consume(std::move(object1));
-                consume(std::move(object2));
-                consume(std::move(object3));
-            });
-    }
-
-    template <typename A, typename B, typename C, typename D>
-    static void free_in_rt_thread(A&& object1, B&& object2, C&& object3, D&& object4) {
-        DerivedClass::fire_rt_callback([object1 = std::move(object1), object2 = std::move(object2),
-                                        object3 = std::move(object3), object4 = std::move(object4)]() mutable {
-            consume(std::move(object1));
-            consume(std::move(object2));
-            consume(std::move(object3));
-            consume(std::move(object4));
-        });
-    }
-
-    static void fire_done_message(endpoint_ptr const& endpoint_ref, const char* cmd, osc::int32 index) {
-        if (endpoint_ref) {
-            DerivedClass::fire_io_callback(
-                [=, endpoint = endpoint_ptr(endpoint_ref)]() { send_done_message(endpoint, cmd, index); });
+    /** @note `cmd` must be a string constant! */
+    static void fire_done_message(endpoint_ptr const& endpoint, const char* cmd, osc::int32 index) {
+        if (endpoint) {
+            DerivedClass::fire_io_callback([=]() { send_done_message(endpoint, cmd, index); });
         }
     }
 
-    static void fire_message(endpoint_ptr const& endpoint_ref, movable_array<char>&& message) {
-        if (endpoint_ref) {
-            DerivedClass::fire_io_callback(
-                [=, message = std::move(message), endpoint = endpoint_ptr(endpoint_ref)]() mutable {
-                    endpoint->send(message.data(), message.size());
+    static void fire_message(endpoint_ptr const& endpoint, movable_array<char>&& message) {
+        if (endpoint) {
+            DerivedClass::fire_io_callback([=, message = std::move(message)]() mutable {
+                endpoint->send(message.data(), message.size());
 
-                    DerivedClass::fire_rt_callback(
-                        [=, message = std::move(message)]() mutable { consume(std::move(message)); });
-                });
+                DerivedClass::fire_rt_callback(
+                    [=, message = std::move(message)]() mutable { consume(std::move(message)); });
+            });
         }
     }
 };
-
 
 template <bool realtime> struct cmd_dispatcher : public cmd_dispatcher_base<cmd_dispatcher<realtime>> {
-    template <typename Functor> static void fire_system_callback(Functor const& f) {
-        instance->add_system_callback(new fn_system_callback<Functor>(f));
-    }
-
     template <typename Functor> static void fire_system_callback(Functor&& f) {
-        instance->add_system_callback(new fn_system_callback<Functor>(std::forward<Functor>(f)));
-    }
-
-    template <typename Functor> static void fire_io_callback(Functor const& f) {
-        instance->add_io_callback(new fn_system_callback<Functor>(f));
+        // NOTE: fn_system_callback overrides operator new.
+        instance->add_system_callback(new fn_system_callback(std::forward<Functor>(f)));
     }
 
     template <typename Functor> static void fire_io_callback(Functor&& f) {
-        instance->add_io_callback(new fn_system_callback<Functor>(std::forward<Functor>(f)));
-    }
-
-    template <typename Functor> static void fire_rt_callback(Functor const& f) {
-        instance->add_sync_callback(new fn_sync_callback<Functor>(f));
+        // NOTE: fn_system_callback overrides operator new.
+        instance->add_io_callback(new fn_system_callback(std::forward<Functor>(f)));
     }
 
     template <typename Functor> static void fire_rt_callback(Functor&& f) {
-        instance->add_sync_callback(new fn_sync_callback<Functor>(std::forward<Functor>(f)));
+        // NOTE: fn_sync_callback overrides operator new.
+        instance->add_sync_callback(new fn_sync_callback(std::forward<Functor>(f)));
     }
 };
 
-
+/** template specialization for NRT mode */
 template <> struct cmd_dispatcher<false> : public cmd_dispatcher_base<cmd_dispatcher<false>> {
-    template <typename Functor> static void fire_system_callback(Functor const& f) { f(); }
+    template <typename Functor> static void fire_system_callback(Functor&& f) { f(); }
 
-    template <typename Functor> static void fire_system_callback(Functor&& f) {
-        Functor fn(std::forward<Functor>(f));
-        fn();
-    }
+    template <typename Functor> static void fire_rt_callback(Functor&& f) { f(); }
 
-    template <typename Functor> static void fire_rt_callback(Functor const& f) { f(); }
-
-    template <typename Functor> static void fire_rt_callback(Functor&& f) {
-        Functor fn(std::forward<Functor>(f));
-        fn();
-    }
-
-    template <typename Functor> static void fire_io_callback(Functor const& f) { f(); }
-
-    template <typename Functor> static void fire_io_callback(Functor&& f) {
-        Functor fn(std::forward<Functor>(f));
-        fn();
-    }
+    template <typename Functor> static void fire_io_callback(Functor&& f) { f(); }
 };
 
-void report_failure(endpoint_ptr const& endpoint, std::exception const& error, const char* command, int bufnum) {
-    std::cout << error.what() << std::endl;
-    send_fail_message(endpoint, command, error.what(), bufnum);
+template <typename... Args>
+void report_failure(endpoint_ptr const& endpoint, std::exception const& error, const char* command, Args&&... args) {
+    std::cout << command << ": " << error.what() << std::endl;
+    send_fail_message(endpoint, command, error.what(), std::forward<Args>(args)...);
+}
+
+void fire_wrong_argument_exception(const char* cmd) {
+    throw std::runtime_error("wrong arguments for " + std::string(cmd));
 }
 
 } /* namespace */
@@ -391,24 +370,67 @@ void report_failure(endpoint_ptr const& endpoint, std::exception const& error, c
 namespace detail {
 using nova::log;
 
-int sc_notify_observers::add_observer(endpoint_ptr const& ep) {
-    auto it = find(ep);
-    if (it != observers.end())
-        return already_registered;
-
-    observers.push_back(ep);
-    return observers.size() - 1;
+void udp_endpoint::send(const char* data, size_t length) {
+    instance->sc_notify_observers::send_udp(data, length, endpoint_);
 }
 
-int sc_notify_observers::remove_observer(endpoint_ptr const& ep) {
-    auto it = find(ep);
+bool udp_endpoint::match(nova_endpoint const& other) const {
+    if (auto ep = dynamic_cast<const udp_endpoint*>(&other)) {
+        return *this == *ep;
+    }
+    return false;
+}
 
-    if (it == observers.end())
+
+std::pair<sc_notify_observers::error_code, int> sc_notify_observers::add_observer(endpoint_ptr const& ep,
+                                                                                  int client_id) {
+    auto it =
+        std::find_if(observers_.begin(), observers_.end(), [&ep](const auto& o) { return o.endpoint->match(*ep); });
+    if (it != observers_.end())
+        return { already_registered, -1 };
+
+    if (observers_.size() >= max_num_observers_)
+        return { too_many_users, -1 };
+
+    if (client_id >= 0) {
+        auto it2 = std::find(available_client_ids_.begin(), available_client_ids_.end(), client_id);
+        if (it2 != available_client_ids_.end()) {
+            // take requested ID
+            available_client_ids_.erase(it2);
+        } else {
+            // requested ID not available -> pick free ID
+            assert(!available_client_ids_.empty());
+            client_id = available_client_ids_.front();
+            available_client_ids_.pop_front();
+        }
+    } else {
+        // no client ID requested -> pick free ID.
+        assert(!available_client_ids_.empty());
+        client_id = available_client_ids_.front();
+        available_client_ids_.pop_front();
+    }
+
+    observers_.push_back(observer { ep, client_id });
+
+    assert(observers_.size() + available_client_ids_.size() == max_num_observers_);
+
+    return { no_error, client_id };
+}
+
+sc_notify_observers::error_code sc_notify_observers::remove_observer(endpoint_ptr const& ep) {
+    auto it =
+        std::find_if(observers_.begin(), observers_.end(), [&ep](const auto& o) { return o.endpoint->match(*ep); });
+    if (it == observers_.end())
         return not_registered;
 
-    const int observerIndex = it - observers.begin();
-    observers.erase(it);
-    return observerIndex;
+    // return client ID
+    available_client_ids_.push_back(it->client_id);
+    // remove observer
+    observers_.erase(it);
+
+    assert(observers_.size() + available_client_ids_.size() == max_num_observers_);
+
+    return no_error;
 }
 
 const char* sc_notify_observers::error_string(error_code error) {
@@ -417,58 +439,39 @@ const char* sc_notify_observers::error_string(error_code error) {
         return "";
 
     case already_registered:
-        return "notify: already registered";
+        return "already registered";
 
     case not_registered:
-        return "notify: not registered";
+        return "not registered";
+
+    case too_many_users:
+        return "too many users";
 
     default:
         assert(false);
-        return "";
+        return "nknown error";
     }
 }
-
-sc_notify_observers::observer_vector::iterator sc_notify_observers::find(endpoint_ptr const& ep) {
-    for (auto it = observers.begin(); it != observers.end(); ++it) {
-        udp_endpoint* elemUDP = dynamic_cast<udp_endpoint*>(it->get());
-        udp_endpoint* testUDP = dynamic_cast<udp_endpoint*>(ep.get());
-        if (elemUDP && testUDP) {
-            if (*elemUDP == *testUDP)
-                return it;
-        }
-
-        typedef sc_osc_handler::tcp_connection tcp_connection;
-
-        tcp_connection* elemTCP = dynamic_cast<tcp_connection*>(it->get());
-        tcp_connection* testTCP = dynamic_cast<tcp_connection*>(ep.get());
-        if (elemTCP && testTCP) {
-            if (*elemTCP == *testTCP)
-                return it;
-        }
-    }
-    return observers.end();
-}
-
 
 void sc_notify_observers::notify(const char* address_pattern, const server_node* node) const {
-    char buffer[128]; // 128 byte should be enough
-    osc::OutboundPacketStream p(buffer, 128);
+    std::array<char, 128> buffer; // 128 byte should be enough
+    osc::OutboundPacketStream p(buffer.data(), buffer.size());
     p << osc::BeginMessage(address_pattern);
     fill_notification(node, p);
 
-    movable_array<char> message(p.Size(), p.Data());
+    movable_array<char> message(p.Data(), p.Size());
 
-    cmd_dispatcher<true>::fire_io_callback([=, message = std::move(message)]() mutable {
+    cmd_dispatcher<true>::fire_io_callback([message = std::move(message)]() mutable {
         instance->send_notification(message.data(), message.size());
 
         cmd_dispatcher<true>::fire_rt_callback(
-            [=, message = std::move(message)]() mutable { consume(std::move(message)); });
+            [message = std::move(message)]() mutable { consume(std::move(message)); });
     });
 }
 
 void fire_trigger(int32_t node_id, int32_t trigger_id, float value) {
-    char buffer[128]; // 128 byte should be enough
-    osc::OutboundPacketStream p(buffer, 128);
+    std::array<char, 128> buffer; // 128 byte should be enough
+    osc::OutboundPacketStream p(buffer.data(), buffer.size());
     p << osc::BeginMessage("/tr") << osc::int32(node_id) << osc::int32(trigger_id) << value << osc::EndMessage;
 
     instance->send_notification(p.Data(), p.Size());
@@ -485,12 +488,16 @@ void sc_notify_observers::send_node_reply(int32_t node_id, int reply_id, const c
     // called from rt helper threads, so we need to lock the memory pool
     spin_lock::scoped_lock lock(system_callback_allocator_lock);
     movable_string cmd(command_name);
-    movable_array<float> value_array(argument_count, values);
+    movable_array<float> value_array(values, argument_count);
 
     cmd_dispatcher<true>::fire_io_callback([=, value_array = std::move(value_array), cmd = std::move(cmd)]() mutable {
-        size_t buffer_size = 1024 + strlen(cmd.c_str()) + value_array.size() * sizeof(float);
+        const size_t pattern_size = cmd.size() + 4; // include padding
+        // include typetags, ',' tag and padding!
+        const size_t arg_size = 2 * (sizeof(osc::int32) + 1) + value_array.size() * (sizeof(float) + 1) + 8;
+        const size_t buffer_size = pattern_size + arg_size;
+        const size_t max_stack_size = 2048;
 
-        char* buffer = (buffer_size < 2048) ? (char*)alloca(buffer_size) : (char*)malloc(buffer_size);
+        char* buffer = (buffer_size > max_stack_size) ? (char*)malloc(buffer_size) : (char*)alloca(buffer_size);
 
         try {
             osc::OutboundPacketStream p(buffer, buffer_size);
@@ -502,23 +509,18 @@ void sc_notify_observers::send_node_reply(int32_t node_id, int reply_id, const c
             p << osc::EndMessage;
 
             instance->send_notification(p.Data(), p.Size());
-        } catch (...) {
-        }
+        } catch (...) {}
 
         cmd_dispatcher<true>::free_in_rt_thread(std::move(value_array), std::move(cmd));
 
-        if (buffer_size >= 2048)
+        if (buffer_size > max_stack_size)
             free(buffer);
     });
 }
 
 void sc_notify_observers::send_notification(const char* data, size_t length) {
-    for (auto& observer : observers)
-        observer->send(data, length);
-}
-
-void udp_endpoint::send(const char* data, size_t length) {
-    instance->sc_notify_observers::send_udp(data, length, endpoint_);
+    for (auto& [ep, id] : observers_)
+        ep->send(data, length);
 }
 
 void sc_notify_observers::send_udp(const char* data, size_t size, udp::endpoint const& receiver) {
@@ -526,8 +528,7 @@ void sc_notify_observers::send_udp(const char* data, size_t size, udp::endpoint 
     sc_notify_observers::udp_socket.send_to(boost::asio::buffer(data, size), receiver);
 }
 
-
-void sc_scheduled_bundles::bundle_node::run(void) {
+void sc_scheduled_bundles::bundle_node::run() {
     typedef osc::ReceivedBundleElement bundle_element;
     typedef osc::ReceivedBundle received_bundle;
     typedef osc::ReceivedMessage ReceivedMessage;
@@ -593,6 +594,17 @@ void sc_scheduled_bundles::execute_bundles(time_tag const& last, time_tag const&
     world->mSampleOffset = world->mSubsampleOffset = 0;
 }
 
+sc_osc_handler::sc_osc_handler(ServerProgramOptions const& args):
+    sc_notify_observers(detail::network_thread::io_context_, args.mMaxLogins),
+    tcp_acceptor_(detail::network_thread::io_context_),
+    tcp_password_(args.mPassword ? args.mPassword : "") {
+    if (args.mRealTime) {
+        if (args.mTcpPort.has_value() && !open_socket(IPPROTO_TCP, args.mBindAddress, *args.mTcpPort))
+            throw std::runtime_error("cannot open TCP socket");
+        if (args.mUdpPort.has_value() && !open_socket(IPPROTO_UDP, args.mBindAddress, *args.mUdpPort))
+            throw std::runtime_error("cannot open UDP socket");
+    }
+}
 
 void sc_osc_handler::open_tcp_acceptor(ip::address address, unsigned int port) {
     if (address.is_v6())
@@ -610,6 +622,42 @@ void sc_osc_handler::open_udp_socket(ip::address address, unsigned int port) {
         sc_notify_observers::udp_socket.open(udp::v6());
     else
         sc_notify_observers::udp_socket.open(udp::v4());
+
+    try {
+        boost::asio::socket_base::send_buffer_size send_buffer_size;
+        udp_socket.get_option(send_buffer_size);
+        int default_buffer_size = send_buffer_size.value();
+        if (default_buffer_size < sc_osc_handler::udp_send_buffer_size) {
+            send_buffer_size = sc_osc_handler::udp_send_buffer_size;
+            boost::system::error_code ec;
+            udp_socket.set_option(send_buffer_size, ec);
+            if (ec && default_buffer_size < sc_osc_handler::udp_fallback_buffer_size) {
+                send_buffer_size = sc_osc_handler::udp_fallback_buffer_size;
+                udp_socket.set_option(send_buffer_size);
+            }
+        }
+    } catch (boost::system::system_error& e) {
+        std::cout << "WARNING: failed to set send buffer size"
+                  << " (" << e.what() << ")\n";
+    }
+
+    try {
+        boost::asio::socket_base::receive_buffer_size receieve_buffer_size;
+        udp_socket.get_option(receieve_buffer_size);
+        int default_buffer_size = receieve_buffer_size.value();
+        if (default_buffer_size < sc_osc_handler::udp_receive_buffer_size) {
+            receieve_buffer_size = sc_osc_handler::udp_receive_buffer_size;
+            boost::system::error_code ec;
+            udp_socket.set_option(receieve_buffer_size, ec);
+            if (ec && default_buffer_size < sc_osc_handler::udp_fallback_buffer_size) {
+                receieve_buffer_size = sc_osc_handler::udp_fallback_buffer_size;
+                udp_socket.set_option(receieve_buffer_size);
+            }
+        }
+    } catch (boost::system::system_error& e) {
+        std::cout << "WARNING: failed to set receieve buffer size"
+                  << " (" << e.what() << ")\n";
+    }
 
     sc_notify_observers::udp_socket.bind(udp::endpoint(address, port));
 }
@@ -644,11 +692,8 @@ bool sc_osc_handler::open_socket(int protocol, ip::address address, unsigned int
 }
 
 void sc_osc_handler::start_receive_udp() {
-    using namespace boost;
     sc_notify_observers::udp_socket.async_receive_from(buffer(recv_buffer_), udp_remote_endpoint_,
-                                                       bind(&sc_osc_handler::handle_receive_udp, this,
-                                                            asio::placeholders::error,
-                                                            asio::placeholders::bytes_transferred));
+                                                       std::bind(&sc_osc_handler::handle_receive_udp, this, _1, _2));
 }
 
 void sc_osc_handler::handle_receive_udp(const boost::system::error_code& error, std::size_t bytes_transferred) {
@@ -661,19 +706,19 @@ void sc_osc_handler::handle_receive_udp(const boost::system::error_code& error, 
         return;
     }
 
-    handle_packet_async(recv_buffer_.data(), bytes_transferred, make_shared<udp_endpoint>(udp_remote_endpoint_));
+    handle_packet_async(recv_buffer_.data(), bytes_transferred, std::make_shared<udp_endpoint>(udp_remote_endpoint_));
 
     start_receive_udp();
     return;
 }
 
 void sc_osc_handler::tcp_connection::start(sc_osc_handler* self) {
-    using namespace boost;
+    namespace asio = boost::asio;
     typedef boost::endian::big_int32_t big_int32_t;
-    asio::ip::tcp::no_delay option(true);
+    ip::tcp::no_delay option(true);
     socket_.set_option(option);
 
-    const bool check_password = self->tcp_password_;
+    const bool check_password = !self->tcp_password_.empty();
 
     if (check_password) {
         std::array<char, 32> password;
@@ -689,7 +734,7 @@ void sc_osc_handler::tcp_connection::start(sc_osc_handler* self) {
             size = socket_.receive(asio::buffer(password.data(), msglen));
 
             bool verified = true;
-            if (size != msglen || strcmp(password.data(), self->tcp_password_) != 0)
+            if (size != msglen || self->tcp_password_ != password.data())
                 verified = false;
 
             if (!verified)
@@ -702,7 +747,6 @@ void sc_osc_handler::tcp_connection::start(sc_osc_handler* self) {
     async_read_msg_size();
 }
 
-
 void sc_osc_handler::tcp_connection::send(const char* data, size_t length) {
     std::lock_guard<std::mutex> lock(socket_mutex_);
     try {
@@ -711,11 +755,15 @@ void sc_osc_handler::tcp_connection::send(const char* data, size_t length) {
         socket_.send(boost::asio::buffer(&len, sizeof(len)));
         size_t written = socket_.send(boost::asio::buffer(data, length));
         assert(length == written);
-    } catch (std::exception const& err) {
-        std::cout << "Exception when sending message over TCP: " << err.what();
-    }
+    } catch (std::exception const& err) { std::cout << "Exception when sending message over TCP: " << err.what(); }
 }
 
+bool sc_osc_handler::tcp_connection::match(const nova_endpoint& other) const {
+    if (auto ep = dynamic_cast<const sc_osc_handler::tcp_connection*>(&other)) {
+        return *this == *ep;
+    }
+    return false;
+}
 
 void sc_osc_handler::tcp_connection::async_read_msg_size() {
     namespace asio = boost::asio;
@@ -727,7 +775,7 @@ void sc_osc_handler::tcp_connection::async_read_msg_size() {
                              return; // connection closed
 
                          if (error) {
-                             cout << "tcp_connection received error: " << error.message() << endl;
+                             std::cout << "tcp_connection received error: " << error.message() << std::endl;
                              return;
                          }
 
@@ -746,7 +794,7 @@ void sc_osc_handler::tcp_connection::handle_message_size() {
                              return; // connection closed
 
                          if (error) {
-                             cout << "tcp_connection received error: " << error.message() << endl;
+                             std::cout << "tcp_connection received error: " << error.message() << std::endl;
                              return;
                          }
                          assert(bytes_transferred == ptr->msg_size_);
@@ -762,13 +810,11 @@ void sc_osc_handler::tcp_connection::handle_message() {
     async_read_msg_size();
 }
 
+void sc_osc_handler::start_tcp_accept() {
+    auto new_connection = tcp_connection::create(tcp_acceptor_.get_executor());
 
-void sc_osc_handler::start_tcp_accept(void) {
-    tcp_connection::pointer new_connection = tcp_connection::create(tcp_acceptor_.get_executor());
-
-    tcp_acceptor_.async_accept(
-        new_connection->socket(),
-        boost::bind(&sc_osc_handler::handle_tcp_accept, this, new_connection, boost::asio::placeholders::error));
+    tcp_acceptor_.async_accept(new_connection->socket(),
+                               std::bind(&sc_osc_handler::handle_tcp_accept, this, new_connection, _1));
 }
 
 void sc_osc_handler::handle_tcp_accept(tcp_connection::pointer new_connection, const boost::system::error_code& error) {
@@ -777,7 +823,6 @@ void sc_osc_handler::handle_tcp_accept(tcp_connection::pointer new_connection, c
 
     start_tcp_accept();
 }
-
 
 void sc_osc_handler::handle_packet_async(const char* data, size_t length, endpoint_ptr const& endpoint) {
     received_packet* p = received_packet::alloc_packet(data, length, endpoint);
@@ -792,9 +837,9 @@ void sc_osc_handler::handle_packet_async(const char* data, size_t length, endpoi
 
             const char* address = message.AddressPattern();
             if (strcmp(address, "/status") != 0) // we ignore /status messages
-                cout << "received osc message " << message << endl;
+                std::cout << "received osc message " << message << std::endl;
         } else
-            cout << "received osc bundle " << packet << endl;
+            std::cout << "received osc bundle " << packet << std::endl;
     }
 
     instance->add_sync_callback(p);
@@ -809,7 +854,6 @@ time_tag sc_osc_handler::handle_bundle_nrt(const char* data, size_t length) {
     handle_bundle<false>(bundle, nullptr);
     return bundle.TimeTag();
 }
-
 
 sc_osc_handler::received_packet* sc_osc_handler::received_packet::alloc_packet(const char* data, size_t length,
                                                                                endpoint_ptr const& remote_endpoint) {
@@ -828,7 +872,7 @@ sc_osc_handler::received_packet* sc_osc_handler::received_packet::alloc_packet(c
     return p;
 }
 
-void sc_osc_handler::received_packet::run(void) { instance->handle_packet(data, length, endpoint_); }
+void sc_osc_handler::received_packet::run() { instance->handle_packet(data, length, endpoint_); }
 
 void sc_osc_handler::handle_packet(const char* data, std::size_t length, endpoint_ptr const& endpoint) {
     ReceivedPacket packet(data, length);
@@ -879,9 +923,7 @@ void sc_osc_handler::handle_message(ReceivedMessage const& message, size_t msg_s
             handle_message_int_address<realtime>(message, msg_size, endpoint);
         else
             handle_message_sym_address<realtime>(message, msg_size, endpoint);
-    } catch (std::exception const& e) {
-        log_printf("exception in handle_message: %s\n", e.what());
-    }
+    } catch (std::exception const& e) { log_printf("exception in handle_message: %s\n", e.what()); }
 }
 
 namespace {
@@ -899,70 +941,88 @@ int first_arg_as_int(ReceivedMessage const& message) {
     return val;
 }
 
-template <bool realtime> void handle_quit(endpoint_ptr endpoint) {
+template <bool realtime> void handle_quit(endpoint_ptr const& endpoint) {
+    if (instance->quit_received) {
+        log_printf("/quit: already received\n");
+        cmd_dispatcher<realtime>::fire_io_callback([=]() { send_fail_message(endpoint, "/quit", "already received"); });
+        return;
+    }
+
     instance->quit_received = true;
+
     cmd_dispatcher<realtime>::fire_io_callback([=]() {
         instance->prepare_to_terminate();
-        if (endpoint)
-            send_done_message(endpoint, "/quit");
+        send_done_message(endpoint, "/quit");
         instance->terminate();
     });
 }
 
 template <bool realtime> void handle_notify(ReceivedMessage const& message, endpoint_ptr const& endpoint) {
-    int enable = first_arg_as_int(message);
+    osc::int32 enable = 0;
+    osc::int32 id = -1;
+    osc::ReceivedMessageArgumentStream args = message.ArgumentStream();
+    args >> enable;
+    if (!args.Eos())
+        args >> id;
 
-    cmd_dispatcher<realtime>::fire_io_callback([=, endpoint = endpoint_ptr(endpoint)]() {
-        int observer = 0;
-
+    // IMPORTANT: observers must only be accessed on the IO thread!
+    cmd_dispatcher<realtime>::fire_io_callback([=]() {
         if (enable) {
-            observer = instance->add_observer(endpoint);
-
-            if (observer < 0)
-                send_fail_message(endpoint, "/notify",
-                                  sc_notify_observers::error_string((sc_notify_observers::error_code)observer));
+            const auto [error, client_id] = instance->add_observer(endpoint, id);
+            if (error == sc_notify_observers::no_error) {
+                send_done_message(endpoint, "/notify", (osc::int32)client_id,
+                                  (osc::int32)instance->max_num_observers());
+            } else {
+                auto msg = sc_notify_observers::error_string(error);
+                if (error == sc_notify_observers::already_registered)
+                    // matches the behavior of scsynth
+                    send_fail_message(endpoint, "/notify", msg, id);
+                else
+                    send_fail_message(endpoint, "/notify", msg);
+                log_printf("/notify: %s\n", msg);
+            }
         } else {
-            observer = instance->remove_observer(endpoint);
-            if (observer < 0)
-                send_fail_message(endpoint, "/notify",
-                                  sc_notify_observers::error_string((sc_notify_observers::error_code)observer));
+            const auto error = instance->remove_observer(endpoint);
+            if (error == sc_notify_observers::no_error) {
+                send_done_message(endpoint, "/notify");
+            } else {
+                auto msg = sc_notify_observers::error_string(error);
+                send_fail_message(endpoint, "/notify", msg);
+                log_printf("/notify: %s\n", msg);
+            }
         }
-
-        if (observer >= 0)
-            send_done_message(endpoint, "/notify", observer);
     });
 }
 
 template <> void handle_notify<false>(ReceivedMessage const& message, endpoint_ptr const& endpoint) {}
 
-template <bool realtime> void handle_status(endpoint_ptr const& endpoint_ref) {
-    cmd_dispatcher<realtime>::fire_io_callback([=, endpoint = endpoint_ptr(endpoint_ref)]() {
-        if (unlikely(instance->quit_received)) // we don't reply once we are about to quit
-            return;
+template <bool realtime> void handle_status(endpoint_ptr const& endpoint) {
+    if (unlikely(instance->quit_received)) // we don't reply once we are about to quit
+        return;
 
-        char buffer[1024];
-        typedef osc::int32 i32;
+    std::array<char, 1024> buffer;
+    using i32 = osc::int32;
 
-        float peak_load, average_load;
-        instance->cpu_load(peak_load, average_load);
+    float peak_load, average_load;
+    instance->cpu_load(peak_load, average_load);
 
-        osc::OutboundPacketStream p(buffer, 1024);
-        p << osc::BeginMessage("/status.reply") << (i32)1 /* unused */
-          << (i32)sc_factory->ugen_count() /* ugens */
-          << (i32)instance->synth_count() /* synths */
-          << (i32)instance->group_count() /* groups */
-          << (i32)instance->definition_count() /* synthdefs */
-          << average_load /* average cpu % */
-          << peak_load /* peak cpu % */
-          << instance->get_samplerate() /* nominal samplerate */
-          << instance->smooth_samplerate /* actual samplerate */
-          << osc::EndMessage;
+    osc::OutboundPacketStream p(buffer.data(), buffer.size());
+    p << osc::BeginMessage("/status.reply") << (i32)1 /* unused */
+      << (i32)sc_factory->ugen_count() /* ugens */
+      << (i32)instance->synth_count() /* synths */
+      << (i32)instance->group_count() /* groups */
+      << (i32)instance->definition_count() /* synthdefs */
+      << average_load /* average cpu % */
+      << peak_load /* peak cpu % */
+      << instance->get_samplerate() /* nominal samplerate */
+      << instance->smooth_samplerate /* actual samplerate */
+      << osc::EndMessage;
 
-        endpoint->send(p.Data(), p.Size());
-    });
+    movable_array message(p.Data(), p.Size());
+    cmd_dispatcher<realtime>::fire_message(endpoint, std::move(message));
 }
 
-template <> void handle_status<false>(endpoint_ptr const& endpoint_ref) {}
+template <> void handle_status<false>(endpoint_ptr const& endpoint) {}
 
 void handle_dumpOSC(ReceivedMessage const& message) {
     int val = first_arg_as_int(message);
@@ -975,11 +1035,11 @@ template <bool realtime> void handle_sync(ReceivedMessage const& message, endpoi
     int id = first_arg_as_int(message);
 
     // ping pong: we go through the nrt->rt channel to ensure that earlier messages have been completely dispatched
-    cmd_dispatcher<realtime>::fire_system_callback([=, endpoint = endpoint_ptr(endpoint)]() {
-        cmd_dispatcher<realtime>::fire_rt_callback([=, endpoint = endpoint_ptr(endpoint)]() {
-            cmd_dispatcher<realtime>::fire_io_callback([=, endpoint = endpoint_ptr(endpoint)]() {
-                char buffer[128];
-                osc::OutboundPacketStream p(buffer, 128);
+    cmd_dispatcher<realtime>::fire_system_callback([=]() {
+        cmd_dispatcher<realtime>::fire_rt_callback([=]() {
+            cmd_dispatcher<realtime>::fire_io_callback([=]() {
+                std::array<char, 128> buffer;
+                osc::OutboundPacketStream p(buffer.data(), buffer.size());
                 p << osc::BeginMessage("/synced") << id << osc::EndMessage;
 
                 endpoint->send(p.Data(), p.Size());
@@ -990,7 +1050,7 @@ template <bool realtime> void handle_sync(ReceivedMessage const& message, endpoi
 
 template <> void handle_sync<false>(ReceivedMessage const& message, endpoint_ptr const& endpoint) {}
 
-void handle_clearSched(void) { instance->clear_scheduled_bundles(); }
+void handle_clearSched() { instance->clear_scheduled_bundles(); }
 
 void handle_error(ReceivedMessage const& message) {
     int val = first_arg_as_int(message);
@@ -998,22 +1058,45 @@ void handle_error(ReceivedMessage const& message) {
     instance->set_error_posting(val); /* thread-safe */
 }
 
-template <bool realtime> void handle_version(endpoint_ptr const& endpoint_ref) {
-    cmd_dispatcher<realtime>::fire_io_callback([=, endpoint = endpoint_ptr(endpoint_ref)]() {
-        if (unlikely(instance->quit_received))
-            return;
+template <bool realtime> void handle_version(endpoint_ptr const& endpoint) {
+    if (unlikely(instance->quit_received))
+        return;
 
-        char buffer[4096];
-        typedef osc::int32 i32;
+    cmd_dispatcher<realtime>::fire_io_callback([=]() {
+        std::array<char, 1024> buffer;
+        using i32 = osc::int32;
 
-        osc::OutboundPacketStream p(buffer, 4096);
+        osc::OutboundPacketStream p(buffer.data(), buffer.size());
         p << osc::BeginMessage("/version.reply") << "supernova" << (i32)SC_VersionMajor << (i32)SC_VersionMinor
           << SC_VersionPostfix << SC_BranchOrTag << SC_CommitHash << osc::EndMessage;
+
         endpoint->send(p.Data(), p.Size());
     });
 }
 
-template <> void handle_version<false>(endpoint_ptr const& endpoint_ref) {}
+template <> void handle_version<false>(endpoint_ptr const& endpoint) {}
+
+template <bool realtime> void handle_rtMemoryStatus(endpoint_ptr const& endpoint) {
+    if (unlikely(instance->quit_received))
+        return;
+
+    std::array<char, 128> buffer;
+    using i32 = osc::int32;
+
+    const i32 free_memory = rt_pool.get_pool_size() - rt_pool.get_used_size();
+    // Our version of TLSF does not provide an API function to query the largest free block.
+    // TODO: fix this once we switch to a more recent implementation, e.g. Matt Conte's TLSF v3.1.
+    const i32 largest_free_block = 0;
+
+    osc::OutboundPacketStream p(buffer.data(), buffer.size());
+    p << osc::BeginMessage("/rtMemoryStatus.reply") << free_memory << largest_free_block << osc::EndMessage;
+
+    movable_array message(p.Data(), p.Size());
+
+    cmd_dispatcher<realtime>::fire_message(endpoint, std::move(message));
+}
+
+template <> void handle_rtMemoryStatus<false>(endpoint_ptr const& endpoint) {}
 
 void handle_unhandled_message(ReceivedMessage const& msg) {
     log_printf("unhandled message: %s\n", msg.AddressPattern());
@@ -1048,7 +1131,7 @@ sc_synth* add_synth(const char* name, int node_id, int action, int target_id) {
     if (target == nullptr)
         return nullptr;
 
-    node_position_constraint pos = make_pair(target, node_position(action));
+    node_position_constraint pos(target, node_position(action));
     if (!node_position_sanity_check(pos))
         return nullptr;
 
@@ -1117,7 +1200,7 @@ void set_control_array(server_node* node, control_id_type control, osc::Received
                     break;
 
                 default:
-                    throw runtime_error("invalid name for control mapping");
+                    throw std::runtime_error("invalid name for control mapping");
                 }
             } else {
                 float value = extract_float_argument(it++);
@@ -1127,7 +1210,7 @@ void set_control_array(server_node* node, control_id_type control, osc::Received
     }
 
     if (!it->IsArrayEnd())
-        throw runtime_error("missing array end tag");
+        throw std::runtime_error("missing array end tag");
     ++it; // skip array end
 }
 
@@ -1154,7 +1237,7 @@ void set_control(server_node* node, ControlSpecifier const& control, osc::Receiv
             break;
 
         default:
-            throw runtime_error("invalid name for control mapping");
+            throw std::runtime_error("invalid name for control mapping");
         }
 
     } else {
@@ -1177,7 +1260,7 @@ void set_control(server_node* node, osc::ReceivedMessageArgumentIterator& it,
         ++it;
         set_control(node, str, it);
     } else
-        throw runtime_error("invalid argument");
+        throw std::runtime_error("invalid argument");
 }
 
 void handle_s_new(ReceivedMessage const& msg) {
@@ -1213,9 +1296,7 @@ void handle_s_new(ReceivedMessage const& msg) {
     try {
         while (args != end)
             set_control(synth, args, end);
-    } catch (std::exception& e) {
-        log_printf("exception in /s_new: %s\n", e.what());
-    }
+    } catch (std::exception& e) { log_printf("exception in /s_new: %s\n", e.what()); }
 }
 
 
@@ -1236,7 +1317,7 @@ void handle_g_new(ReceivedMessage const& msg) {
         if (!target)
             continue;
 
-        node_position_constraint pos = make_pair(target, node_position(action));
+        node_position_constraint pos(target, node_position(action));
         if (!node_position_sanity_check(pos))
             continue;
 
@@ -1311,38 +1392,37 @@ void g_query_tree_fill_node(osc::OutboundPacketStream& p, bool flag, server_node
     }
 }
 
-template <bool realtime> void g_query_tree(int node_id, bool flag, endpoint_ptr endpoint) {
+template <bool realtime> void g_query_tree(int node_id, bool include_synth_controls, endpoint_ptr const& endpoint) {
     server_node* node = find_node(node_id);
     if (!node || node->is_synth())
         return;
 
     abstract_group* group = static_cast<abstract_group*>(node);
 
-    size_t max_msg_size = 1 << 16;
-    for (;;) {
-        try {
-            if (max_msg_size > 1 << 22)
-                return;
+    // The buffer is large enough to hold the max. UDP packet size, see big_scpacket.
+    // Eventually, we need to come up with a better replacement for /g_queryTree
+    // that is not restricted by the UDP packet size limit.
+    std::array<char, max_udp_payload_size> buffer;
 
-            sized_array<char, rt_pool_allocator<char>> data(max_msg_size);
+    try {
+        osc::OutboundPacketStream p(buffer.data(), buffer.size());
+        p << osc::BeginMessage("/g_queryTree.reply") << (include_synth_controls ? 1 : 0) << node_id
+          << osc::int32(group->child_count());
 
-            osc::OutboundPacketStream p(data.c_array(), max_msg_size);
-            p << osc::BeginMessage("/g_queryTree.reply") << (flag ? 1 : 0) << node_id
-              << osc::int32(group->child_count());
+        group->apply_on_children(
+            [&](server_node const& node) { g_query_tree_fill_node(p, include_synth_controls, node); });
 
-            group->apply_on_children([&](server_node const& node) { g_query_tree_fill_node(p, flag, node); });
-            p << osc::EndMessage;
+        p << osc::EndMessage;
 
-            movable_array<char> message(p.Size(), data.c_array());
-            cmd_dispatcher<realtime>::fire_message(endpoint, std::move(message));
-            return;
-        } catch (...) {
-            max_msg_size *= 2; /* if we run out of memory, retry with doubled memory resources */
-        }
+        movable_array<char> message(p.Data(), p.Size());
+        cmd_dispatcher<realtime>::fire_message(endpoint, std::move(message));
+    } catch (osc::Exception const& e) {
+        log_printf("ERROR: could not send /g_queryTree reply: message exceeds size limit of %d bytes.\n",
+                   (int)buffer.size());
     }
 }
 
-template <bool realtime> void handle_g_queryTree(ReceivedMessage const& msg, endpoint_ptr endpoint) {
+template <bool realtime> void handle_g_queryTree(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
 
     while (!args.Eos()) {
@@ -1350,9 +1430,7 @@ template <bool realtime> void handle_g_queryTree(ReceivedMessage const& msg, end
             osc::int32 id, flag;
             args >> id >> flag;
             g_query_tree<realtime>(id, flag, endpoint);
-        } catch (std::exception& e) {
-            log_printf("exception in handle_g_queryTree: %s\n", e.what());
-        }
+        } catch (std::exception& e) { log_printf("exception in handle_g_queryTree: %s\n", e.what()); }
     }
 }
 
@@ -1375,7 +1453,7 @@ void dump_controls(rt_string_stream& stream, abstract_synth const& synth, int in
 
         if (name_of_slot) {
             if (eol_pending) {
-                stream << endl;
+                stream << std::endl;
                 eol_pending = false;
             }
 
@@ -1392,16 +1470,15 @@ void dump_controls(rt_string_stream& stream, abstract_synth const& synth, int in
             stream << synth.get(control_index);
     }
     if (eol_pending)
-        stream << endl;
+        stream << std::endl;
 }
 
 void g_dump_node(rt_string_stream& stream, server_node& node, bool flag, int level) {
-    using namespace std;
     fill_spaces(stream, level);
 
     if (node.is_synth()) {
         abstract_synth const& synth = static_cast<abstract_synth const&>(node);
-        stream << synth.id() << " " << synth.definition_name() << endl;
+        stream << synth.id() << " " << synth.definition_name() << std::endl;
 
         if (flag)
             dump_controls(stream, synth, level + 1);
@@ -1414,7 +1491,7 @@ void g_dump_node(rt_string_stream& stream, server_node& node, bool flag, int lev
             stream << " parallel group";
         else
             stream << " group";
-        stream << endl;
+        stream << std::endl;
 
         group.apply_on_children([&](server_node& node) { g_dump_node(stream, node, flag, level + 1); });
     }
@@ -1430,7 +1507,9 @@ void g_dump_tree(int id, bool flag) {
     stream << "NODE TREE Group " << id << std::endl;
 
     g_dump_node(stream, *node, flag, 1);
-    log(stream.str().c_str(), stream.str().size());
+    stream << "END NODE TREE Group " << id << std::endl;
+    auto msg = stream.str();
+    log(msg.c_str(), msg.size());
 }
 
 void handle_g_dumpTree(ReceivedMessage const& msg) {
@@ -1441,9 +1520,7 @@ void handle_g_dumpTree(ReceivedMessage const& msg) {
             osc::int32 id, flag;
             args >> id >> flag;
             g_dump_tree(id, flag);
-        } catch (std::exception& e) {
-            log_printf("exception in /g_dumpTree: %s\n", e.what());
-        }
+        } catch (std::exception& e) { log_printf("exception in /g_dumpTree: %s\n", e.what()); }
     }
 }
 
@@ -1460,9 +1537,7 @@ void handle_n_free(ReceivedMessage const& msg) {
                 continue;
 
             instance->free_node(node);
-        } catch (std::exception& e) {
-            log_printf("exception in /n_free: %s\n", e.what());
-        }
+        } catch (std::exception& e) { log_printf("exception in /n_free: %s\n", e.what()); }
     }
 }
 
@@ -1483,9 +1558,7 @@ void handle_n_free(ReceivedMessage const& msg) {
         try {                                                                                                          \
             while (it != msg.ArgumentsEnd())                                                                           \
                 function(node, it);                                                                                    \
-        } catch (std::exception & e) {                                                                                 \
-            log_printf("Exception during /n_" #cmd "handler: %s\n", e.what());                                         \
-        }                                                                                                              \
+        } catch (std::exception & e) { log_printf("Exception during /n_" #cmd "handler: %s\n", e.what()); }            \
     }
 
 void set_control(server_node* node, osc::ReceivedMessageArgumentIterator& it) {
@@ -1498,7 +1571,7 @@ void set_control(server_node* node, osc::ReceivedMessageArgumentIterator& it) {
         ++it;
         set_control(node, str, it);
     } else
-        throw runtime_error("invalid argument");
+        throw std::runtime_error("invalid argument");
 }
 
 
@@ -1523,9 +1596,9 @@ void set_control_n(server_node* node, osc::ReceivedMessageArgumentIterator& it) 
         for (int i = 0; i != count; ++i)
             values[i] = extract_float_argument(it++);
 
-        node->set_control_array(str, count, values.c_array());
+        node->set_control_array(str, count, values.data());
     } else
-        throw runtime_error("invalid argument");
+        throw std::runtime_error("invalid argument");
 }
 
 HANDLE_N_DECORATOR(setn, set_control_n)
@@ -1551,9 +1624,9 @@ void fill_control(server_node* node, osc::ReceivedMessageArgumentIterator& it) {
         for (int i = 0; i != count; ++i)
             values[i] = value;
 
-        node->set_control_array(str, count, values.c_array());
+        node->set_control_array(str, count, values.data());
     } else
-        throw runtime_error("invalid argument");
+        throw std::runtime_error("invalid argument");
 }
 
 HANDLE_N_DECORATOR(fill, fill_control)
@@ -1594,7 +1667,7 @@ template <bool IsAudio> void map_control(server_node* node, osc::ReceivedMessage
 
         apply_control_bus_mapping<IsAudio>(*node, control_name, control_bus_index);
     } else
-        throw runtime_error("invalid argument");
+        throw std::runtime_error("invalid argument");
 }
 
 template <bool IsAudio> void mapn_control(server_node* node, osc::ReceivedMessageArgumentIterator& it) {
@@ -1617,7 +1690,7 @@ template <bool IsAudio> void mapn_control(server_node* node, osc::ReceivedMessag
 
         apply_control_busn_mapping<IsAudio>(*node, control_name, bus_index, count);
     } else
-        throw runtime_error("invalid argument");
+        throw std::runtime_error("invalid argument");
 }
 
 
@@ -1669,7 +1742,7 @@ template <nova::node_position Position> void handle_g_head_or_tail(ReceivedMessa
     instance->request_dsp_queue_update();
 }
 
-template <bool realtime> void handle_n_query(ReceivedMessage const& msg, endpoint_ptr endpoint) {
+template <bool realtime> void handle_n_query(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
 
     while (!args.Eos()) {
@@ -1680,12 +1753,12 @@ template <bool realtime> void handle_n_query(ReceivedMessage const& msg, endpoin
         if (!node)
             continue;
 
-        char buffer[128]; // 128 byte should be enough
-        osc::OutboundPacketStream p(buffer, 128);
+        std::array<char, 128> buffer; // 128 byte should be enough
+        osc::OutboundPacketStream p(buffer.data(), buffer.size());
         p << osc::BeginMessage("/n_info");
         fill_notification(node, p);
 
-        movable_array<char> message(p.Size(), p.Data());
+        movable_array<char> message(p.Data(), p.Size());
         cmd_dispatcher<realtime>::fire_message(endpoint, std::move(message));
     }
 }
@@ -1723,7 +1796,7 @@ void handle_n_order(ReceivedMessage const& msg) {
         /** TODO: this can be optimized if node_parent == target_parent */
         node_parent->remove_child(node);
         if (action == before || action == after)
-            target_parent->add_child(node, make_pair(target, node_position(action)));
+            target_parent->add_child(node, std::make_pair(target, node_position(action)));
         else
             target_parent->add_child(node, node_position(action));
 
@@ -1808,7 +1881,7 @@ int32_t get_control_index(sc_synth* s, osc::ReceivedMessageArgumentIterator& it,
     return control;
 }
 
-template <bool realtime> void handle_s_get(ReceivedMessage const& msg, size_t msg_size, endpoint_ptr endpoint) {
+template <bool realtime> void handle_s_get(ReceivedMessage const& msg, size_t msg_size, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentIterator it = msg.ArgumentsBegin();
 
     if (!it->IsInt32())
@@ -1825,9 +1898,9 @@ template <bool realtime> void handle_s_get(ReceivedMessage const& msg, size_t ms
 
     size_t alloc_size = msg_size + sizeof(float) * (msg.ArgumentCount() - 1) + 128;
 
-    sized_array<char, rt_pool_allocator<char>> return_message(alloc_size);
+    sized_array<char, rt_pool_allocator<char>> buffer(alloc_size);
 
-    osc::OutboundPacketStream p(return_message.c_array(), alloc_size);
+    osc::OutboundPacketStream p(buffer.data(), buffer.size());
     p << osc::BeginMessage("/n_set") << node_id;
 
     while (it != msg.ArgumentsEnd()) {
@@ -1836,7 +1909,7 @@ template <bool realtime> void handle_s_get(ReceivedMessage const& msg, size_t ms
     }
     p << osc::EndMessage;
 
-    movable_array<char> message(p.Size(), return_message.c_array());
+    movable_array<char> message(p.Data(), p.Size());
     cmd_dispatcher<realtime>::fire_message(endpoint, std::move(message));
 }
 
@@ -1868,9 +1941,9 @@ template <bool realtime> void handle_s_getn(ReceivedMessage const& msg, size_t m
 
     size_t alloc_size = msg_size + sizeof(float) * (argument_count) + 128;
 
-    sized_array<char, rt_pool_allocator<char>> return_message(alloc_size);
+    sized_array<char, rt_pool_allocator<char>> buffer(alloc_size);
 
-    osc::OutboundPacketStream p(return_message.c_array(), alloc_size);
+    osc::OutboundPacketStream p(buffer.data(), buffer.size());
     p << osc::BeginMessage("/n_setn") << node_id;
 
     while (it != msg.ArgumentsEnd()) {
@@ -1891,7 +1964,7 @@ template <bool realtime> void handle_s_getn(ReceivedMessage const& msg, size_t m
     }
     p << osc::EndMessage;
 
-    movable_array<char> message(p.Size(), return_message.c_array());
+    movable_array<char> message(p.Data(), p.Size());
     cmd_dispatcher<realtime>::fire_message(endpoint, std::move(message));
 }
 
@@ -1908,7 +1981,7 @@ struct completion_message {
     }
 
     /** default constructor creates uninitialized object */
-    completion_message(void): size_(0) {}
+    completion_message(): size_(0) {}
 
     completion_message(completion_message const& rhs) = delete;
     completion_message operator=(completion_message const& rhs) = delete;
@@ -1922,7 +1995,7 @@ struct completion_message {
         return *this;
     }
 
-    ~completion_message(void) {
+    ~completion_message() {
         if (size_)
             system_callback::deallocate(data_);
     }
@@ -1957,8 +2030,7 @@ completion_message extract_completion_message(osc::ReceivedMessageArgumentStream
     if (!args.Eos()) {
         try {
             args >> blob;
-        } catch (osc::WrongArgumentTypeException& e) {
-        }
+        } catch (osc::WrongArgumentTypeException& e) {}
     }
 
     return completion_message(blob.size, blob.data);
@@ -1975,86 +2047,106 @@ completion_message extract_completion_message(osc::ReceivedMessageArgumentIterat
 }
 
 // must be called from rt thread
-void handle_completion_message(completion_message&& message, endpoint_ptr endpoint) {
+void handle_completion_message(completion_message&& message, endpoint_ptr const& endpoint) {
     completion_message msg(std::forward<completion_message>(message));
     msg.handle(endpoint);
 }
 
 
-template <bool realtime> void handle_b_alloc(ReceivedMessage const& msg, endpoint_ptr endpoint) {
-    osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
+template <bool realtime> void handle_b_alloc(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
+    osc::ReceivedMessageArgumentIterator it = msg.ArgumentsBegin();
+    osc::ReceivedMessageArgumentIterator end = msg.ArgumentsEnd();
 
-    osc::int32 bufferIndex, frames, channels;
+    /* required args */
+    osc::int32 bufnum = it->AsInt32();
+    ++it;
+    osc::int32 frames = it->AsInt32();
+    ++it;
 
-    args >> bufferIndex >> frames;
+    /* optional args */
+    osc::int32 channels = 1;
+    if (it != end) {
+        channels = it->AsInt32();
+        ++it;
+    }
 
-    if (!args.Eos())
-        args >> channels;
-    else
-        channels = 1;
+    completion_message message;
+    if (it != end)
+        message = extract_completion_message(it);
 
-    completion_message message = extract_completion_message(args);
+    float samplerate;
+    if (it != end) {
+        samplerate = extract_float_argument(it);
+        if (samplerate <= 0.0)
+            samplerate = sc_factory->world.mSampleRate;
+    } else
+        samplerate = sc_factory->world.mSampleRate;
 
     cmd_dispatcher<realtime>::fire_system_callback([=, message = std::move(message)]() mutable {
-        sc_ugen_factory::buffer_lock_t buffer_lock(sc_factory->buffer_guard(bufferIndex));
         try {
-            sample* free_buf = sc_factory->get_nrt_mirror_buffer(bufferIndex);
-            sc_factory->allocate_buffer(bufferIndex, frames, channels);
+            SndBuf* nrt_buf = sc_factory->get_nrt_buffer(bufnum);
+            assert(nrt_buf != nullptr);
+            sample* free_buf = nrt_buf->data; // cache old data!
+
+            sc_factory->allocate_buffer(bufnum, frames, channels, samplerate);
 
             cmd_dispatcher<realtime>::fire_rt_callback([=, message = std::move(message)]() mutable {
-                sc_factory->buffer_sync(bufferIndex);
+                sc_factory->buffer_sync(bufnum);
+
                 handle_completion_message(std::move(message), endpoint);
 
                 cmd_dispatcher<realtime>::fire_io_callback([=] {
                     free_aligned(free_buf);
-                    send_done_message(endpoint, "/b_alloc", bufferIndex);
+                    send_done_message(endpoint, "/b_alloc", bufnum);
                 });
             });
         } catch (std::exception const& error) {
-            report_failure(endpoint, error, "/b_alloc", bufferIndex);
+            report_failure(endpoint, error, "/b_alloc", bufnum);
             cmd_dispatcher<realtime>::free_in_rt_thread(std::move(message));
         }
     });
 }
 
 
-template <bool realtime> void handle_b_free(ReceivedMessage const& msg, endpoint_ptr endpoint) {
+template <bool realtime> void handle_b_free(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
 
-    osc::int32 index;
-    args >> index;
+    osc::int32 bufnum;
+    args >> bufnum;
 
     completion_message message = extract_completion_message(args);
 
     cmd_dispatcher<realtime>::fire_system_callback([=, message = std::move(message)]() mutable {
-        sc_ugen_factory::buffer_lock_t buffer_lock(sc_factory->buffer_guard(index));
-        sample* free_buf = sc_factory->get_nrt_mirror_buffer(index);
-        sc_factory->free_buffer(index);
+        sample* free_buf = sc_factory->get_nrt_buffer(bufnum)->data;
+
+        sc_factory->buffer_free(bufnum);
 
         cmd_dispatcher<realtime>::fire_rt_callback([=, message = std::move(message)]() mutable {
-            sc_factory->buffer_sync(index);
+            sc_factory->buffer_sync(bufnum);
 
             handle_completion_message(std::move(message), endpoint);
 
             cmd_dispatcher<realtime>::fire_io_callback([=] {
                 free_aligned(free_buf);
-                send_done_message(endpoint, "/b_free", index);
+                send_done_message(endpoint, "/b_free", bufnum);
             });
         });
     });
 }
 
 
-template <bool realtime> void handle_b_allocRead(ReceivedMessage const& msg, endpoint_ptr endpoint) {
+template <bool realtime> void handle_b_allocRead(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
 
-    osc::int32 bufferIndex;
-    const char* filenameString;
+    /* required args */
+    osc::int32 bufnum;
+    const char* filename_str;
 
+    args >> bufnum >> filename_str;
+
+    /* optional args */
     osc::int32 start = 0;
-    osc::int32 frames = 0;
-
-    args >> bufferIndex >> filenameString;
+    osc::int32 frames = 0; // read until the end
 
     if (!args.Eos())
         args >> start;
@@ -2063,55 +2155,68 @@ template <bool realtime> void handle_b_allocRead(ReceivedMessage const& msg, end
         args >> frames;
 
     completion_message message = extract_completion_message(args);
-    movable_string filename(filenameString);
+    movable_string filename(filename_str);
 
     cmd_dispatcher<realtime>::fire_system_callback(
         [=, filename = std::move(filename), message = std::move(message)]() mutable {
-            sc_ugen_factory::buffer_lock_t buffer_lock(sc_factory->buffer_guard(bufferIndex));
-            sample* free_buf = sc_factory->get_nrt_mirror_buffer(bufferIndex);
+            sample* free_buf = sc_factory->get_nrt_buffer(bufnum)->data;
+
             try {
-                sc_factory->buffer_read_alloc(bufferIndex, filename.c_str(), start, frames);
+                sc_factory->buffer_alloc_read(bufnum, filename.c_str(), start, frames);
 
                 cmd_dispatcher<realtime>::fire_rt_callback(
                     [=, filename = std::move(filename), message = std::move(message)]() mutable {
-                        sc_factory->buffer_sync(bufferIndex);
+                        sc_factory->buffer_sync(bufnum);
 
                         handle_completion_message(std::move(message), endpoint);
+
                         consume(std::move(filename));
 
                         cmd_dispatcher<realtime>::fire_io_callback([=] {
                             free_aligned(free_buf);
-                            send_done_message(endpoint, "/b_allocRead", bufferIndex);
+                            send_done_message(endpoint, "/b_allocRead", bufnum);
                         });
                     });
 
             } catch (std::exception const& error) {
                 cmd_dispatcher<realtime>::free_in_rt_thread(std::move(message), std::move(filename));
-                report_failure(endpoint, error, "/b_allocRead", bufferIndex);
+                report_failure(endpoint, error, "/b_allocRead", bufnum);
             }
         });
 }
 
 
-template <bool realtime> void handle_b_allocReadChannel(ReceivedMessage const& msg, endpoint_ptr endpoint) {
+template <bool realtime> void handle_b_allocReadChannel(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentIterator arg = msg.ArgumentsBegin();
+    osc::ReceivedMessageArgumentIterator end = msg.ArgumentsEnd();
 
+    /* required args */
     osc::int32 bufnum = arg->AsInt32();
     arg++;
-    const char* filenameString = arg->AsString();
+    const char* filename_str = arg->AsString();
     arg++;
 
-    osc::int32 start = arg->AsInt32();
-    arg++;
-    size_t frames = arg->AsInt32();
-    arg++;
+    /* optional args */
+    osc::int32 start = 0;
+    if (arg != end) {
+        start = arg->AsInt32();
+        arg++;
+    }
+    osc::int32 frames = 0; // read until the end
+    if (arg != end) {
+        frames = arg->AsInt32();
+        arg++;
+    }
 
-    size_t channel_args = msg.ArgumentCount() - 4; /* we already consumed 4 elements */
+    size_t channel_args = 0;
+    if (arg != end) {
+        channel_args = msg.ArgumentCount() - 4; /* we already consumed 4 elements */
+    }
 
     size_t channel_count = 0;
     sized_array<uint, rt_pool_allocator<uint>> channels(channel_args);
 
-    // Any remaining Int arguments are channels, followed by an optional
+    // Any remaining int arguments are channels, followed by an optional
     // completion message.
     for (uint i = 0; i < channel_args; ++i) {
         if (arg->IsInt32()) {
@@ -2124,14 +2229,13 @@ template <bool realtime> void handle_b_allocReadChannel(ReceivedMessage const& m
     /* we reached the message blob */
     completion_message message = extract_completion_message(arg);
 
-    movable_array<uint32_t> channel_mapping(channel_count, channels.c_array());
-    movable_string filename(filenameString);
+    movable_array<uint32_t> channel_mapping(channels.data(), channel_count);
+    movable_string filename(filename_str);
 
     cmd_dispatcher<realtime>::fire_system_callback([=, message = std::move(message),
                                                     channel_mapping = std::move(channel_mapping),
                                                     filename = std::move(filename)]() mutable {
-        sc_ugen_factory::buffer_lock_t buffer_lock(sc_factory->buffer_guard(bufnum));
-        sample* free_buf = sc_factory->get_nrt_mirror_buffer(bufnum);
+        sample* free_buf = sc_factory->get_nrt_buffer(bufnum)->data;
 
         try {
             sc_factory->buffer_alloc_read_channels(bufnum, filename.c_str(), start, frames, channel_mapping.size(),
@@ -2141,9 +2245,11 @@ template <bool realtime> void handle_b_allocReadChannel(ReceivedMessage const& m
                                                         channel_mapping = std::move(channel_mapping),
                                                         filename = std::move(filename)]() mutable {
                 sc_factory->buffer_sync(bufnum);
+
+                handle_completion_message(std::move(message), endpoint);
+
                 consume(std::move(channel_mapping));
                 consume(std::move(filename));
-                handle_completion_message(std::move(message), endpoint);
 
                 cmd_dispatcher<realtime>::fire_io_callback([=] {
                     free_aligned(free_buf);
@@ -2158,22 +2264,20 @@ template <bool realtime> void handle_b_allocReadChannel(ReceivedMessage const& m
     });
 }
 
-const char* b_write = "/b_write";
+template <bool realtime> void handle_b_write(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
+    static constexpr auto cmd_name = "/b_write";
 
-void fire_b_write_exception(void) { throw std::runtime_error("wrong arguments for /b_write"); }
-
-template <bool realtime> void handle_b_write(ReceivedMessage const& msg, endpoint_ptr endpoint) {
     osc::ReceivedMessageArgumentIterator arg = msg.ArgumentsBegin();
     osc::ReceivedMessageArgumentIterator end = msg.ArgumentsEnd();
 
     /* required args */
     osc::int32 bufnum = arg->AsInt32();
     arg++;
-    const char* filename = arg->AsString();
+    const char* filename_str = arg->AsString();
     arg++;
-    const char* header_format = arg->AsString();
+    const char* header_format_str = arg->AsString();
     arg++;
-    const char* sample_format = arg->AsString();
+    const char* sample_format_str = arg->AsString();
     arg++;
 
     /* optional args */
@@ -2185,7 +2289,7 @@ template <bool realtime> void handle_b_write(ReceivedMessage const& msg, endpoin
 
     if (arg != end) {
         if (!arg->IsInt32())
-            fire_b_write_exception();
+            fire_wrong_argument_exception(cmd_name);
         frames = arg->AsInt32Unchecked();
         arg++;
     } else
@@ -2193,7 +2297,7 @@ template <bool realtime> void handle_b_write(ReceivedMessage const& msg, endpoin
 
     if (arg != end) {
         if (!arg->IsInt32())
-            fire_b_write_exception();
+            fire_wrong_argument_exception(cmd_name);
         start = arg->AsInt32Unchecked();
         arg++;
     } else
@@ -2201,7 +2305,7 @@ template <bool realtime> void handle_b_write(ReceivedMessage const& msg, endpoin
 
     if (arg != end) {
         if (!arg->IsInt32())
-            fire_b_write_exception();
+            fire_wrong_argument_exception(cmd_name);
         leave_open = arg->AsInt32Unchecked();
         arg++;
     } else
@@ -2211,50 +2315,46 @@ template <bool realtime> void handle_b_write(ReceivedMessage const& msg, endpoin
         message = extract_completion_message(arg);
 
 fire_callback:
-    movable_string filenameString(filename);
-    movable_string headerString(header_format);
-    movable_string sampleString(sample_format);
+    movable_string filename(filename_str);
+    movable_string header_format(header_format_str);
+    movable_string sample_format(sample_format_str);
 
-    cmd_dispatcher<realtime>::fire_system_callback(
-        [=, message = std::move(message), filenameString = std::move(filenameString),
-         headerString = std::move(headerString), sampleString = std::move(sampleString)]() mutable {
-            sc_ugen_factory::buffer_lock_t buffer_lock(sc_factory->buffer_guard(bufnum));
-            try {
-                sc_factory->buffer_write(bufnum, filenameString.c_str(), headerString.c_str(), sampleString.c_str(),
-                                         start, frames, leave_open);
+    cmd_dispatcher<realtime>::fire_system_callback([=, message = std::move(message), filename = std::move(filename),
+                                                    header_format = std::move(header_format),
+                                                    sample_format = std::move(sample_format)]() mutable {
+        try {
+            sc_factory->buffer_write(bufnum, filename.c_str(), header_format.c_str(), sample_format.c_str(), start,
+                                     frames, leave_open);
 
-                cmd_dispatcher<realtime>::fire_rt_callback(
-                    [=, message = std::move(message), filenameString = std::move(filenameString),
-                     headerString = std::move(headerString), sampleString = std::move(sampleString)]() mutable {
-                        handle_completion_message(std::move(message), endpoint);
+            cmd_dispatcher<realtime>::fire_rt_callback([=, message = std::move(message), filename = std::move(filename),
+                                                        header_format = std::move(header_format),
+                                                        sample_format = std::move(sample_format)]() mutable {
+                handle_completion_message(std::move(message), endpoint);
 
-                        consume(std::move(filenameString));
-                        consume(std::move(headerString));
-                        consume(std::move(sampleString));
+                consume(std::move(filename));
+                consume(std::move(header_format));
+                consume(std::move(sample_format));
 
-                        cmd_dispatcher<realtime>::fire_done_message(endpoint, b_write, bufnum);
-                    });
-            } catch (std::exception const& error) {
-                report_failure(endpoint, error, b_write, bufnum);
-                cmd_dispatcher<realtime>::free_in_rt_thread(std::move(message), std::move(filenameString),
-                                                            std::move(headerString), std::move(sampleString));
-            }
-        });
+                cmd_dispatcher<realtime>::fire_done_message(endpoint, cmd_name, bufnum);
+            });
+        } catch (std::exception const& error) {
+            report_failure(endpoint, error, cmd_name, bufnum);
+            cmd_dispatcher<realtime>::free_in_rt_thread(std::move(message), std::move(filename),
+                                                        std::move(header_format), std::move(sample_format));
+        }
+    });
 }
 
+template <bool realtime> void handle_b_read(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
+    static constexpr auto cmd_name = "/b_read";
 
-const char* b_read = "/b_read";
-
-void fire_b_read_exception(void) { throw std::runtime_error("wrong arguments for /b_read"); }
-
-template <bool realtime> void handle_b_read(ReceivedMessage const& msg, endpoint_ptr endpoint) {
     osc::ReceivedMessageArgumentIterator arg = msg.ArgumentsBegin();
     osc::ReceivedMessageArgumentIterator end = msg.ArgumentsEnd();
 
     /* required args */
     osc::int32 bufnum = arg->AsInt32();
     arg++;
-    const char* filename = arg->AsString();
+    const char* filename_str = arg->AsString();
     arg++;
 
     /* optional args */
@@ -2267,7 +2367,7 @@ template <bool realtime> void handle_b_read(ReceivedMessage const& msg, endpoint
 
     if (arg != end) {
         if (!arg->IsInt32())
-            fire_b_read_exception();
+            fire_wrong_argument_exception(cmd_name);
         start_file = arg->AsInt32Unchecked();
         arg++;
     } else
@@ -2275,7 +2375,7 @@ template <bool realtime> void handle_b_read(ReceivedMessage const& msg, endpoint
 
     if (arg != end) {
         if (!arg->IsInt32())
-            fire_b_read_exception();
+            fire_wrong_argument_exception(cmd_name);
         frames = arg->AsInt32Unchecked();
         arg++;
     } else
@@ -2283,7 +2383,7 @@ template <bool realtime> void handle_b_read(ReceivedMessage const& msg, endpoint
 
     if (arg != end) {
         if (!arg->IsInt32())
-            fire_b_read_exception();
+            fire_wrong_argument_exception(cmd_name);
         start_buffer = arg->AsInt32Unchecked();
         arg++;
     } else
@@ -2291,7 +2391,7 @@ template <bool realtime> void handle_b_read(ReceivedMessage const& msg, endpoint
 
     if (arg != end) {
         if (!arg->IsInt32())
-            fire_b_read_exception();
+            fire_wrong_argument_exception(cmd_name);
         leave_open = arg->AsInt32Unchecked();
         arg++;
     } else
@@ -2301,12 +2401,10 @@ template <bool realtime> void handle_b_read(ReceivedMessage const& msg, endpoint
         message = extract_completion_message(arg);
 
 fire_callback:
-    movable_string fname(filename);
+    movable_string filename(filename_str);
 
     cmd_dispatcher<realtime>::fire_system_callback(
-        [=, filename = std::move(fname), message = std::move(message)]() mutable {
-            sc_ugen_factory::buffer_lock_t buffer_lock(sc_factory->buffer_guard(bufnum));
-
+        [=, filename = std::move(filename), message = std::move(message)]() mutable {
             try {
                 sc_factory->buffer_read(bufnum, filename.c_str(), start_file, frames, start_buffer, leave_open);
 
@@ -2315,29 +2413,28 @@ fire_callback:
                         sc_factory->buffer_sync(bufnum);
 
                         handle_completion_message(std::move(message), endpoint);
+
                         consume(std::move(filename));
 
-                        cmd_dispatcher<realtime>::fire_done_message(endpoint, b_read, bufnum);
+                        cmd_dispatcher<realtime>::fire_done_message(endpoint, cmd_name, bufnum);
                     });
             } catch (std::exception const& error) {
-                report_failure(endpoint, error, b_read, bufnum);
+                report_failure(endpoint, error, cmd_name, bufnum);
                 cmd_dispatcher<realtime>::free_in_rt_thread(std::move(message), std::move(filename));
             }
         });
 }
 
-const char* b_readChannel = "/b_readChannel";
+template <bool realtime> void handle_b_readChannel(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
+    static constexpr auto cmd_name = "/b_readChannel";
 
-void fire_b_readChannel_exception(void) { throw std::runtime_error("wrong arguments for /b_readChannel"); }
-
-template <bool realtime> void handle_b_readChannel(ReceivedMessage const& msg, endpoint_ptr endpoint) {
     osc::ReceivedMessageArgumentIterator arg = msg.ArgumentsBegin();
     osc::ReceivedMessageArgumentIterator end = msg.ArgumentsEnd();
 
     /* required args */
     osc::int32 bufnum = arg->AsInt32();
     arg++;
-    const char* filename = arg->AsString();
+    const char* filename_str = arg->AsString();
     arg++;
 
     /* optional args */
@@ -2346,15 +2443,14 @@ template <bool realtime> void handle_b_readChannel(ReceivedMessage const& msg, e
     osc::int32 start_buffer = 0;
     osc::int32 leave_open = 0;
 
-    sized_array<uint32_t, rt_pool_allocator<uint32_t>> channel_mapping(
-        int32_t(msg.ArgumentCount())); /* larger than required */
+    sized_array<uint32_t, rt_pool_allocator<uint32_t>> channel_mapping(msg.ArgumentCount()); /* larger than required */
     uint32_t channel_count = 0;
 
     completion_message message;
 
     if (arg != end) {
         if (!arg->IsInt32())
-            fire_b_read_exception();
+            fire_wrong_argument_exception(cmd_name);
         start_file = arg->AsInt32Unchecked();
         arg++;
     } else
@@ -2362,7 +2458,7 @@ template <bool realtime> void handle_b_readChannel(ReceivedMessage const& msg, e
 
     if (arg != end) {
         if (!arg->IsInt32())
-            fire_b_read_exception();
+            fire_wrong_argument_exception(cmd_name);
         frames = arg->AsInt32Unchecked();
         arg++;
     } else
@@ -2370,7 +2466,7 @@ template <bool realtime> void handle_b_readChannel(ReceivedMessage const& msg, e
 
     if (arg != end) {
         if (!arg->IsInt32())
-            fire_b_write_exception();
+            fire_wrong_argument_exception(cmd_name);
         start_buffer = arg->AsInt32Unchecked();
         arg++;
     } else
@@ -2378,7 +2474,7 @@ template <bool realtime> void handle_b_readChannel(ReceivedMessage const& msg, e
 
     if (arg != end) {
         if (!arg->IsInt32())
-            fire_b_write_exception();
+            fire_wrong_argument_exception(cmd_name);
         leave_open = arg->AsInt32Unchecked();
         arg++;
     } else
@@ -2389,18 +2485,18 @@ template <bool realtime> void handle_b_readChannel(ReceivedMessage const& msg, e
             message = extract_completion_message(arg);
             goto fire_callback;
         } else if (arg->IsInt32()) {
-            channel_mapping[channel_count] = arg->AsInt32Unchecked();
+            channel_mapping[channel_count++] = arg->AsInt32Unchecked();
             ++arg;
         } else
-            fire_b_readChannel_exception();
+            fire_wrong_argument_exception(cmd_name);
     }
 
 fire_callback:
-    movable_string fname(filename);
+    movable_string filename(filename_str);
 
-    movable_array<uint32_t> channel_map(channel_count, channel_mapping.c_array());
+    movable_array<uint32_t> channel_map(channel_mapping.data(), channel_count);
 
-    cmd_dispatcher<realtime>::fire_system_callback([=, message = std::move(message), filename = std::move(fname),
+    cmd_dispatcher<realtime>::fire_system_callback([=, message = std::move(message), filename = std::move(filename),
                                                     channel_map = std::move(channel_map)]() mutable {
         try {
             sc_factory->buffer_read_channel(bufnum, filename.c_str(), start_file, frames, start_buffer, leave_open,
@@ -2409,36 +2505,35 @@ fire_callback:
             cmd_dispatcher<realtime>::fire_rt_callback([=, message = std::move(message), filename = std::move(filename),
                                                         channel_map = std::move(channel_map)]() mutable {
                 sc_factory->buffer_sync(bufnum);
+
                 handle_completion_message(std::move(message), endpoint);
+
                 consume(std::move(filename));
                 consume(std::move(channel_map));
 
-                cmd_dispatcher<realtime>::fire_done_message(endpoint, b_readChannel, bufnum);
+                cmd_dispatcher<realtime>::fire_done_message(endpoint, cmd_name, bufnum);
             });
         } catch (std::exception const& error) {
-            report_failure(endpoint, error, b_readChannel, bufnum);
+            report_failure(endpoint, error, cmd_name, bufnum);
             cmd_dispatcher<realtime>::free_in_rt_thread(std::move(filename), std::move(channel_map),
                                                         std::move(message));
         }
     });
 }
 
-
-const char* b_zero = "/b_zero";
-
-template <bool realtime> void handle_b_zero(ReceivedMessage const& msg, endpoint_ptr endpoint) {
+template <bool realtime> void handle_b_zero(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
 
-    osc::int32 index;
-    args >> index;
+    osc::int32 bufnum;
+    args >> bufnum;
     completion_message message = extract_completion_message(args);
 
     cmd_dispatcher<realtime>::fire_system_callback([=, message = std::move(message)]() mutable {
-        sc_factory->buffer_zero(index);
+        sc_factory->buffer_zero(bufnum);
         cmd_dispatcher<realtime>::fire_rt_callback([=, message = std::move(message)]() mutable {
-            sc_factory->increment_write_updates(index);
+            sc_factory->increment_write_updates(bufnum);
             handle_completion_message(std::move(message), endpoint);
-            cmd_dispatcher<realtime>::fire_done_message(endpoint, b_zero, index);
+            cmd_dispatcher<realtime>::fire_done_message(endpoint, "/b_zero", bufnum);
         });
     });
 }
@@ -2447,21 +2542,24 @@ void handle_b_set(ReceivedMessage const& msg) {
     osc::ReceivedMessageArgumentIterator it = msg.ArgumentsBegin();
     osc::ReceivedMessageArgumentIterator end = msg.ArgumentsEnd();
     verify_argument(it, end);
-    osc::int32 buffer_index = it->AsInt32();
+    osc::int32 bufnum = it->AsInt32();
     ++it;
 
-    buffer_wrapper::sample_t* data = sc_factory->get_buffer(buffer_index);
-    if (!data) {
+    SndBuf* buf = sc_factory->get_buffer(bufnum);
+    sample* data = buf->data;
+    if (data == nullptr) {
         log_printf("/b_set called on unallocated buffer\n");
         return;
     }
 
+    const uint32_t buf_samples = buf->samples;
+
     while (it != end) {
-        osc::int32 index = it->AsInt32();
+        uint32_t index = it->AsInt32();
         ++it;
         float value = extract_float_argument(it++);
-
-        data[index] = value;
+        if (index < buf_samples)
+            data[index] = value;
     }
 }
 
@@ -2469,137 +2567,171 @@ void handle_b_setn(ReceivedMessage const& msg) {
     osc::ReceivedMessageArgumentIterator it = msg.ArgumentsBegin();
     osc::ReceivedMessageArgumentIterator end = msg.ArgumentsEnd();
     verify_argument(it, end);
-    osc::int32 buffer_index = it->AsInt32();
+    osc::int32 bufnum = it->AsInt32();
     ++it;
 
-    buffer_wrapper::sample_t* data = sc_factory->get_buffer(buffer_index);
-    if (!data) {
+    SndBuf* buf = sc_factory->get_buffer(bufnum);
+    sample* data = buf->data;
+    if (data == nullptr) {
         log_printf("/b_setn called on unallocated buffer\n");
         return;
     }
 
+    const uint32_t buf_samples = buf->samples;
+
     while (it != end) {
-        osc::int32 index = it->AsInt32();
+        uint32_t start = it->AsInt32();
         ++it;
         verify_argument(it, end);
-        osc::int32 samples = it->AsInt32();
+        int32_t count = it->AsInt32();
+        if (count < 0) {
+            log_printf("/b_setn: bad count argument (%d)\n", count);
+        }
         ++it;
 
-        for (int i = 0; i != samples; ++i) {
+        for (uint32_t i = 0; i < (uint32_t)count; ++i) {
             verify_argument(it, end);
             float value = extract_float_argument(it++);
-            data[index + i] = value;
+            uint32_t index = start + i;
+            if (index < buf_samples)
+                data[index] = value;
         }
     }
+}
+
+void handle_b_setSampleRate(ReceivedMessage const& msg) {
+    osc::ReceivedMessageArgumentIterator it = msg.ArgumentsBegin();
+    osc::ReceivedMessageArgumentIterator end = msg.ArgumentsEnd();
+    verify_argument(it, end);
+    osc::int32 bufnum = it->AsInt32();
+    ++it;
+
+    SndBuf* buf = sc_factory->get_buffer(bufnum);
+    SndBuf* nrt_buf = sc_factory->get_nrt_buffer(bufnum);
+    if (buf->data == nullptr) {
+        log_printf("/b_setSampleRate called on unallocated buffer\n");
+        return;
+    }
+
+    auto samplerate = extract_float_argument(it);
+    buf->samplerate = samplerate > 0.0 ? samplerate : sc_factory->world.mSampleRate;
+    buf->sampledur = 1.0 / buf->samplerate;
+    // NOTE: this is not really thread-safe! The only alternative would be not
+    // updating the NRT mirror. Currently, we don't really *use* the sample rate
+    // in NRT code, so this should be fine. On the other hand, it doesn't feel
+    // right not to keep the two structures in sync...
+    nrt_buf->samplerate = buf->samplerate;
+    nrt_buf->sampledur = buf->sampledur;
 }
 
 void handle_b_fill(ReceivedMessage const& msg) {
     osc::ReceivedMessageArgumentIterator it = msg.ArgumentsBegin();
     osc::ReceivedMessageArgumentIterator end = msg.ArgumentsEnd();
     verify_argument(it, end);
-    osc::int32 buffer_index = it->AsInt32();
+    osc::int32 bufnum = it->AsInt32();
     ++it;
 
-    buffer_wrapper::sample_t* data = sc_factory->get_buffer(buffer_index);
-    if (!data) {
+    SndBuf* buf = sc_factory->get_buffer(bufnum);
+    sample* data = buf->data;
+    if (data == nullptr) {
         log_printf("/b_fill called on unallocated buffer\n");
         return;
     }
 
-    int bufSamples = sc_factory->get_buffer_struct(buffer_index)->samples;
+    const int32_t buf_samples = buf->samples; // signed int, see below!
 
     while (it != end) {
         osc::int32 index = it->AsInt32();
         ++it;
         verify_argument(it, end);
-        osc::int32 samples = it->AsInt32();
+        osc::int32 count = it->AsInt32();
         ++it;
         verify_argument(it, end);
         float value = extract_float_argument(it++);
 
-        for (int i = 0; i != samples; ++i) {
-            data[index] = value;
-            ++index;
-            if (index >= bufSamples) {
-                break;
-            }
-        }
+        count = std::min(count, buf_samples - index);
+        if (count > 0)
+            std::fill(data, data + count, value);
     }
 }
 
-template <bool realtime> void handle_b_query(ReceivedMessage const& msg, endpoint_ptr endpoint) {
-    const size_t elem_size = 3 * sizeof(int) * sizeof(float);
+template <bool realtime> void handle_b_query(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
+    // <buffer number> (int32), <frames> (int32), <channels> (int32), <samplerate> (float32)
+    const size_t elem_size = 3 * sizeof(int) + sizeof(float);
 
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
     size_t arg_count = msg.ArgumentCount();
 
     size_t size = elem_size * arg_count + 128; /* should be more than required */
-    sized_array<char, rt_pool_allocator<char>> data(size);
+    sized_array<char, rt_pool_allocator<char>> buffer(size);
 
-    osc::OutboundPacketStream p(data.c_array(), size);
+    osc::OutboundPacketStream p(buffer.data(), buffer.size());
     p << osc::BeginMessage("/b_info");
 
     while (!args.Eos()) {
-        osc::int32 buffer_index;
-        args >> buffer_index;
+        osc::int32 bufnum;
+        args >> bufnum;
 
-        SndBuf* buf = sc_factory->get_buffer_struct(buffer_index);
+        SndBuf* buf = sc_factory->get_buffer(bufnum);
 
-        p << buffer_index << osc::int32(buf->frames) << osc::int32(buf->channels) << float(buf->samplerate);
+        p << bufnum << osc::int32(buf->frames) << osc::int32(buf->channels) << float(buf->samplerate);
     }
 
     p << osc::EndMessage;
 
-    movable_array<char> message(p.Size(), data.c_array());
+    movable_array<char> message(p.Data(), p.Size());
     cmd_dispatcher<realtime>::fire_message(endpoint, std::move(message));
 }
 
 
-template <bool realtime> void handle_b_close(ReceivedMessage const& msg, endpoint_ptr endpoint) {
+template <bool realtime> void handle_b_close(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
-    osc::int32 index;
-    args >> index;
+    osc::int32 bufnum;
+    args >> bufnum;
 
     completion_message message = extract_completion_message(args);
     cmd_dispatcher<realtime>::fire_system_callback([=, message = std::move(message)]() mutable {
-        sc_factory->buffer_close(index);
+        sc_factory->buffer_close(bufnum);
 
         cmd_dispatcher<realtime>::fire_rt_callback([=, message = std::move(message)]() mutable {
             handle_completion_message(std::move(message), endpoint);
-            cmd_dispatcher<realtime>::fire_done_message(endpoint, "/b_close", index);
+            cmd_dispatcher<realtime>::fire_done_message(endpoint, "/b_close", bufnum);
         });
     });
 }
 
-template <bool realtime> void handle_b_get(ReceivedMessage const& msg, endpoint_ptr endpoint) {
-    const size_t elem_size = sizeof(int) * sizeof(float);
+template <bool realtime> void handle_b_get(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
+
+    // <index> (int32), <value> (float32) + typetags
+    const size_t elem_size = sizeof(int32) + sizeof(float) + 2;
     const size_t index_count = msg.ArgumentCount() - 1;
-    const size_t alloc_size = index_count * elem_size + 128; /* hopefully enough */
+    const size_t alloc_size = index_count * elem_size + 128; // extra space for address, bufnum and padding
 
-    sized_array<char, rt_pool_allocator<char>> return_message(alloc_size);
+    sized_array<char, rt_pool_allocator<char>> buffer(alloc_size);
 
-    osc::int32 buffer_index;
-    args >> buffer_index;
+    osc::int32 bufnum;
+    args >> bufnum;
 
-    const SndBuf* buf = sc_factory->get_buffer_struct(buffer_index);
+    const SndBuf* buf = sc_factory->get_buffer(bufnum);
     const sample* data = buf->data;
-    if (!data) {
+    if (data == nullptr) {
         log_printf("/b_get called on unallocated buffer\n");
         return;
     }
 
-    const int max_sample = buf->frames * buf->channels;
+    const int32_t buf_samples = buf->samples; // signed int, see below!
 
-    osc::OutboundPacketStream p(return_message.c_array(), alloc_size);
-    p << osc::BeginMessage("/b_set") << buffer_index;
+    osc::OutboundPacketStream p(buffer.data(), buffer.size());
+    p << osc::BeginMessage("/b_set") << bufnum;
 
     while (!args.Eos()) {
+        // use original (signed) value because we pass it to the reply
         osc::int32 index;
         args >> index;
         p << index;
 
-        if (index < max_sample)
+        if (index >= 0 && index < buf_samples)
             p << data[index];
         else
             p << 0.f;
@@ -2607,72 +2739,69 @@ template <bool realtime> void handle_b_get(ReceivedMessage const& msg, endpoint_
 
     p << osc::EndMessage;
 
-    movable_array<char> message(p.Size(), return_message.c_array());
+    movable_array<char> message(p.Data(), p.Size());
     cmd_dispatcher<realtime>::fire_message(endpoint, std::move(message));
 }
 
-template <typename Alloc> struct getn_data {
-    getn_data(int start, int count, const float* data): start_index_(start), data_(count) {
-        data_.reserve(count);
-        for (int i = 0; i != count; ++i)
-            data_[i] = data[i];
-    }
-
-    int start_index_;
-    std::vector<float, Alloc> data_;
-};
-
-template <bool realtime> void handle_b_getn(ReceivedMessage const& msg, endpoint_ptr endpoint) {
+template <bool realtime> void handle_b_getn(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
 
-    typedef getn_data<rt_pool_allocator<float>> getn_data;
-    std::vector<getn_data, rt_pool_allocator<getn_data>> return_data;
+    osc::int32 bufnum;
+    args >> bufnum;
 
-    osc::int32 buffer_index;
-    args >> buffer_index;
-
-    const SndBuf* buf = sc_factory->get_buffer_struct(buffer_index);
+    const SndBuf* buf = sc_factory->get_buffer(bufnum);
     const sample* data = buf->data;
-    if (!data) {
+    if (data == nullptr) {
         log_printf("/b_getn called on unallocated buffer\n");
         return;
     }
-    const int max_sample = buf->frames * buf->channels;
 
+    const uint32_t buf_samples = buf->samples;
+
+    size_t alloc_size = 128; // extra space for pattern and padding
     while (!args.Eos()) {
-        osc::int32 index, sample_count;
-        args >> index >> sample_count;
-
-        if (index + sample_count <= max_sample)
-            return_data.push_back(getn_data(index, sample_count, data + index));
+        osc::int32 start, count;
+        args >> start >> count;
+        if (count < 0) {
+            log_printf("/b_getn: bad count argument (%d)\n", count);
+            return;
+        }
+        // <index> (int32), <count> (int32), <values...> (float32) + typetags
+        alloc_size += 2 * sizeof(int32) + count * sizeof(float) + count + 2;
     }
 
-    size_t alloc_size = 128;
-    for (size_t i = 0; i != return_data.size(); ++i)
-        alloc_size += return_data[i].data_.size() * (sizeof(float) + sizeof(int)) + 2 * sizeof(int);
+    sized_array<char, rt_pool_allocator<char>> buffer(alloc_size);
 
-    sized_array<char, rt_pool_allocator<char>> return_message(alloc_size);
+    osc::OutboundPacketStream p(buffer.data(), buffer.size());
+    p << osc::BeginMessage("/b_setn");
 
-    osc::OutboundPacketStream p(return_message.c_array(), alloc_size);
-    p << osc::BeginMessage("/b_setn") << buffer_index;
+    args = msg.ArgumentStream(); // rewind
+    args >> bufnum; // read the bufnum again!
+    p << bufnum;
 
-    for (size_t i = 0; i != return_data.size(); ++i) {
-        p << osc::int32(return_data[i].start_index_) << osc::int32(return_data[i].data_.size());
-
-        for (size_t j = 0; j != return_data[i].data_.size(); ++j)
-            p << return_data[i].data_[j];
+    while (!args.Eos()) {
+        osc::int32 start, count;
+        args >> start >> count;
+        p << start << count;
+        for (int32_t i = 0; i < count; ++i) {
+            uint32_t index = start + i;
+            if (index < buf_samples)
+                p << data[index];
+            else
+                p << 0.f;
+        }
     }
 
     p << osc::EndMessage;
 
-    movable_array<char> message(p.Size(), return_message.c_array());
+    movable_array<char> message(p.Data(), p.Size());
     cmd_dispatcher<realtime>::fire_message(endpoint, std::move(message));
 }
 
 
-template <bool realtime> void handle_b_gen(ReceivedMessage const& msg, size_t msg_size, endpoint_ptr endpoint) {
+template <bool realtime> void handle_b_gen(ReceivedMessage const& msg, size_t msg_size, endpoint_ptr const& endpoint) {
     int skip_bytes = addr_pattern_size(msg); // skip address pattern
-    movable_array<char> cmd(msg_size - skip_bytes, msg.AddressPattern() + skip_bytes);
+    movable_array<char> cmd(msg.AddressPattern() + skip_bytes, msg_size - skip_bytes);
 
     cmd_dispatcher<realtime>::fire_system_callback([=, message = std::move(cmd)]() mutable {
         sc_msg_iter msg(message.size(), message.data());
@@ -2682,9 +2811,9 @@ template <bool realtime> void handle_b_gen(ReceivedMessage const& msg, size_t ms
             printf("/b_gen handler: invalid buffer index type %c\n", nextTag);
             return;
         }
-        int index = msg.geti();
+        osc::int32 bufnum = msg.geti();
 
-        const char* generator = (const char*)msg.gets4();
+        const char* generator = (const char*)msg.gets();
         if (!generator) {
             if (nextTag += 'i') {
                 printf("/b_gen handler: invalid bufgen name\n");
@@ -2692,15 +2821,15 @@ template <bool realtime> void handle_b_gen(ReceivedMessage const& msg, size_t ms
             }
         }
 
-        sample* free_buf = sc_factory->buffer_generate(index, generator, msg);
+        sample* free_buf = sc_factory->buffer_generate(bufnum, generator, msg);
 
         cmd_dispatcher<realtime>::fire_rt_callback([=, message = std::move(message)]() mutable {
             consume(std::move(message));
-            sc_factory->buffer_sync(index);
+            sc_factory->buffer_sync(bufnum);
 
             cmd_dispatcher<realtime>::fire_io_callback([=] {
                 free_aligned(free_buf);
-                send_done_message(endpoint, "/b_gen", index);
+                send_done_message(endpoint, "/b_gen", bufnum);
             });
         });
     });
@@ -2753,15 +2882,16 @@ void handle_c_fill(ReceivedMessage const& msg) {
     }
 }
 
-template <bool realtime> void handle_c_get(ReceivedMessage const& msg, endpoint_ptr endpoint) {
-    const size_t elem_size = sizeof(int) + sizeof(float);
+template <bool realtime> void handle_c_get(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
+    // <index> (int32), <value> (float32) + typetags
+    const size_t elem_size = sizeof(int32) + sizeof(float) + 2;
     const size_t index_count = msg.ArgumentCount();
-    const size_t alloc_size = index_count * elem_size + 128; /* hopefully enough */
+    const size_t alloc_size = index_count * elem_size + 128; // extra space for address and padding
 
-    sized_array<char, rt_pool_allocator<char>> return_message(alloc_size);
+    sized_array<char, rt_pool_allocator<char>> buffer(alloc_size);
 
-    osc::OutboundPacketStream p(return_message.c_array(), alloc_size);
+    osc::OutboundPacketStream p(buffer.data(), buffer.size());
     p << osc::BeginMessage("/c_set");
 
     while (!args.Eos()) {
@@ -2773,35 +2903,45 @@ template <bool realtime> void handle_c_get(ReceivedMessage const& msg, endpoint_
 
     p << osc::EndMessage;
 
-    movable_array<char> message(p.Size(), return_message.c_array());
+    movable_array<char> message(p.Data(), p.Size());
     cmd_dispatcher<realtime>::fire_message(endpoint, std::move(message));
 }
 
-template <bool realtime> void handle_c_getn(ReceivedMessage const& msg, endpoint_ptr endpoint) {
+template <bool realtime> void handle_c_getn(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
 
-    /* we pessimize, but better to allocate too much than too little */
-    const size_t alloc_size = 128 + (2 * sizeof(int) + 128 * sizeof(float)) * msg.ArgumentCount();
+    size_t alloc_size = 128; // extra space for pattern and padding
+    while (!args.Eos()) {
+        osc::int32 index, count;
+        args >> index >> count;
+        if (count < 0) {
+            log_printf("/c_getn: bad count argument (%d)\n", count);
+            return;
+        }
+        // <index> (int32), <count> (int32), <values...> (float32) + typetags
+        alloc_size += 2 * sizeof(int32) + count * sizeof(float) + count + 2;
+    }
 
-    sized_array<char, rt_pool_allocator<char>> return_message(alloc_size);
+    sized_array<char, rt_pool_allocator<char>> buffer(alloc_size);
 
-    osc::OutboundPacketStream p(return_message.c_array(), alloc_size);
+    osc::OutboundPacketStream p(buffer.data(), buffer.size());
     p << osc::BeginMessage("/c_setn");
 
+    args = msg.ArgumentStream(); // rewind
     while (!args.Eos()) {
-        osc::int32 bus_index, bus_count;
-        args >> bus_index >> bus_count;
-        p << bus_index << bus_count;
+        osc::int32 index, count;
+        args >> index >> count;
+        p << index << count;
 
-        for (int i = 0; i != bus_count; ++i) {
-            float value = sc_factory->controlbus_get(bus_index + i);
+        for (int i = 0; i < count; ++i) {
+            float value = sc_factory->controlbus_get(index + i);
             p << value;
         }
     }
 
     p << osc::EndMessage;
 
-    movable_array<char> message(p.Size(), return_message.c_array());
+    movable_array<char> message(p.Data(), p.Size());
     cmd_dispatcher<realtime>::fire_message(endpoint, std::move(message));
 }
 
@@ -2817,7 +2957,7 @@ static std::vector<sc_synth_definition_ptr> wrapSynthdefs(std::vector<sc_synthde
     return wrappedSynthdefs;
 }
 
-template <bool realtime> void handle_d_recv(ReceivedMessage const& msg, endpoint_ptr endpoint) {
+template <bool realtime> void handle_d_recv(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     const void* synthdef_data;
     osc::osc_bundle_element_size_t synthdef_size;
 
@@ -2825,7 +2965,9 @@ template <bool realtime> void handle_d_recv(ReceivedMessage const& msg, endpoint
 
     args->AsBlob(synthdef_data, synthdef_size);
     ++args;
-    movable_array<char> def(synthdef_size, (const char*)synthdef_data);
+
+    movable_array<char> def((const char*)synthdef_data, synthdef_size);
+
     completion_message message = extract_completion_message(args);
 
     cmd_dispatcher<realtime>::fire_system_callback([=, def = std::move(def), message = std::move(message)]() mutable {
@@ -2849,7 +2991,7 @@ template <bool realtime> void handle_d_recv(ReceivedMessage const& msg, endpoint
 }
 
 
-template <bool realtime> void handle_d_load(ReceivedMessage const& msg, endpoint_ptr endpoint) {
+template <bool realtime> void handle_d_load(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentIterator args = msg.ArgumentsBegin();
     const char* path = args->AsString();
     args++;
@@ -2880,7 +3022,7 @@ template <bool realtime> void handle_d_load(ReceivedMessage const& msg, endpoint
 }
 
 
-template <bool realtime> void handle_d_loadDir(ReceivedMessage const& msg, endpoint_ptr endpoint) {
+template <bool realtime> void handle_d_loadDir(ReceivedMessage const& msg, endpoint_ptr const& endpoint) {
     osc::ReceivedMessageArgumentStream args = msg.ArgumentStream();
     const char* path;
 
@@ -2932,7 +3074,7 @@ void insert_parallel_group(int node_id, int action, int target_id) {
     if (!target)
         return;
 
-    node_position_constraint pos = make_pair(target, node_position(action));
+    node_position_constraint pos(target, node_position(action));
     if (!node_position_sanity_check(pos))
         return;
 
@@ -2951,7 +3093,7 @@ void handle_p_new(ReceivedMessage const& msg) {
     }
 }
 
-void handle_u_cmd(ReceivedMessage const& msg, int size) {
+void handle_u_cmd(ReceivedMessage const& msg, int size, endpoint_ptr const& endpoint) {
     int skip_bytes = addr_pattern_size(msg); // skip address pattern
     sc_msg_iter args(size - skip_bytes, msg.AddressPattern() + skip_bytes);
 
@@ -2967,16 +3109,16 @@ void handle_u_cmd(ReceivedMessage const& msg, int size) {
     int ugen_index = args.geti();
     const char* cmd_name = args.gets();
 
-    synth->apply_unit_cmd(cmd_name, ugen_index, &args);
+    synth->apply_unit_cmd(cmd_name, ugen_index, &args, endpoint);
 }
 
-void handle_cmd(ReceivedMessage const& msg, int size, endpoint_ptr endpoint) {
+void handle_cmd(ReceivedMessage const& msg, int size, endpoint_ptr const& endpoint) {
     int skip_bytes = addr_pattern_size(msg); // skip address pattern
     sc_msg_iter args(size - skip_bytes, msg.AddressPattern() + skip_bytes);
 
     const char* cmd = args.gets();
 
-    sc_factory->run_cmd_plugin(&sc_factory->world, cmd, &args, endpoint.get());
+    sc_factory->run_cmd_plugin(&sc_factory->world, cmd, &args, endpoint);
 }
 
 } /* namespace */
@@ -3123,7 +3265,7 @@ void sc_osc_handler::handle_message_int_address(ReceivedMessage const& message, 
         break;
 
     case cmd_u_cmd:
-        handle_u_cmd(message, msg_size);
+        handle_u_cmd(message, msg_size, endpoint);
         break;
 
     case cmd_b_free:
@@ -3160,6 +3302,10 @@ void sc_osc_handler::handle_message_int_address(ReceivedMessage const& message, 
 
     case cmd_b_setn:
         handle_b_setn(message);
+        break;
+
+    case cmd_b_setSampleRate:
+        handle_b_setSampleRate(message);
         break;
 
     case cmd_b_fill:
@@ -3232,6 +3378,10 @@ void sc_osc_handler::handle_message_int_address(ReceivedMessage const& message, 
 
     case cmd_version:
         handle_version<realtime>(endpoint);
+        break;
+
+    case cmd_rtMemoryStatus:
+        handle_rtMemoryStatus<realtime>(endpoint);
         break;
 
     default:
@@ -3408,6 +3558,11 @@ void dispatch_buffer_commands(const char* address, ReceivedMessage const& messag
         return;
     }
 
+    if (strcmp(address + 3, "setSampleRate") == 0) {
+        handle_b_setSampleRate(message);
+        return;
+    }
+
     if (strcmp(address + 3, "fill") == 0) {
         handle_b_fill(message);
         return;
@@ -3572,7 +3727,7 @@ void sc_osc_handler::handle_message_sym_address(ReceivedMessage const& message, 
     }
 
     if (strcmp(address + 1, "u_cmd") == 0) {
-        handle_u_cmd(message, msg_size);
+        handle_u_cmd(message, msg_size, endpoint);
         return;
     }
 
@@ -3621,6 +3776,11 @@ void sc_osc_handler::handle_message_sym_address(ReceivedMessage const& message, 
         return;
     }
 
+    if (strcmp(address + 1, "rtMemoryStatus") == 0) {
+        handle_rtMemoryStatus<realtime>(endpoint);
+        return;
+    }
+
     if (strcmp(address + 1, "none") == 0)
         return;
 
@@ -3628,10 +3788,17 @@ void sc_osc_handler::handle_message_sym_address(ReceivedMessage const& message, 
 }
 
 
-template <bool realtime>
-void handle_asynchronous_command(World* world, const char* cmdName, void* cmdData, AsyncStageFn stage2,
-                                 AsyncStageFn stage3, AsyncStageFn stage4, AsyncFreeFn cleanup,
-                                 completion_message&& message, endpoint_ptr endpoint) {
+template <bool realtime, typename StageFn>
+void handle_asynchronous_command(World* world, const char* cmd_name, void* cmd_data, StageFn stage2, StageFn stage3,
+                                 StageFn stage4, AsyncFreeFn cleanup, completion_message&& message,
+                                 endpoint_ptr&& endpoint) {
+    auto call_stage_fn = [](StageFn fn, World* world, void* cmd_data, endpoint_ptr const& endpoint) {
+        if constexpr (std::is_same_v<StageFn, AsyncStageFnEx>)
+            return !fn || fn(world, cmd_data, endpoint.get());
+        else
+            return !fn || fn(world, cmd_data);
+    };
+
     // Usually, this API function is called in response to plugin/unit commands (handled *before* DSP computation).
     // We lock the memory pool nevertheless, just in case it's called from RT helper threads.
     // Actually, it's not a good idea to call it from within the perform routine because fire_system_callback()
@@ -3639,68 +3806,169 @@ void handle_asynchronous_command(World* world, const char* cmdName, void* cmdDat
     // seems to be safe because constructors are protected by a global lock and therefore never run in parallel.
     spin_lock::scoped_lock lock(system_callback_allocator_lock);
 
-    cmd_dispatcher<realtime>::fire_system_callback(
-        [=, message = std::move(message), endpoint = std::move(endpoint)]() mutable {
-            // stage 2 (NRT thread)
-            bool result2 = !stage2 || (stage2)(world, cmdData);
+    cmd_dispatcher<realtime>::fire_system_callback([=, message = std::move(message)]() mutable {
+        // stage 2 (NRT thread)
+        bool result2 = call_stage_fn(stage2, world, cmd_data, endpoint);
 
-            if (result2) {
-                cmd_dispatcher<realtime>::fire_rt_callback(
-                    [=, message = std::move(message), endpoint = std::move(endpoint)]() mutable {
-                        // stage 3 (RT thread)
-                        bool result3 = !stage3 || (stage3)(world, cmdData);
+        if (!result2) {
+            // free in RT thread!
+            cmd_dispatcher<realtime>::fire_rt_callback([=, message = std::move(message)]() mutable {
+                if (cleanup)
+                    (cleanup)(world, cmd_data);
+                consume(std::move(message));
+            });
+            return;
+        }
 
-                        if (result3) {
-                            handle_completion_message(std::move(message), endpoint);
+        cmd_dispatcher<realtime>::fire_rt_callback([=, message = std::move(message)]() mutable {
+            // stage 3 (RT thread)
+            bool result3 = call_stage_fn(stage3, world, cmd_data, endpoint);
 
-                            cmd_dispatcher<realtime>::fire_io_callback([=, endpoint = std::move(endpoint)] {
-                                // stage 4 (NRT thread)
-                                bool result4 = !stage4 || (stage4)(world, cmdData);
-
-                                if (result4 && cmdName)
-                                    send_done_message(endpoint, cmdName);
-
-                                // free in RT thread!
-                                cmd_dispatcher<realtime>::fire_rt_callback([=] {
-                                    if (cleanup)
-                                        (cleanup)(world, cmdData);
-                                });
-                            });
-                        } else {
-                            if (cleanup)
-                                (cleanup)(world, cmdData);
-                            consume(std::move(message));
-                        }
-                    });
-            } else {
-                // free in RT thread!
-                cmd_dispatcher<realtime>::fire_rt_callback([=, message = std::move(message)]() mutable {
-                    if (cleanup)
-                        (cleanup)(world, cmdData);
-                    consume(std::move(message));
-                });
+            if (!result3) {
+                if (cleanup)
+                    (cleanup)(world, cmd_data);
+                consume(std::move(message));
+                return;
             }
+
+            handle_completion_message(std::move(message), endpoint);
+
+            cmd_dispatcher<realtime>::fire_io_callback([=] {
+                // stage 4 (NRT thread)
+                bool result4 = call_stage_fn(stage4, world, cmd_data, endpoint);
+
+                if (result4 && cmd_name)
+                    send_done_message(endpoint, cmd_name);
+
+                // free in RT thread!
+                cmd_dispatcher<realtime>::fire_rt_callback([=] {
+                    if (cleanup)
+                        (cleanup)(world, cmd_data);
+                });
+            });
         });
+    });
 }
 
+template <typename StageFn>
 void sc_osc_handler::do_asynchronous_command(World* world, void* replyAddr, const char* cmdName, void* cmdData,
-                                             AsyncStageFn stage2, AsyncStageFn stage3, AsyncStageFn stage4,
-                                             AsyncFreeFn cleanup, int completionMsgSize,
-                                             void* completionMsgData) const {
+                                             StageFn stage2, StageFn stage3, StageFn stage4, AsyncFreeFn cleanup,
+                                             int completionMsgSize, const void* completionMsgData) const {
     completion_message msg(completionMsgSize, completionMsgData);
-    endpoint_ptr shared_endpoint;
 
-    nova_endpoint* endpoint = replyAddr ? static_cast<nova_endpoint*>(replyAddr) : nullptr;
-
-    if (endpoint)
-        shared_endpoint = endpoint->shared_from_this();
+    nova_endpoint* endpoint = static_cast<nova_endpoint*>(replyAddr);
+    endpoint_ptr endpoint_ptr(endpoint ? endpoint->shared_from_this() : nullptr);
 
     if (world->mRealTime)
         handle_asynchronous_command<true>(world, cmdName, cmdData, stage2, stage3, stage4, cleanup, std::move(msg),
-                                          shared_endpoint);
+                                          std::move(endpoint_ptr));
     else
         handle_asynchronous_command<false>(world, cmdName, cmdData, stage2, stage3, stage4, cleanup, std::move(msg),
-                                           shared_endpoint);
+                                           std::move(endpoint_ptr));
+}
+
+// explicit template instantiations for AsyncStageFn and AsyncStageFnEx
+template void sc_osc_handler::do_asynchronous_command<AsyncStageFn>(World*, void*, const char*, void*, AsyncStageFn,
+                                                                    AsyncStageFn, AsyncStageFn, AsyncFreeFn, int,
+                                                                    const void*) const;
+
+template void sc_osc_handler::do_asynchronous_command<AsyncStageFnEx>(World*, void*, const char*, void*, AsyncStageFnEx,
+                                                                      AsyncStageFnEx, AsyncStageFnEx, AsyncFreeFn, int,
+                                                                      const void*) const;
+
+template <bool realtime>
+void handle_async_unit_command(Unit* unit, const char* cmd_name, void* cmd_data, AsyncUnitStageFn stage2,
+                               AsyncUnitStageFn stage3, AsyncUnitStageFn stage4, AsyncFreeFn cleanup,
+                               completion_message&& message, endpoint_ptr&& endpoint) {
+    // See comment in handle_asynchronous_command().
+    spin_lock::scoped_lock lock(system_callback_allocator_lock);
+
+    // Get the owning synth
+    sc_synth* synth = static_cast<sc_synth*>(instance->find_synth(unit->mParent->mNode.mID));
+    assert(synth != nullptr);
+    // If the synth has no parent, it means that it has been removed. This can only happen
+    // if DoAsyncUnitCommand() is called in a Unit destructor (which is not allowed).
+    // This check is important because it makes sure that we don't increment the reference count
+    // that has already gone to zero!
+    if (synth->get_parent() == nullptr)
+        throw std::runtime_error("cannot call DoAsyncUnitCommand() in a Unit destructor!");
+
+    // make sure that the owning synth is kept alive for the whole duration of the command!
+    // This also means we can safely use the synth pointer inside the callbacks.
+    synth->add_ref();
+
+    cmd_dispatcher<realtime>::fire_system_callback([=, message = std::move(message)]() mutable {
+        // stage 2 (NRT thread)
+        bool result2 = !stage2 || stage2(unit, cmd_data, endpoint.get());
+
+        if (!result2) {
+            // free in RT thread!
+            cmd_dispatcher<realtime>::fire_rt_callback([=, message = std::move(message)]() mutable {
+                if (cleanup)
+                    (cleanup)(unit->mWorld, cmd_data);
+                consume(std::move(message));
+                synth->release();
+            });
+            return;
+        }
+
+        cmd_dispatcher<realtime>::fire_rt_callback([=, message = std::move(message)]() mutable {
+            // stage 3 (RT thread)
+            // Check whether the owning synth has been removed in the meantime. If yes, we pass
+            // nullptr as the Unit pointer so that the stage function can detect and properly
+            // handle the situation. For example, it may still have to release resources on stage4.
+            // If the node can't be found, it has been removed.
+            bool alive = synth->get_parent() != nullptr;
+            bool result3 = !stage3 || stage3(alive ? unit : nullptr, cmd_data, endpoint.get());
+
+            if (!result3) {
+                if (cleanup)
+                    (cleanup)(unit->mWorld, cmd_data);
+                consume(std::move(message));
+                synth->release();
+                return;
+            }
+
+            // only perform completion message if the synth is still alive!
+            if (alive)
+                handle_completion_message(std::move(message), endpoint);
+            else
+                consume(std::move(message));
+
+            cmd_dispatcher<realtime>::fire_io_callback([=] {
+                // stage 4 (NRT thread)
+                bool result4 = !stage4 || stage4(unit, cmd_data, endpoint.get());
+
+                // only send /done message if the synth has been alive in stage3.
+                if (result4 && alive && cmd_name)
+                    send_done_message(endpoint, cmd_name);
+
+                // free in RT thread!
+                cmd_dispatcher<realtime>::fire_rt_callback([=] {
+                    if (cleanup)
+                        (cleanup)(unit->mWorld, cmd_data);
+                    synth->release();
+                });
+            });
+        });
+    });
+}
+
+void sc_osc_handler::do_async_unit_command(Unit* unit, void* replyAddr, const char* cmdName, void* cmdData,
+                                           AsyncUnitStageFn stage2, AsyncUnitStageFn stage3, AsyncUnitStageFn stage4,
+                                           AsyncFreeFn cleanup, int completionMsgSize,
+                                           const void* completionMsgData) const {
+    completion_message msg(completionMsgSize, completionMsgData);
+
+    nova_endpoint* endpoint = static_cast<nova_endpoint*>(replyAddr);
+    endpoint_ptr endpoint_ptr(endpoint ? endpoint->shared_from_this() : nullptr);
+
+    if (unit->mWorld->mRealTime)
+        handle_async_unit_command<true>(unit, cmdName, cmdData, stage2, stage3, stage4, cleanup, std::move(msg),
+                                        std::move(endpoint_ptr));
+    else
+        handle_async_unit_command<false>(unit, cmdName, cmdData, stage2, stage3, stage4, cleanup, std::move(msg),
+                                         std::move(endpoint_ptr));
 }
 
 // called from RT thread, perform in NRT thread, free in RT thread

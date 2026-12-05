@@ -23,6 +23,7 @@
 #include <QListWidget>
 #include <QStyledItemDelegate>
 #include <QPainter>
+#include <QListWidget>
 
 namespace ScIDE {
 
@@ -32,25 +33,21 @@ public:
     public:
         ItemDelegate(QObject* parent): QStyledItemDelegate(parent) {}
 
-        virtual QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {
+        QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
             QIcon icon(index.data(Qt::DecorationRole).value<QIcon>());
             QSize iconSize = icon.actualSize(option.decorationSize);
 
             QString text = index.data(Qt::DisplayRole).toString();
             QFontMetrics fm(option.font);
 
-#if (QT_VERSION >= QT_VERSION_CHECK(5, 11, 0))
             int fontWidth = fm.horizontalAdvance(text);
-#else
-            int fontWidth = fm.width(text);
-#endif
 
             QSize requiredSize(qMax(fontWidth, iconSize.width()), fm.height() + iconSize.height());
 
             return requiredSize + QSize(5, 5);
         }
 
-        virtual void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+        void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
             painter->save();
 
             QStyle* style = QApplication::style();
@@ -78,7 +75,12 @@ public:
     IconListWidget(QWidget* parent = 0): QListWidget(parent) { setItemDelegate(new ItemDelegate(this)); }
 
     virtual QStyleOptionViewItem viewOptions() const {
+#if (QT_VERSION < QT_VERSION_CHECK(6, 0, 0))
         QStyleOptionViewItem opt(QListWidget::viewOptions());
+#else
+        QStyleOptionViewItem opt;
+        QListWidget::initViewItemOption(&opt);
+#endif
         opt.displayAlignment = Qt::AlignCenter;
         opt.decorationAlignment = Qt::AlignCenter;
         opt.decorationPosition = QStyleOptionViewItem::Top;

@@ -383,8 +383,8 @@ SCDocNode {
 
 SCDoc {
 
-	// Increment this whenever we make a change to the SCDoc system so that all help-files should be processed again
-	classvar version = 72;
+	// Increment this whenever we make a change to the SCDoc system or its static files so that all help-files should be processed again
+	classvar version = 81;
 
 	classvar <helpTargetDir;
 	classvar <helpTargetUrl;
@@ -393,6 +393,7 @@ SCDoc {
 	classvar <>renderer;
 	classvar documents;
 	classvar helpSourceDirs;
+	classvar <>parseErrors;
 
 	*parseFileFull {|path|
 		^this.prParseFile(path, 0)
@@ -421,6 +422,11 @@ SCDoc {
 
 	*prParseFile {|path, mode|
 		_SCDoc_ParseFile
+		^this.primitiveFailed
+	}
+
+	*prGatherParseErrors {
+		_SCDoc_GatherErrors
 		^this.primitiveFailed
 	}
 
@@ -503,22 +509,13 @@ SCDoc {
 			doc = SCDocEntry.newUndocClass(x);
 			documents[doc.path] = doc;
 		};
-		this.postMsg("Copying"+nonHelpFiles.size+"non-help files...",1);
-		nonHelpFiles.do {|x|
-			var dest = SCDoc.helpTargetDir+/+x[1];
-			var folder = dest.dirname;
-			File.mkdir(folder);
-			if(File.exists(dest).not or: {File.mtime(x[0]) > File.mtime(dest)}) {
-				File.delete(dest);
-				File.copy(x[0],dest);
-			};
-		};
 		if(Help.respondsTo('tree')) {
 			this.postMsg("Indexing old helpfiles...");
 			this.indexOldHelp;
 		};
 		this.postMsg("Exporting docmap.js...",1);
 		this.exportDocMapJS(this.helpTargetDir +/+ "docmap.js");
+		this.exportDocTextJS(this.helpTargetDir +/+ "doctext.js");
 		this.postMsg("Indexed % documents in % seconds".format(documents.size,round(Main.elapsedTime-now,0.01)),0);
 		NotificationCenter.notify(SCDoc, \didIndexAllDocs);
 	}
@@ -576,6 +573,36 @@ SCDoc {
 		f.close;
 	}
 
+	*exportDocTextJS {|path|
+		var docs;
+		var count;
+		var now = Main.elapsedTime;
+		this.postMsg("Exporting doctext.js...", 1);
+		docs = this.documents.values.select({|doc|
+			(doc.isUndocumentedClass.not).and({ doc.oldHelp.isNil }).and({ doc.fullPath.notNil });
+		}).collect({|doc|
+			// keep this in sync w/ the primitive prBuildSearchIndex
+			[doc.path, doc.fullPath, doc.title, doc.summary, doc.isExtension, doc.additions]
+		});
+		count = this.prBuildSearchIndex(path, docs);
+		if(count.isNil) {
+			warn("SCDoc: could not write search index to %".format(path));
+		} {
+			this.postMsg("Exported % entries to JS search index in % seconds".format(count, (Main.elapsedTime-now).round(0.01)),1);
+		};
+	}
+
+	// the search index is a json file, which requires escaping.
+	// since string manipulations are expensive, this is handled by a primitive to provide a speedup of around 30x.
+	// detail: this is not building the actual index, but only provides the text data. we build the index within
+	// javascript (i.e. every time the search page is visited) b/c otherwise we would have to replicate
+	// the index logic (stemmer...) in C++. building the index is rather fast (<1 sec), but can not be made
+	// persistent due to JS sandbox restrictions on the FS.
+	*prBuildSearchIndex {|path, docs|
+		_SCDoc_BuildSearchIndex
+		^this.primitiveFailed
+	}
+
 	*helpSourceDir_ {|path|
 		helpSourceDir = path.standardizePath;
 	}
@@ -595,14 +622,21 @@ SCDoc {
 
 	*parseDoc {|doc|
 		var add, root;
-		(root = this.parseFileFull(doc.fullPath)) !? {
-			doc.additions.do {|f|
-				(add = this.parseFilePartial(f)) !? {
-					root.children[1].merge(add);
-				}
-			};
-			this.handleCopyMethods(root,doc);
+		root = this.parseFileFull(doc.fullPath);
+
+		if (root.isNil) {
+			this.parseErrors = this.parseErrors.add(this.prGatherParseErrors);
+			^nil
 		};
+
+		doc.additions.do {|f|
+			(add = this.parseFilePartial(f)) !? {
+				root.children[1].merge(add);
+			}
+		};
+
+		this.handleCopyMethods(root,doc);
+
 		^root;
 	}
 
@@ -706,6 +740,29 @@ SCDoc {
 		^#[\ar,\kr,\ir].collect {|m| c.class.findRespondingMethodFor(m).notNil }.reduce {|a,b| a or: b};
 	}
 
+	*refreshStaticFiles {
+		var relativePath, destinationPath;
+		// remember to bump SCDoc.version if you modify static files!
+		this.postMsg("refresh static files");
+		this.helpSourceDirs.do({|dir|
+			// .filesDo performs a recursive iteration
+			PathName(dir).filesDo({|file|
+				if(file.fullPath.endsWith(".schelp").not, {
+					relativePath = file.asRelativePath(dir);
+					destinationPath = SCDoc.helpTargetDir +/+ relativePath;
+
+					// make sure that the folder we want to copy to actually exists
+					File.mkdir(PathName(destinationPath).pathOnly);
+
+					if(File.exists(destinationPath), {
+						File.delete(destinationPath);
+					});
+					File.copy(file.fullPath, destinationPath);
+				});
+			});
+		});
+	}
+
 	*checkVersion {|clearCache=false|
 		var f, path = this.helpTargetDir +/+ "scdoc_version";
 		if(clearCache or: {path.load != version}) {
@@ -715,6 +772,7 @@ SCDoc {
 			f = File.open(path,"w");
 			f.write(version.asCompileString);
 			f.close;
+			this.refreshStaticFiles();
 			^true;
 		};
 		^false;
@@ -722,6 +780,7 @@ SCDoc {
 
 	*renderAll {|includeExtensions=true|
 		this.postMsg("Rendering all documents");
+		this.refreshStaticFiles();
 		this.documents.do {|doc|
 			if(doc.oldHelp.isNil and: {includeExtensions or: {doc.isExtension.not}}) {
 				if(doc.isUndocumentedClass) {
@@ -913,7 +972,7 @@ SCDoc {
 
 		if(str.last == $_) { str = str.drop(-1) };
 		^pfx ++ if("^[a-z][a-zA-Z0-9_]*$|^[-<>@|&%*+/!?=]+$".matchRegexp(str))
-		{ "/Overviews/Methods.html#" } { "/Search.html#" } ++ str;
+		{ "/Overviews/Methods.html#" } { "/Search.html?view=lookup#" } ++ str;
 	}
 
 	*getOldWrapUrl {|url|
@@ -971,7 +1030,7 @@ URI {
 		};
 
 		uri = this.new(string);
-		if (uri.scheme.isNil) {
+		if (uri.scheme.isNil && string.notNil) {
 			uri.scheme = "file";
 			if (uri.authority.isNil) { uri.authority = "" }
 		};
@@ -1043,7 +1102,7 @@ URI {
 		^(
 			(this.filenameSymbol != class.filenameSymbol)
 			and:
-			if((class!=Object) and: (class!=Meta_Object),
+			if((class!=AbstractObjectExperimental) and: (class!=Meta_AbstractObjectExperimental),
 				{class.superclasses.includes(this.ownerClass).not},
 				{true})
 		);

@@ -76,8 +76,8 @@ TaskProxyGui : JITGui {
 				if (History.started) { 		//	"// historical".postln;
 					string = object.asCompileString
 					++ [".resume;", ".pause;" ][but.value];
-					thisProcess.interpreter.cmdLine_(string)
-					.interpretPrintCmdLine;
+
+					thisProcess.interpret(string);
 				} { 						//	"// faster".postln;
 					[ { object.resume },{ object.pause } ][but.value].value
 				};
@@ -240,8 +240,12 @@ TaskProxyGui : JITGui {
 	}
 
 	openDoc { |strings, bounds|
-		var doc = strings.join.newTextWindow("edit me");
-		try { doc.bounds_(bounds ? Rect(0, 400, 400, 200)) };
+		var doc = Document.new("edit" + super.getName, strings.join, false);
+		try {
+			doc.front;
+			doc.promptToSave = false;
+			doc.bounds_(bounds ?? { Rect(0, 400, 400, 200) })
+		};
 	}
 
 }

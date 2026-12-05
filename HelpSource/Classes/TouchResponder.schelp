@@ -25,7 +25,7 @@ argument::install
 If true, install the responder automatically so it is active and ready to respond. If false, then it will be inactive.
 
 argument::swallowEvent
-If true, then if the midi event is matched, cease testing any further responders. Note that doing this will prevent any other responders of this type from responding, including ones added behind the scenes in classes. Note also that this functionality is sensitive to the order in which responders are added. 
+If true, then if the midi event is matched, cease testing any further responders. Note that doing this will prevent any other responders of this type from responding, including ones added behind the scenes in classes. Note also that this functionality is sensitive to the order in which responders are added.
 
 InstanceMethods::
 
@@ -33,8 +33,8 @@ method::learn
 Wait for the next aftertouch message, reset self to match src, chan.
 code::
 (
-c = TouchResponder({ |src,chan,value|
-		[src,chan,value].postln;
+c = TouchResponder({ |src, chan, value|
+		[src, chan, value].postln;
 	});
 	c.learn; // wait for the first touch message
 )
@@ -46,8 +46,8 @@ Examples::
 
 code::
 (
-	c = TouchResponder({ |src,chan,val|
-		[src,chan,val].postln;
+	c = TouchResponder({ |src, chan, val|
+		[src, chan, val].postln;
 		},
 		nil, // any source
 		nil, // any channel
@@ -60,8 +60,8 @@ c.remove
 
 code::
 (
-	c = TouchResponder({ |src,chan,val|
-		[src,chan,val].postln;
+	c = TouchResponder({ |src, chan, val|
+		[src, chan, val].postln;
 		},
 		nil, // any source
 		nil, // any channel

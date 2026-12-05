@@ -5,12 +5,11 @@
 #include "utilities/static_pool.hpp"
 
 using namespace nova;
-using namespace std;
 
 namespace {
 
 struct foo {
-    foo(void) {}
+    foo() {}
     int data[4];
 };
 

@@ -38,8 +38,8 @@ void QcSimpleWidget::setBackground(const QColor& c) {
     update();
 }
 
-void QcSimpleWidget::setBackgroundImage(const QtCollider::SharedImage& image, const QRectF& rect, int tileMode,
-                                        double opacity) {
+void QcSimpleWidget::setBackgroundImage(const QSharedPointer<QtCollider::Image>& image, const QRectF& rect,
+                                        int tileMode, double opacity) {
     _bkg_image.setImage(image, rect, tileMode, opacity);
     update();
 }
@@ -56,7 +56,7 @@ void QcSimpleWidget::paintEvent(QPaintEvent* e) {
 
 class QcCustomPaintedFactory : public QcWidgetFactory<QcCustomPainted> {
 protected:
-    virtual void initialize(QWidgetProxy* p, QcCustomPainted* w) {
+    void initialize(QWidgetProxy* p, QcCustomPainted* w) override {
         QObject::connect(w, SIGNAL(painting(QPainter*)), p, SLOT(customPaint(QPainter*)));
     }
 };

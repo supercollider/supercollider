@@ -24,7 +24,6 @@
 #include "SC_SequencedCommand.h"
 #include "scsynthsend.h"
 #include <string.h>
-#include <ctype.h>
 #include "SC_Prototypes.h"
 #include "SC_Str4.h"
 #include "SC_WorldOptions.h"
@@ -124,9 +123,9 @@ void SendFailureWithIntValue(ReplyAddress* inReply, const char* inCommandName, c
     packet.addtag(',');
     packet.addtag('s');
     packet.addtag('s');
+    packet.addtag('i');
     packet.adds(inCommandName);
     packet.adds(errString);
-    packet.addtag('i');
     packet.addi((int)index);
     SendReply(inReply, packet.data(), packet.size());
 }
@@ -163,8 +162,6 @@ void ReportLateness(ReplyAddress* inReply, float32 seconds) {
 
 SC_NamedObj::SC_NamedObj() { SetName("?"); }
 
-SC_NamedObj::~SC_NamedObj() {}
-
 void SC_NamedObj::SetName(const int32* inName) {
     if (str4len(inName) > (int)kSCNameLen)
         return;
@@ -181,22 +178,18 @@ void SC_NamedObj::SetName(const char* inName) {
 
 SC_LibCmd::SC_LibCmd(SC_CommandFunc inFunc): mFunc(inFunc) {}
 
-SCErr SC_LibCmd::Perform(struct World* inWorld, int inSize, char* inData, ReplyAddress* inReply) {
+SCErr SC_LibCmd::Perform(World* inWorld, const char* inData, int inSize, const ReplyAddress* inReply) {
     SCErr err;
     //	int kSendError = 1;		// i.e., 0x01 | 0x02;
     try {
         err = (mFunc)(inWorld, inSize, inData, inReply);
-    } catch (int iexc) {
-        err = iexc;
-    } catch (std::exception& exc) {
+    } catch (int iexc) { err = iexc; } catch (std::exception& exc) {
         if (inWorld->mLocalErrorNotification <= 0 && inWorld->mErrorNotification) {
             CallSendFailureCommand(inWorld, (char*)Name(), exc.what(), inReply);
             scprintf("FAILURE IN SERVER %s %s\n", (char*)Name(), exc.what());
         }
         return kSCErr_Failed;
-    } catch (...) {
-        err = kSCErr_Failed;
-    }
+    } catch (...) { err = kSCErr_Failed; }
     if (err && (inWorld->mLocalErrorNotification <= 0 && inWorld->mErrorNotification)) {
         char errstr[128];
         SC_ErrorString(err, errstr);

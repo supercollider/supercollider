@@ -48,14 +48,12 @@
 
 // FIXME: These includes needs to be last on Windows, otherwise Ableton build breaks
 // (Windows header include ordering dependencies)
-#include "SC_Win32Utils.h"
 #ifdef _MSC_VER
 #    include "wintime.h"
 #else
 #    include <sys/time.h>
 #endif
 
-static const double dInfinity = std::numeric_limits<double>::infinity();
 
 void runAwakeMessage(VMGlobals* g);
 
@@ -184,7 +182,7 @@ bool getheap(VMGlobals* g, PyrObject* heapArg, double* schedtime, PyrSlot* task)
 }
 
 void offsetheap(VMGlobals* g, PyrObject* heap, double offset) {
-    long i;
+    std::int64_t i;
     for (i = 0; i < heap->size; i += 2) {
         SetRaw(&heap->slots[i], slotRawFloat(&heap->slots[i]) + offset);
         // post("%3d %9.2f %9.2f\n", i>>1, heap->slots[i].uf, offset);
@@ -220,7 +218,7 @@ int64 gHostStartNanos = 0;
 
 int64 gElapsedOSCoffset = 0;
 
-const int32 kSECONDS_FROM_1900_to_1970 = (int32)2208988800UL; /* 17 leap years */
+const int32 kSECONDS_FROM_1900_to_1970 = (int32)2208988800ULL; /* 17 leap years */
 
 static void syncOSCOffsetWithTimeOfDay();
 void resyncThread();
@@ -447,7 +445,7 @@ static void schedRunFunc() {
             SetObject(g->sp, s_systemclock->u.classobj);
 
             runAwakeMessage(g);
-            long err = slotDoubleVal(&g->result, &delta);
+            std::int64_t err = slotDoubleVal(&g->result, &delta);
             if (!err) {
                 // add delta time and reschedule
                 double time = schedtime + delta;
@@ -565,8 +563,7 @@ SCLANG_DLLEXPORT_C void schedRun() {
     // gLangMutex must be locked
     gRunSched = true;
 
-    SC_Thread thread(schedRunFunc);
-    gSchedThread = std::move(thread);
+    gSchedThread = std::thread(schedRunFunc);
 
 #ifdef __APPLE__
     int policy;
@@ -628,7 +625,7 @@ new clock:
 
 TempoClock* TempoClock::sAll = nullptr;
 
-void TempoClock_stopAll(void) {
+void TempoClock_stopAll() {
     // printf("->TempoClock_stopAll %p\n", TempoClock::sAll);
     auto* clock = TempoClock::GetAll();
     while (clock) {
@@ -661,8 +658,7 @@ TempoClock::TempoClock(VMGlobals* inVMGlobals, PyrObject* inTempoClockObj, doubl
     mQueue->size = 1;
     SetInt(&mQueue->count, 0);
 
-    SC_Thread thread(std::bind(&TempoClock::Run, this));
-    mThread = std::move(thread);
+    mThread = std::thread(&TempoClock::Run, this);
 
 #ifdef __APPLE__
     int machprio;
@@ -688,7 +684,7 @@ TempoClock::TempoClock(VMGlobals* inVMGlobals, PyrObject* inTempoClockObj, doubl
 
 void TempoClock::StopReq() {
     // printf("->TempoClock::StopReq\n");
-    SC_Thread stopThread(std::bind(&TempoClock::StopAndDelete, this));
+    std::thread stopThread(&TempoClock::StopAndDelete, this);
     stopThread.detach();
 
     // printf("<-TempoClock::StopReq\n");
@@ -809,7 +805,7 @@ void* TempoClock::Run() {
             SetObject(g->sp, mTempoClockObj);
 
             runAwakeMessage(g);
-            long err = slotDoubleVal(&g->result, &delta);
+            std::int64_t err = slotDoubleVal(&g->result, &delta);
             if (!err) {
                 // add delta time and reschedule
                 double beats = mBeats + delta;
@@ -839,7 +835,7 @@ void TempoClock::Flush()
         ++g->sp;	SetObject(g->sp, mTempoClockObj);
 
         runAwakeMessage(g);
-        long err = slotDoubleVal(&g->result, &delta);
+        std::int64_t err = slotDoubleVal(&g->result, &delta);
         if (!err) {
             // add delta time and reschedule
             double beats = mBeats + delta;
