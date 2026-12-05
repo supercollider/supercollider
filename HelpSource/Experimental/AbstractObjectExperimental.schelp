@@ -40,6 +40,7 @@ a.play;
 a.poke(5);
 a.poke(n:12, strum:0.1);
 
+
 // it still behaves like a number otherwise
 a.neg
 a + 100
@@ -83,7 +84,7 @@ b = [1, 2, 9.0] * a;
 
 b +.t b
 b *.t b
-b +.x b
+b +.x [1, 2, 9.0]
 
 // use Ref for methods that escape the rewrapping
 // defining methods like above:
@@ -110,7 +111,21 @@ b.play;
 // now change the dependant
 ~controller.put(\freq, 900);
 ~controller.put(key:\freq, value: 100);
+~controller.releaseDependants;
 
+// if we are only interested in a particular set of messages:
+(
+~obj1 = { |self, what ... args, kwargs|
+	var changed = [\put, \removeAt];
+	if(changed.includes(what)) { "% - I've just received an update!\n".postf(self); args.postln; kwargs.postln }
+};
+)
+
+~controller.addDependant(~obj1);
+~controller.put(\freq, [200, 230, 900]); // responds
+~controller.play; // does not respond
+~controller.removeAt(\freq); // responds
+~controller.play; // does not respond
 
 
 ::
