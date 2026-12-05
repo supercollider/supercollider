@@ -28,6 +28,7 @@ a = BasicObjectExperimental.new; "";
 a.postln;
 
 
+
 // DelegatorExperimental is an object that holds another one to which it forwards messages
 // it also has a dictionary (pr_method_dict) for methods that override the inner objects responses
 // it supports the double dispatch needed for math operations.
@@ -102,8 +103,8 @@ b.play;
 
 (
 ~controller = DependantsExperimental((freq: 440));
-~obj1 = { |self ...args, kwargs| "% - I've just received an update!\n".postf(self); args.postln; kwargs.postln; };
-~obj2 = { |self ...args, kwargs| "% - Also I've just received an update!\n".postf(self); args.postln; kwargs.postln; };
+~obj1 = { |self ...args, kwargs| "% \nI've just received an update!\n".postf(self); args.postln; kwargs.postln; };
+~obj2 = { |self ...args, kwargs| "% \nAlso I've just received an update!\n".postf(self); args.postln; kwargs.postln; };
 ~controller.addDependant(~obj1);
 ~controller.addDependant(~obj2);
 )
@@ -111,13 +112,15 @@ b.play;
 // now change the dependant
 ~controller.put(\freq, 900);
 ~controller.put(key:\freq, value: 100);
+~controller.play;
 ~controller.releaseDependants;
+~controller.put(\freq, 300);
 
 // if we are only interested in a particular set of messages:
 (
 ~obj1 = { |self, what ... args, kwargs|
 	var changed = [\put, \removeAt];
-	if(changed.includes(what)) { "% - I've just received an update!\n".postf(self); args.postln; kwargs.postln }
+	if(changed.includes(what)) { "% \nI've just received an update!\n".postf(self); args.postln; kwargs.postln }
 };
 )
 
@@ -127,5 +130,33 @@ b.play;
 ~controller.removeAt(\freq); // responds
 ~controller.play; // does not respond
 
+
+// Logger
+
+// a logger calls a function for every message passed to its object.
+
+(
+~list = LoggerExperimental(
+	object: List[1, 2, 3, 4],
+	before: { |self, selector...args|
+		"--- message call % with these args ---".format(selector).postln;
+		args.postln
+	},
+	after: { |self, result|
+		"--- message call resulted in: ---".format(result).postln;
+		result.postln;
+	},
+	rewrap: true
+);
+)
+
+~list.reverse;
+~list.pyramid;
+~list.add(71);
+~newList = ~list ++ [10, 12, 15];
+~newList.reverse;
+~newList = ~list.addAll(~newList);
+// but note that ++ doesn't do yet what it should (these are the difficult edge cases!)
+~list ++ ~newList
 
 ::

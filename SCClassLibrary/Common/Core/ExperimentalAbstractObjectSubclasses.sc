@@ -73,6 +73,32 @@ BasicObjectExperimental : AbstractObjectExperimental {
 
 /*
 
+Superclass for all containers that wrap another object.
+
+*/
+
+AbstractContainerExperimental : BasicObjectExperimental {
+	var <pr_object;
+
+	dereferenceOperand {
+		^this.pr_object
+	}
+
+	printOn { arg stream;
+		stream << this.class.name << "(";
+		pr_object.printOn(stream);
+		stream << ")";
+	}
+
+	storeOn { arg stream;
+		stream << this.class.name << "(";
+		pr_object.storeOn(stream);
+		stream << ")";
+	}
+}
+
+/*
+
 A wrapper that contains an object and a set of additional functions called by message calls.
 Every message that is not in the pr_method_dict is passed on to the object.
 
@@ -80,8 +106,48 @@ We always call getters for instance variables like this.pr_object, so that subcl
 
 */
 
-DelegatorExperimental : BasicObjectExperimental {
-	var <pr_object, <>pr_method_dict, rewrap;
+LoggerExperimental : AbstractContainerExperimental {
+	var before, after, rewrap;
+
+	*new { |object, before, after, rewrap = false|
+		^super.newCopyArgs(object, before, after, rewrap)
+	}
+
+	doesNotUnderstand { |aSelector ... args, kwargs|
+		var return;
+		before.value(this, aSelector, [this.pr_object] ++ args, kwargs);
+		return = this.pr_object.performArgs(aSelector, args, kwargs);
+		after.value(this, return);
+		^if(rewrap) {
+			this.class.new(return.dereferenceOperand, before, after, rewrap)
+		} { return }
+	}
+
+	reverseDoesNotUnderstand { |aSelector, thing ... args, kwargs|
+		var secondOperand = this.pr_object;
+		var return;
+		before.value(this, aSelector, [thing, secondOperand] ++ args, kwargs);
+		return = thing.performArgs(aSelector, [secondOperand] ++ args, kwargs);
+		after.value(this, return);
+
+		^if(rewrap) {
+			this.class.new(return.dereferenceOperand, before, after, rewrap)
+		} { return }
+	}
+
+}
+
+/*
+
+A wrapper that contains an object and a set of additional functions called by message calls.
+Every message that is not in the pr_method_dict is passed on to the object.
+
+We always call getters for instance variables like this.pr_object, so that subclasses can redirect if necessary.
+
+*/
+
+DelegatorExperimental : AbstractContainerExperimental {
+	var <>pr_method_dict, rewrap;
 
 	*new { |object, pr_method_dict, rewrap = false|
 		^super.newCopyArgs(object, pr_method_dict ?? { IdentityDictionary.new }, rewrap)
@@ -117,22 +183,6 @@ DelegatorExperimental : BasicObjectExperimental {
 		} { return }
 	}
 
-	dereferenceOperand {
-		^this.pr_object
-	}
-
-	printOn { arg stream;
-		stream << this.class.name << "(";
-		pr_object.printOn(stream);
-		stream << ")";
-	}
-
-	storeOn { arg stream;
-		stream << this.class.name << "(";
-		pr_object.storeOn(stream);
-		stream << ")";
-	}
-
 
 }
 
@@ -147,8 +197,8 @@ So there is no need to implement a "changed" message.
 
 */
 
-DependantsExperimental : BasicObjectExperimental {
-	var <>pr_object, <>pr_dependants;
+DependantsExperimental : AbstractContainerExperimental {
+	var <>pr_dependants;
 
 	*new { |object|
 		^super.newCopyArgs(object, IdentitySet.new)
@@ -169,20 +219,6 @@ DependantsExperimental : BasicObjectExperimental {
 
 	releaseDependants {
 		this.pr_dependants.clear
-	}
-
-	// these are needed for printing
-
-	printOn { arg stream;
-		stream << this.class.name << "(";
-		this.pr_object.printOn(stream);
-		stream << ")";
-	}
-
-	storeOn { arg stream;
-		stream << this.class.name << "(";
-		this.pr_object.storeOn(stream);
-		stream << ")";
 	}
 
 
