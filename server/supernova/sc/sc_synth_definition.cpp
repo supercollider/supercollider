@@ -96,6 +96,8 @@ sc_synth_definition::sc_synth_definition(sc_synthdef&& sd):
 
         slot_resolver::register_slot(name, current_index, controls_per_parameter);
     }
+
+    assert(parameter_count() == number_of_slots());
 }
 
 
