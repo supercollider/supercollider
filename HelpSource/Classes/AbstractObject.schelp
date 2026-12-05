@@ -80,7 +80,7 @@ a.do { |i| i.postln };
 a.dup
 
 // Now often, one wants to lift the whole exchange to the behaviour of such a wrapper.
-// in other words, we want to stay in, keep the response wrapped in a copy of the wrapper.
+// in other words, we want the return value to stay inside, keep it wrapped in a copy of the wrapper.
 // this is a behaviour specified with the rewrap argument. It can be escaped by using a ref of a function.
 
 a = DelegatorExperimental([0, 5, 7], rewrap: true);
