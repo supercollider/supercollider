@@ -174,12 +174,22 @@ b.play;
 ~list.reverse;
 ~list.pyramid;
 ~list.add(71);
+~list.size - 1;
 ~newList = ~list ++ [10, 12, 15];
 ~newList.reverse;
 ~newList = ~list.addAll(~newList);
 // but note that ++ doesn't do yet what it should (these are the difficult edge cases!)
 ~list ++ ~newList
-// reason: in ++ the newList is called size, and of course it returns its result wrapped.
-~newList.size;
+// this is the reason:
+// in ++ the newList is called size, and of course it returns its result wrapped.
+~list.size + ~newList.size;
+// this wrapped size is then passed into the size argument of a new list, which fails in a primitive:
+List.new(~list.size + ~newList.size);
+// Primitive '_BasicNew' failed with message : 'Index not an Integer'.
+[1, 2, 3, 4, 5, 6].at(~list.size); // same here!
+// Primitive '_BasicAt' failed with message : 'Index not an Integer'.
+
+// sclang is not turtles all the way down, so here we hit some ground.
+
 
 ::
