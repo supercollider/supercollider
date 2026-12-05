@@ -11,7 +11,7 @@ Note that implementing doesNotUnderstand requires some care, because when there 
 
 BasicObjectExperimental : AbstractObjectExperimental {
 
-	// the methods below need to be added for a basic interoperability
+	// the methods below need to be added for a basic interoperability with the rest of the class library
 	// it is a minimal set that may need extension in cleaning up.
 	// they can always overridden in subclassses if a different behavior is needed
 

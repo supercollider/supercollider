@@ -92,6 +92,7 @@ a + 9.0
 [1, 2] +.t a
 [1, 2] +.x a
 a +.x [1, 2]
+a +.1 [1, 2]
 
 // redefining methods
 a.pr_method_dict['+'] =  { |self, other, adverb| self - other }; // replace plus by minus
