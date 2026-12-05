@@ -109,7 +109,7 @@ We always call getters for instance variables like this.pr_object, so that subcl
 LoggerExperimental : AbstractDelegatorExperimental {
 	var before, after, rewrap;
 
-	*new { |object, before, after, rewrap = false|
+	*new { |object, before, after, rewrap = (false)|
 		^super.newCopyArgs(object, before, after, rewrap)
 	}
 
@@ -126,9 +126,9 @@ LoggerExperimental : AbstractDelegatorExperimental {
 	reverseDoesNotUnderstand { |aSelector, thing ... args, kwargs|
 		var secondOperand = this.pr_object;
 		var return;
-		before.value(this, aSelector, [thing, secondOperand] ++ args, kwargs);
+		before !? { before.value(this, aSelector, [thing, secondOperand] ++ args, kwargs) };
 		return = thing.performArgs(aSelector, [secondOperand] ++ args, kwargs);
-		after.value(this, return);
+		after !? { after.value(this, return) };
 
 		^if(rewrap) {
 			this.class.new(return.dereferenceOperand, before, after, rewrap)
@@ -149,7 +149,7 @@ We always call getters for instance variables like this.pr_object, so that subcl
 DelegatorExperimental : AbstractDelegatorExperimental {
 	var <>pr_method_dict, rewrap;
 
-	*new { |object, pr_method_dict, rewrap = false|
+	*new { |object, pr_method_dict, rewrap = (false)|
 		^super.newCopyArgs(object, pr_method_dict ?? { IdentityDictionary.new }, rewrap)
 	}
 
