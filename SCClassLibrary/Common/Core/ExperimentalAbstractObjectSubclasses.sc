@@ -123,7 +123,9 @@ LoggerExperimental : AbstractDelegatorExperimental {
 		return = receiver.performArgs(aSelector, args, kwargs);
 		after.value(this, return);
 		^if(rewrap) {
-			this.class.new(return.dereferenceOperand, before, after, rewrap)
+			if(return === receiver) { this } {
+				this.class.new(return.dereferenceOperand, before, after, rewrap)
+			}
 		} { return }
 	}
 
@@ -135,7 +137,14 @@ LoggerExperimental : AbstractDelegatorExperimental {
 		after !? { after.value(this, return) };
 
 		^if(rewrap) {
-			this.class.new(return.dereferenceOperand, before, after, rewrap)
+			// why secondOperand? example: a = Logger([1, 2]); b = 10;
+			// then, b + a will call a.performBinaryOpOnSimpleNumber('+', b)
+			// which will call a.reverseDoesNotUnderstand('+', b)
+			// which then brings us here: thing is b
+			// if b + a == a, we should just return a
+			if(return === secondOperand) { this } {
+				this.class.new(return.dereferenceOperand, before, after, rewrap)
+			}
 		} { return }
 	}
 
@@ -159,14 +168,17 @@ DelegatorExperimental : AbstractDelegatorExperimental {
 
 	doesNotUnderstand { |aSelector ... args, kwargs|
 		var func = this.pr_method_dict[aSelector];
+		var receiver = this.pr_object;
 		var shouldRewrap = rewrap and: { func.dereference === func };
 		var return = if(func.notNil) {
-			func.dereference.performArgs(\value, [this.pr_object] ++ args, kwargs)
+			func.dereference.performArgs(\value, [receiver] ++ args, kwargs)
 		} {
-			this.pr_object.performArgs(aSelector, args, kwargs)
+			receiver.performArgs(aSelector, args, kwargs)
 		};
 		^if(shouldRewrap) {
-			this.class.new(return.dereferenceOperand, this.pr_method_dict.copy, rewrap)
+			if(return === receiver) { this } {
+				this.class.new(return.dereferenceOperand, this.pr_method_dict.copy, rewrap)
+			}
 		} { return }
 	}
 
@@ -183,7 +195,9 @@ DelegatorExperimental : AbstractDelegatorExperimental {
 			thing.performArgs(aSelector, [secondOperand] ++ args, kwargs)
 		};
 		^if(shouldRewrap) {
-			this.class.new(return.dereferenceOperand, this.pr_method_dict.copy, rewrap)
+			if(return === secondOperand) { this } {
+				this.class.new(return.dereferenceOperand, this.pr_method_dict.copy, rewrap)
+			}
 		} { return }
 	}
 
