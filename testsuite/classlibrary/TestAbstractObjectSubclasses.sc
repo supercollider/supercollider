@@ -108,7 +108,8 @@ TestLoggerExperimental : UnitTest {
 		o = [1, 2, 3];
 		a = LoggerExperimental(o, before: { p = p + 1 }, after: { q = q + 1 }, rewrap: true);
 		b = a.neg;
-		this.assert(p == q == 1, "before and after functions should have been called");
+		this.assertEquals(p, 1, "before function should have been called once");
+		this.assertEquals(p, q, "both before and after functions should have been called");
 	}
 
 	test_function_calls_rewrapped {
@@ -121,7 +122,7 @@ TestLoggerExperimental : UnitTest {
 		this.assertEquals(p, q, "both before and after functions should have been called");
 
 		c = b.neg;
-		this.assert(p, q, "both before and after functions should have been called for the rewrapped result");
+		this.assertEquals(p, q, "both before and after functions should have been called for the rewrapped result");
 	}
 
 }
