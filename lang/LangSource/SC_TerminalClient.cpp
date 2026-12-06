@@ -60,6 +60,7 @@
 #include "PyrSlot.h"
 #include "VMGlobals.h"
 #include "SC_Filesystem.hpp"
+#include "SC_ParentProcessWatcher.hpp"
 #include "SC_Version.hpp"
 
 #include <filesystem>
@@ -109,6 +110,13 @@ int SC_TerminalClient::run(int argc, char** argv) {
         return *errorCode;
     }
 
+    ParentProcessWatcher parentProcessWatcher;
+    if (auto pid = cliOptions.mParentPid) {
+        try {
+            parentProcessWatcher.start(pid, [this]() { onQuit(0); });
+        } catch (const std::exception& e) { post("WARNING: can not watch parent process: %s\n", e.what()); }
+    }
+
     // initialize runtime
     initRuntime(opt);
 
@@ -117,7 +125,6 @@ int SC_TerminalClient::run(int argc, char** argv) {
         std::filesystem::create_directories(SC_Filesystem::instance().getDirectory(SC_Filesystem::DirName::UserConfig));
 
     // startup library
-
     if (!compileLibrary(opt.mStandalone)) {
         post("ERROR: Library has not been compiled successfully.\n");
         shutdownLibrary();

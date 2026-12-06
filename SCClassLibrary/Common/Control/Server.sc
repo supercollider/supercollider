@@ -78,7 +78,7 @@ ServerOptions {
 		}
 	}
 
-	asOptionsString { | port = 57110 |
+	asOptionsString { | port = 57110, parentPid |
 		var o = if(protocol == \tcp) { " -t " } { " -u " } ++ port;
 
 		o = o ++ " -a " ++ (numPrivateAudioBusChannels + numInputBusChannels + numOutputBusChannels).asInteger;
@@ -140,6 +140,10 @@ ServerOptions {
 
 		if (thisProcess.platform.name === \osx && safetyClipThreshold.notNil) {
 			o = o ++ " -s " ++ safetyClipThreshold
+		};
+
+		if (parentPid.notNil) {
+			o = o ++ " --parent-pid " ++ parentPid
 		};
 
 		^o
@@ -950,7 +954,7 @@ Server {
 			onComplete.value;
 		} {
 			this.disconnectSharedMemory;
-			pid = unixCmd(program ++ options.asOptionsString(addr.port), { |exitCode|
+			pid = unixCmd(program ++ options.asOptionsString(addr.port, thisProcess.pid), { |exitCode|
 				this.prOnServerProcessExit(exitCode);
 			});
 			("Booting server '%' on address %:%.").format(this.name, addr.hostname, addr.port.asString).postln;

@@ -238,6 +238,7 @@ add_executable(supernova
     ${supernova_headers}
 
     # these files contain code only used in main()
+    ${CMAKE_SOURCE_DIR}/common/SC_ParentProcessWatcher.cpp
     ${CMAKE_SOURCE_DIR}/common/SC_ServerBootDelayWarning.cpp
     ${CMAKE_SOURCE_DIR}/common/SC_ServerProgramOptions.cpp
     $<$<BOOL:${APPLE}>: ${CMAKE_SOURCE_DIR}/common/SC_AppleEventLoop.mm >

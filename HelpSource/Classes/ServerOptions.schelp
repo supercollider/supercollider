@@ -153,6 +153,9 @@ subsection:: Other Instance Methods
 method:: asOptionsString
 argument:: port
 The port number for the resulting server app. Default value is 57110.
+argument:: parentPid
+Optional parent PID number. If not nil, the Server continually watches the given PID and automatically quits if the process is not alive.
+This is typically used to prevent zombie Server processes after sclang crashes.
 Returns:: a String specifying the options in the format required by the command-line server app (scsynth or supernova).
 
 method:: firstPrivateBus

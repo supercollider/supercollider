@@ -18,18 +18,18 @@
 
 #include <csignal>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <vector>
 
-#include "SC_ServerBootDelayWarning.h"
-
-#include <filesystem>
 #include <boost/algorithm/string.hpp>
 
 #include "server.hpp"
 
 #include "SC_EventLoop.hpp"
+#include "SC_ParentProcessWatcher.hpp"
+#include "SC_ServerBootDelayWarning.h"
 #include "SC_ServerProgramOptions.hpp"
 
 #include "../sc/sc_ugen_factory.hpp"
@@ -324,8 +324,8 @@ int supernova_main(int argc, char* argv[]) {
     std::cout << "compiled for debugging" << std::endl;
 #endif
 
-    ServerBootDelayWarningTimer bootDelayWarningTimer;
-    bootDelayWarningTimer.start();
+    ServerBootDelayWarningTimer boot_delay_warning_timer;
+    boot_delay_warning_timer.start();
 
     // FIXME should have more granular error handling
     try {
@@ -339,10 +339,19 @@ int supernova_main(int argc, char* argv[]) {
         load_synthdefs(server, args);
 
         if (args.mRealTime) {
+            ParentProcessWatcher parent_process_watcher;
+            if (auto pid = args.mParentPID) {
+                try {
+                    parent_process_watcher.start(pid, [&server]() { server.terminate(); });
+                } catch (const std::exception& e) {
+                    std::cout << "WARNING: cannot watch parent process: " << e.what() << std::endl;
+                }
+            }
+
             try {
                 start_audio_backend(args);
                 // Server is ready!
-                bootDelayWarningTimer.stop();
+                boot_delay_warning_timer.stop();
                 std::cout << "Supernova ready" << std::endl;
             } catch (std::exception const& e) {
                 std::cout << "\n*** ERROR: could not start audio backend: " << e.what() << std::endl;
@@ -351,7 +360,7 @@ int supernova_main(int argc, char* argv[]) {
             EventLoop::run([&server]() { server.run(); });
         } else {
             // Server is ready!
-            bootDelayWarningTimer.stop();
+            boot_delay_warning_timer.stop();
             try {
                 server.run_nonrt_synthesis(args);
             } catch (std::exception const& e) {

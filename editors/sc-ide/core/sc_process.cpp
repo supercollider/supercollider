@@ -146,8 +146,10 @@ void ScProcess::startLanguage(void) {
     QStringList sclangArguments;
     if (!configFile.isEmpty())
         sclangArguments << "-l" << configFile;
+
     sclangArguments << "-i"
-                    << "scqt";
+                    << "scqt"
+                    << "--parent-pid" << QString::number(QCoreApplication::applicationPid());
 
     if (!languagePort.isEmpty()) {
         sclangArguments << "--port" << languagePort;
