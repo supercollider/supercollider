@@ -23,6 +23,7 @@
 #include "SC_HiddenWorld.h"
 #include "SC_WorldOptions.h"
 #include "SC_Time.hpp"
+#include "SC_RealtimeSanitizer.h"
 #include <math.h>
 #include <stdlib.h>
 #include "SC_PaUtils.hpp"
@@ -124,7 +125,8 @@ static int SC_PortAudioStreamCallback(const void* input, void* output, unsigned 
 }
 void sc_SetDenormalFlags();
 int SC_PortAudioDriver::PortAudioCallback(const void* input, void* output, unsigned long frameCount,
-                                          const PaStreamCallbackTimeInfo* timeInfo, PaStreamCallbackFlags statusFlags) {
+                                          const PaStreamCallbackTimeInfo* timeInfo,
+                                          PaStreamCallbackFlags statusFlags) SC_RTSAN_NONBLOCKING {
     sc_SetDenormalFlags();
     World* world = mWorld;
     (void)frameCount, timeInfo, statusFlags; // suppress unused parameter warnings
