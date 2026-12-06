@@ -72,8 +72,11 @@ protected:
         bool success = slot_resolver_map.insert(*elem).second;
         assert(success);
 
-        if (size_t(i) >= slot_names.size())
-            slot_names.resize(i + 1, nullptr);
+        // in the case of an arrayed control, only the first slot is set to the control name,
+        // all remaining slots are set to 'nullptr'. See also name_of_slot().
+        const size_t slot_end = i + number_of_values;
+        if (slot_end > slot_names.size())
+            slot_names.resize(slot_end, nullptr);
         slot_names[i] = elem->name();
     }
 
@@ -108,8 +111,11 @@ public:
     }
     /*@}*/
 
+    /** the total number of slots. This should be the same as the number of SynthDef controls */
     size_t number_of_slots() const { return slot_names.size(); }
 
+    /** get the name of a slot index. Returns nullptr if the slot does not have an associated name,
+     *  e.g. purely numeric controls or elements of arrayed controls (beyond the first element) */
     const char* name_of_slot(size_t slot_index) const {
         assert(slot_index < slot_names.size());
         return slot_names[slot_index];
