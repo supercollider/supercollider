@@ -1,0 +1,150 @@
+class:: BufWrArray
+summary:: Writes multiple Buffer frames of a single channel
+related:: Classes/BufRdArray, Classes/BufWr
+categories:: UGens>Buffer
+
+Description::
+Writes an input array to a buffer, writing each array element to a subsequent
+buffer frame. This is different from link::Classes/BufWr::, which writes
+multiple channels to a single buffer frame.
+
+note:: BufWrArray (in difference to  link::Classes/BufRdArray::) does not do multichannel expansion, because input is an array. ::
+
+subsection:: In comparison to BufWr
+link::Classes/BufWr::'s input is an array of channels for a single frame, while BufWrArray's input is an array of
+frames for a single channel.
+One can imagine BufWr
+as having a single writing head, moving through frames, while BufWrArray has
+multiple writing heads, each staying still on a different frame.
+
+It provides an optimization when multiple indices needs to be written at the same
+time:
+code::
+b = Buffer.alloc(s, 10);
+{ BufWrArray.kr(DC.kr((0..9)), b) } // writes [0,1,2,3,4,5,6,7,8,9]
+// the same results would require creating 10 BufWr UGens:
+{ BufWr.kr((0..9), b) }
+::
+This optimization, requiring fewer UGens to write multiple frames, becomes
+significative for instance when dealing with analysis buffers where hundreds of
+frames need to be written at the same time.
+
+subsection:: Writing to buffers as flat arrays
+
+For multi-channel buffers, BufWrArray defaults to writing a single channel.
+However, by setting its channel argument to -1, BufWrArray can treat a buffer as flat,
+interleaved sequence of values, thus allowing for writing to multiple channels
+and frames at the same time.
+See link::#examples:: below, and link::Classes/Buffer#Multichannel Buffers:: for more info.
+
+classmethods::
+private:: categories
+method:: ar, kr
+
+argument::inputArray
+Input UGens.
+
+argument::bufnum
+The index of the buffer to use.
+
+argument::channel
+Modulateable channel index, select which channel to write to, or teletype::-1::
+for writing an
+interleaved flat series (see link::examples:: below). Wraps around buffer
+channels.
+
+argument::startFrame
+The frame index to start writing from. Exceeding the buffer's number of
+frames will wrap around. Modulateable.
+
+instancemethods::
+private:: checkInputs
+
+Examples::
+
+Writing multiple frames of a single channel.
+code::
+// allocate a 2 channels, 10 frames buffer
+b = Buffer.alloc(s, 10, 2)
+// write 10 frames to the first channel
+x = { BufRdArray.kr({LFNoise0.kr(1)}!10, b) }.play;
+x.free;
+
+// channel is modulateable
+
+(
+x = {
+	var ch = TIRand.kr(0, 1, Dust.kr(1));
+	BufRdArray.kr({LFNoise0.kr(1)}!10, ch)
+}.play;
+)
+x.free;
+
+b.free;
+::
+
+Writing multiple frames to multiple channels. Note that BufWrArray doesn't do
+multi-channel expansion:
+code::
+b = Buffer.alloc(s, 100, 10)
+// write 10 frames to all channels
+(
+x = {
+	10.collect { |ch|
+		BufRdArray.kr({LFNoise0.kr(1)}!10, b, ch);
+	}
+}.play;
+x.free;
+)
+
+b.free
+::
+
+
+To write to all buffer channels at the same time, set teletype::`channel: -1`::.
+The input needs to be a flat array with all channels interleaved;
+
+code::
+// alloc a 4-channel, 10 frames buffer
+b = Buffer.alloc(s, 10, 4)
+
+// write to the whole buffer (all channels, all frames) at once
+x = {
+	var channels = 4.collect { |ch|
+		10.collect { |frame| DC.kr(ch * 10 + frame) }
+	};
+	// interleaves all input channels to a flat array
+	var inputArray = channels.lace;
+	// write
+	BufWrArray.kr(inputArray, b, -1)
+}.play;
+
+x.free;
+b.free
+::
+
+Note that when using teletype::channels: -1::, the buffer is treated as if it
+was mono, so teletype::startFrame:: becomes an offset in samples, rather than in
+frames. To achieve a teletype::frameOffset::, multiply by
+teletype::BufChannels::.
+
+code::
+// alloc a 4-channel, 10 frames buffer
+b = Buffer.alloc(s, 10, 4)
+
+// write 2 frames for each channel, with variable frame offset
+x = {
+	var channels = 4.collect { |ch|
+		2.collect { |frame| DC.kr(ch * 10 + frame) }
+	};
+	// interleaves all input channels to a flat array
+	var inputArray = channels.lace;
+
+	// random frame offset
+	var frameOffset = TIRand.kr(0, 5, Dust.kr(1));
+	// write: provide offset in sample by multiplying for BufChannels
+	BufWrArray.kr(inputArray, b, -1, BufChannels.ir(b) * frameOffset)
+}.play;
+
+b.free
+::

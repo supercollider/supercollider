@@ -27,6 +27,7 @@
 
 #include "sc_align.hpp"
 
+static const float uninitializedControl = std::numeric_limits<float>::quiet_NaN();
 
 const int kMAXMEDIANSIZE = 32;
 
@@ -84,6 +85,17 @@ struct BufRd : public Unit {
 };
 
 struct BufWr : public Unit {
+    float m_fbufnum;
+    SndBuf* m_buf;
+};
+
+struct BufRdArray : public Unit {
+    float m_fbufnum;
+    float m_failedBufNum;
+    SndBuf* m_buf;
+};
+
+struct BufWrArray : public Unit {
     float m_fbufnum;
     SndBuf* m_buf;
 };
@@ -271,6 +283,18 @@ void BufRd_next_1(BufRd* unit, int inNumSamples);
 
 void BufWr_Ctor(BufWr* unit);
 void BufWr_next(BufWr* unit, int inNumSamples);
+
+void BufRdArray_Ctor(BufRdArray* unit);
+void BufRdArray_next_aa(BufRdArray* unit, int inNumSamples);
+void BufRdArray_next_ka(BufRdArray* unit, int inNumSamples);
+void BufRdArray_next_ak(BufRdArray* unit, int inNumSamples);
+void BufRdArray_next_kk(BufRdArray* unit, int inNumSamples);
+
+void BufWrArray_Ctor(BufWrArray* unit);
+void BufWrArray_next_aa(BufWrArray* unit, int inNumSamples);
+void BufWrArray_next_ka(BufWrArray* unit, int inNumSamples);
+void BufWrArray_next_ak(BufWrArray* unit, int inNumSamples);
+void BufWrArray_next_kk(BufWrArray* unit, int inNumSamples);
 
 void RecordBuf_Ctor(RecordBuf* unit);
 void RecordBuf_Dtor(RecordBuf* unit);
@@ -1228,6 +1252,169 @@ void BufWr_next(BufWr* unit, int inNumSamples) {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void BufRdArray_Ctor(BufRdArray* unit) {
+    unit->m_fbufnum = uninitializedControl;
+    unit->m_failedBufNum = uninitializedControl;
+
+    const bool channelIsAudioRate = INRATE(1) == calc_FullRate;
+    const bool startFrameIsAudioRate = INRATE(2) == calc_FullRate;
+
+    if (channelIsAudioRate && startFrameIsAudioRate) {
+        SETCALC(BufRdArray_next_aa);
+    } else if (channelIsAudioRate) {
+        SETCALC(BufRdArray_next_ak);
+    } else if (startFrameIsAudioRate) {
+        SETCALC(BufRdArray_next_ka);
+    } else {
+        SETCALC(BufRdArray_next_kk);
+    }
+    unit->mCalcFunc(unit, 1);
+}
+
+template <bool channelIsAudioRate, bool startFrameIsAudioRate>
+inline void BufRdArray_calc(BufRdArray* unit, int inNumSamples) {
+    GET_BUF_SHARED
+    if (!bufData) {
+        if (unit->mWorld->mVerbosity > -1 && (unit->m_failedBufNum != fbufnum)) {
+            Print("BufRdArray: no buffer data\n");
+            unit->m_failedBufNum = fbufnum;
+        }
+        ClearUnitOutputs(unit, inNumSamples);
+        return;
+    }
+
+    uint32 numOutputs = unit->mNumOutputs;
+
+    int32 channel, bufFrame, numChannels, numFrames;
+    if constexpr (!channelIsAudioRate) {
+        float inChannel = IN0(1);
+        // read as flat array if channel < 0
+        if (inChannel < 0) {
+            numChannels = 1;
+            numFrames = bufSamples;
+            channel = 0;
+        } else {
+            numChannels = bufChannels;
+            numFrames = bufFrames;
+            channel = sc_mod(static_cast<int32>(inChannel), numChannels);
+        }
+    }
+    if constexpr (!startFrameIsAudioRate) {
+        bufFrame = static_cast<int32>(IN0(2));
+    }
+
+    for (uint32 i = 0; i < inNumSamples; ++i) {
+        if constexpr (channelIsAudioRate) {
+            float inChannel = IN(1)[i];
+            if (inChannel < 0) {
+                numChannels = 1;
+                numFrames = bufSamples;
+                channel = 0;
+            } else {
+                numChannels = bufChannels;
+                numFrames = bufFrames;
+                channel = sc_mod(static_cast<int32>(inChannel), numChannels);
+            }
+        }
+        if constexpr (startFrameIsAudioRate) {
+            bufFrame = static_cast<int32>(IN(2)[i]);
+        }
+        for (uint32 outCh = 0; outCh < numOutputs; outCh++, bufFrame++) {
+            bufFrame = sc_mod(bufFrame, numFrames);
+            OUT(outCh)[i] = bufData[bufFrame * numChannels + channel];
+        }
+    }
+}
+
+void BufRdArray_next_kk(BufRdArray* unit, int numSamples) { BufRdArray_calc<false, false>(unit, numSamples); }
+void BufRdArray_next_ak(BufRdArray* unit, int numSamples) { BufRdArray_calc<true, false>(unit, numSamples); }
+void BufRdArray_next_ka(BufRdArray* unit, int numSamples) { BufRdArray_calc<false, true>(unit, numSamples); }
+void BufRdArray_next_aa(BufRdArray* unit, int numSamples) { BufRdArray_calc<true, true>(unit, numSamples); }
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void BufWrArray_Ctor(BufWrArray* unit) {
+    const bool channelIsAudioRate = INRATE(1) == calc_FullRate;
+    const bool startFrameIsAudioRate = INRATE(2) == calc_FullRate;
+
+    if (channelIsAudioRate && startFrameIsAudioRate) {
+        SETCALC(BufWrArray_next_aa);
+    } else if (channelIsAudioRate) {
+        SETCALC(BufWrArray_next_ak);
+    } else if (startFrameIsAudioRate) {
+        SETCALC(BufWrArray_next_ka);
+    } else {
+        SETCALC(BufWrArray_next_kk);
+    }
+
+    unit->m_fbufnum = uninitializedControl;
+
+    ClearUnitOutputs(unit, 1);
+}
+
+template <bool channelIsAudioRate, bool startFrameIsAudioRate>
+inline void BufWrArray_calc(BufWrArray* unit, int inNumSamples) {
+    GET_BUF
+    if (!bufData) {
+        if (unit->mWorld->mVerbosity > -1) {
+            Print("BufWrArray: no buffer data\n");
+        }
+        ClearUnitOutputs(unit, inNumSamples);
+        return;
+    }
+
+    int32 channel, bufFrame, numChannels, numFrames;
+    if constexpr (!channelIsAudioRate) {
+        float inChannel = IN0(1);
+        // read as flat array if channel < 0
+        if (inChannel < 0) {
+            numChannels = 1;
+            numFrames = bufSamples;
+            channel = 0;
+        } else {
+            numChannels = buf->channels;
+            numFrames = buf->frames;
+            channel = sc_mod(static_cast<int32>(inChannel), numChannels);
+        }
+    }
+    if constexpr (!startFrameIsAudioRate) {
+        bufFrame = static_cast<int32>(IN0(2));
+    }
+
+    uint32 numInputChannels = unit->mNumInputs - 3;
+    float** inData = &IN(3);
+    for (uint32 i = 0; i < inNumSamples; ++i) {
+        if constexpr (channelIsAudioRate) {
+            float inChannel = IN(1)[i];
+            // read as flat array if channel < 0
+            if (inChannel < 0) {
+                numChannels = 1;
+                numFrames = bufSamples;
+                channel = 0;
+            } else {
+                numChannels = buf->channels;
+                numFrames = buf->frames;
+                channel = sc_mod(static_cast<int32>(inChannel), numChannels);
+            }
+        }
+        if constexpr (startFrameIsAudioRate) {
+            bufFrame = static_cast<int32>(IN(2)[i]);
+        }
+        for (uint32 inCh = 0; inCh < numInputChannels; inCh++, bufFrame++) {
+            bufFrame = sc_mod(bufFrame, numFrames);
+            bufData[bufFrame * numChannels + channel] = inData[inCh][i];
+        }
+    }
+}
+
+void BufWrArray_next_kk(BufWrArray* unit, int numSamples) { BufWrArray_calc<false, false>(unit, numSamples); }
+void BufWrArray_next_ak(BufWrArray* unit, int numSamples) { BufWrArray_calc<true, false>(unit, numSamples); }
+void BufWrArray_next_ka(BufWrArray* unit, int numSamples) { BufWrArray_calc<false, true>(unit, numSamples); }
+void BufWrArray_next_aa(BufWrArray* unit, int numSamples) { BufWrArray_calc<true, true>(unit, numSamples); }
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 // bufnum=0, offset=0.0, recLevel=1.0, preLevel=0.0, run=1.0, loop=1.0, trigger=1.0
 
 void RecordBuf_Ctor(RecordBuf* unit) {
@@ -1607,8 +1794,6 @@ void RecordBuf_next_10(RecordBuf* unit, int inNumSamples) {
     unit->m_writepos = writepos;
 }
 
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -6938,6 +7123,8 @@ PluginLoad(Delay) {
     DefineDtorUnit(RecordBuf);
     DefineSimpleUnit(BufRd);
     DefineSimpleUnit(BufWr);
+    DefineSimpleUnit(BufRdArray);
+    DefineSimpleUnit(BufWrArray);
     DefineDtorUnit(Pitch);
 
     DefineSimpleUnit(BufDelayN);
