@@ -80,18 +80,22 @@ Superclass for all containers that delegate to another object.
 AbstractDelegatorExperimental : BasicObjectExperimental {
 	var <pr_object;
 
+	// behave like the enclosed object.
+	// to get the own class internally, we need to call super.class
+	class { ^pr_object.class }
+
 	dereferenceOperand {
 		^this.pr_object
 	}
 
 	printOn { arg stream;
-		stream << this.class.name << "(";
+		stream << super.class.name << "(";
 		pr_object.printOn(stream);
 		stream << ")";
 	}
 
 	storeOn { arg stream;
-		stream << this.class.name << "(";
+		stream << super.class.name << "(";
 		pr_object.storeOn(stream);
 		stream << ")";
 	}

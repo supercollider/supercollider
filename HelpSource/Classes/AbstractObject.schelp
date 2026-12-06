@@ -56,6 +56,7 @@ a = BasicObjectExperimental.new; "";
 // you can't even post to the post window:  you need to implement doesNotUnderstand.
 a.postln;
 
+a = AbstractDelegatorExperimental.new; // subclasses of this one will stand for what it encloses
 
 
 // DelegatorExperimental is an object that holds another one to which it forwards messages
@@ -63,6 +64,9 @@ a.postln;
 // it supports the double dispatch needed for math operations.
 
 a = DelegatorExperimental([0, 5, 7]); // use an array as something you can play and poke
+a.pr_object; // the array
+a.reverse; // call some method
+
 a.pr_method_dict[\play] =  { |self| (note:self).play };
 a.pr_method_dict[\poke] =  { |self, strum, n=12| (note:self + (0..n-1), strum:strum).play };
 
@@ -70,6 +74,8 @@ a.play;
 a.poke(5);
 a.poke(n:12, strum:0.1);
 
+a.class; // this returns the class of the object, not of the delegator.
+a.isKindOf(Array); // true
 
 // it still behaves like a number otherwise
 a.neg
