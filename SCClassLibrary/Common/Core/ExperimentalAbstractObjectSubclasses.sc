@@ -15,33 +15,33 @@ BasicObjectExperimental : AbstractObjectExperimental {
 	// it is a minimal set that may need extension in cleaning up.
 	// they can always overridden in subclassses if a different behavior is needed
 
-	// introspection
+	// introspection.
 
 	class { _ObjectClass; ^this.primitiveFailed }
 
 	// double dispatch
 
-	performBinaryOpOnSomething { |aSelector, thing, adverb|
+	performBinaryOpOnSomething { | aSelector, thing, adverb |
 		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
 	}
 
-	performBinaryOpOnSimpleNumber {  |aSelector, number, adverb|
+	performBinaryOpOnSimpleNumber {  | aSelector, number, adverb |
 		^this.reverseDoesNotUnderstand(aSelector, number, adverb)
 	}
 
-	performBinaryOpOnSignal { |aSelector, thing, adverb|
+	performBinaryOpOnSignal { | aSelector, thing, adverb |
 		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
 	}
 
-	performBinaryOpOnComplex { |aSelector, thing, adverb|
+	performBinaryOpOnComplex { | aSelector, thing, adverb |
 		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
 	}
 
-	performBinaryOpOnSeqColl { |aSelector, thing, adverb|
+	performBinaryOpOnSeqColl { | aSelector, thing, adverb |
 		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
 	}
 
-	performBinaryOpOnUGen { |aSelector, thing, adverb|
+	performBinaryOpOnUGen { | aSelector, thing, adverb |
 		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
 	}
 
@@ -51,21 +51,21 @@ BasicObjectExperimental : AbstractObjectExperimental {
 
 	// printing
 
-	asString { arg limit = 512;
-		var string = String.streamContentsLimit({ arg stream; this.printOn(stream); }, limit);
-		if (string.size >= limit, { ^(string ++ "...etc..."); });
+	asString { |limit = 512|
+		var string = String.streamContentsLimit({ |stream| this.printOn(stream) }, limit);
+		if (string.size >= limit, { ^(string ++ "...etc...") });
 		^string
 	}
 
 	asCompileString {
-		^String.streamContents({ arg stream; this.storeOn(stream); });
+		^String.streamContents({ |stream| this.storeOn(stream) });
 	}
 
-	printOn { arg stream;
+	printOn { |stream|
 		this.subclassResponsibility(thisMethod)
 	}
 
-	storeOn { arg stream;
+	storeOn { |stream|
 		this.subclassResponsibility(thisMethod)
 	}
 
@@ -88,13 +88,13 @@ AbstractDelegatorExperimental : BasicObjectExperimental {
 		^this.pr_object
 	}
 
-	printOn { arg stream;
+	printOn { |stream|
 		stream << super.class.name << "(";
 		pr_object.printOn(stream);
 		stream << ")";
 	}
 
-	storeOn { arg stream;
+	storeOn { |stream|
 		stream << super.class.name << "(";
 		pr_object.storeOn(stream);
 		stream << ")";
@@ -113,11 +113,11 @@ We always call getters for instance variables like this.pr_object, so that subcl
 LoggerExperimental : AbstractDelegatorExperimental {
 	var before, after, rewrap;
 
-	*new { |object, before, after, rewrap = (false)|
+	*new { | object, before, after, rewrap = (false) |
 		^super.newCopyArgs(object, before, after, rewrap)
 	}
 
-	doesNotUnderstand { |aSelector ... args, kwargs|
+	doesNotUnderstand { | aSelector ... args, kwargs |
 		var return, receiver = this.pr_object;
 		before.value(this, aSelector, [receiver] ++ args, kwargs);
 		return = receiver.performArgs(aSelector, args, kwargs);
@@ -129,7 +129,7 @@ LoggerExperimental : AbstractDelegatorExperimental {
 		} { return }
 	}
 
-	reverseDoesNotUnderstand { |aSelector, thing ... args, kwargs|
+	reverseDoesNotUnderstand { | aSelector, thing ... args, kwargs |
 		var secondOperand = this.pr_object;
 		var return;
 		before !? { before.value(this, aSelector, [thing, secondOperand] ++ args, kwargs) };
@@ -162,11 +162,11 @@ We always call getters for instance variables like this.pr_object, so that subcl
 DelegatorExperimental : AbstractDelegatorExperimental {
 	var <>pr_method_dict, rewrap;
 
-	*new { |object, pr_method_dict, rewrap = (false)|
+	*new { | object, pr_method_dict, rewrap = (false) |
 		^super.newCopyArgs(object, pr_method_dict ?? { IdentityDictionary.new }, rewrap)
 	}
 
-	doesNotUnderstand { |aSelector ... args, kwargs|
+	doesNotUnderstand { | aSelector ... args, kwargs |
 		var func = this.pr_method_dict[aSelector];
 		var receiver = this.pr_object;
 		var shouldRewrap = rewrap and: { func.dereference === func };
@@ -182,7 +182,7 @@ DelegatorExperimental : AbstractDelegatorExperimental {
 		} { return }
 	}
 
-	reverseDoesNotUnderstand { |aSelector, thing ... args, kwargs|
+	reverseDoesNotUnderstand { | aSelector, thing ... args, kwargs |
 		var func = this.pr_method_dict[aSelector];
 		var secondOperand = this.pr_object;
 		var shouldRewrap = rewrap and: { func.dereference === func };
