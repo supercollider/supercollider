@@ -961,7 +961,7 @@ void PyrClassNode::compile(CompilerContext& cxt, PyrSlot* result) {
             if (auto maybe_super_class = super_name->u.classobj) {
                 superclassobj = maybe_super_class;
             } else {
-                cxt.postErrorInCurrentFile(mSuperClassName->location, "Non existence class",
+                cxt.postErrorInCurrentFile(mSuperClassName->location, "Non-existent class",
                                            "This class does not exist.");
                 return;
             }
