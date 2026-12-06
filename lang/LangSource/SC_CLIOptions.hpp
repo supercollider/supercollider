@@ -22,7 +22,7 @@ private:
 
     po::options_description buildGenericDescription();
     po::options_description buildTerminalDescription(SC_TerminalClient::Options& terminalOptions);
-    static po::options_description buildLanguageConfigDescription();
+    po::options_description buildLanguageConfigDescription(SC_TerminalClient::Options& terminalOptions);
 
     static void parseLanguageConfig(po::variables_map& vm);
 

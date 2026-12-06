@@ -19,7 +19,7 @@ std::optional<int> CLIOptions::parse(int argc, char* argv[], SC_TerminalClient::
 
     auto genericDescription = buildGenericDescription();
     auto terminalDescription = buildTerminalDescription(terminalOptions);
-    auto languageConfigDescription = buildLanguageConfigDescription();
+    auto languageConfigDescription = buildLanguageConfigDescription(terminalOptions);
 
     // Hidden options, will be allowed both on command line and
     // in config file, but will not be shown to the user.
@@ -189,18 +189,13 @@ po::options_description CLIOptions::buildTerminalDescription(SC_TerminalClient::
             }),
             "Set IDE name"
         )
-        (
-            "exclude-default-paths,a",
-            po::bool_switch(&terminalOptions.mStandalone)->default_value(terminalOptions.mStandalone),
-            "Exclude searching in default SCClassLibrary and user and system extensions paths (aka 'standalone' mode)."
-        )
     ;
     // clang-format on
 
     return description;
 }
 
-po::options_description CLIOptions::buildLanguageConfigDescription() {
+po::options_description CLIOptions::buildLanguageConfigDescription(SC_TerminalClient::Options& terminalOptions) {
     po::options_description description("Language config options (overwrites provided yaml entries)");
 
     // clang-format off
@@ -220,7 +215,11 @@ po::options_description CLIOptions::buildLanguageConfigDescription() {
             po::bool_switch()->default_value(false),
             "Boolean flag to turn on warnings about missing inline opportunities."
         )
-        // exclude-default-paths is not included as this behavior is set via the `--standalone` flag
+        (
+            "exclude-default-paths,a",
+            po::bool_switch(&terminalOptions.mStandalone)->default_value(terminalOptions.mStandalone),
+            "Exclude searching in default SCClassLibrary and user and system extensions paths (aka 'standalone' mode)."
+        )
     ;
     // clang-format on
     return description;
