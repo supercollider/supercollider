@@ -27,7 +27,7 @@ Function : AbstractFunction {
 
 	choose { ^this.value }
 
-	update { |obj, what ... args| this.value(obj, what, *args) }
+	update { |obj, what ... args, kwargs| this.performArgs(\value, [obj, what] ++ args, kwargs) }
 
 
 	// evaluation

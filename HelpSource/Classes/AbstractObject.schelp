@@ -1,0 +1,210 @@
+class:: AbstractObject
+summary:: Lazy Object (draft version)
+categories:: Core>Kernel, Language>OOP
+description:: The almost unspecified superclass of Object
+
+The current draft for what will become code::AbstractObject:: is called code::AbstractObjectExperimental::.
+
+note::These classes are experimental, in the following sense: they may be removed or completely changed,
+and they serve the purpose of exploration to get an idea of how best make use of AbstractObject.
+Do not rely on them.::
+
+code::AbstractObject:: represents the furthest possible absence of object specification in sclang. In other words, the class allows subclasses to assume very little. It is a lazy object: every call is directed to code::doesNotUnderstand::.
+
+This makes it possible to implement a number of useful things, like delegators, extendible and prototype objects, and dependants that require no cleanup.
+
+But this freedom of assumptions makes link::Classes/AbstractObjectExperimental:: difficult to use together with other objects: therefore, there is a subclass link::Classes/BasicObjectExperimental::, which is the place basic methods are implemented.
+
+While its presence has no impact on the rest of sclang, the use cases needs to be explored carefully. Therefore, we have decised to add it in an experimental form, with no guarantee. We provide a few experimental subclasses to demonstrate how it may be used. In the next version, the interface and also class names may then be settled. As a last step, we drop the code::Experimental:: in the names.
+
+section:: AbstractObject subclasses
+
+
+This is the current list of provisory classes:
+
+definitionlist::
+## link::Classes/AbstractObjectExperimental::, || the actual current preliminary version of the future AbstractObject
+
+## link::Classes/BasicObjectExperimental:: || implements a lazy object that has a minimal interface to operate with other objects.
+
+## link::Classes/DelegatorExperimental:: || delegates incoming messages to another object, allowing to extend its behaviour at runtime.
+
+## link::Classes/LoggerExperimental:: || is a message logger.
+
+## link::Classes/DependantsExperimental:: || carries a receiver and updates anyone interested about messages it receives.
+::
+
+section:: Examples
+
+Instead of documentation, we provide a file of examples.
+
+
+
+code::
+
+// the class Frame and Object are both subclasses of AbstractObjectExperimental
+Object.superclass; // AbstractObjectExperimental
+Frame.superclass; // AbstractObjectExperimental
+AbstractObjectExperimental.subclasses;
+
+// BasicObjectExperimental
+// this subclass implements methods needed for basic interoperability
+// it is also just a superclass for further subclasses
+
+a = BasicObjectExperimental.new; "";
+
+// you can't even post to the post window:  you need to implement doesNotUnderstand.
+a.postln;
+
+a = AbstractDelegatorExperimental.new; // subclasses of this one will stand for what it encloses
+
+
+// DelegatorExperimental is an object that holds another one to which it forwards messages
+// it also has a dictionary (pr_method_dict) for methods that override the inner objects responses
+// it supports the double dispatch needed for math operations.
+
+a = DelegatorExperimental([0, 5, 7]); // use an array as something you can play and poke
+a.pr_object; // the array
+a.reverse; // call some method
+
+a.pr_method_dict[\play] =  { |self| (note:self).play };
+a.pr_method_dict[\poke] =  { |self, strum, n=12| (note:self + (0..n-1), strum:strum).play };
+
+a.play;
+a.poke(5);
+a.poke(n:12, strum:0.1);
+
+a.class; // this returns the class of the object, not of the delegator.
+a.isKindOf(Array); // true
+
+// it still behaves like a number otherwise
+a.neg
+a + 100
+100 + a
+(note:a).play;
+a.do { |i| i.postln };
+a.dup
+
+// Now often, one wants to lift the whole exchange to the behaviour of such a wrapper.
+// in other words, we want the return value to stay inside, keep it wrapped in a copy of the wrapper.
+// this is a behaviour specified with the rewrap argument. It can be escaped by using a ref of a function.
+
+a = DelegatorExperimental([0, 5, 7], rewrap: true);
+a + 9.0
+9.0 + a
+[1, 2, 9.0] + a - 2
+
+// adverbs
+[1, 2] +.t a
+[1, 2] +.x a
+a +.x [1, 2]
+a +.1 [1, 2]
+
+// redefining methods
+a.pr_method_dict['+'] =  { |self, other, adverb| self - other }; // replace plus by minus
+a.pr_method_dict['-'] =  { |self, other, adverb| self + other }; // replace minus by plus
+
+a + 9.0
+9.0 + a
+
+[1, 2, 9.0] + a
+[1, 2, 9.0] - a
+
+// to make adverbs work, we need to implement the operators properly
+a = DelegatorExperimental([0, 5, 7], rewrap: true);
+a.pr_method_dict['+'] =  { |self, other, adverb| self.perform('-', other, adverb) }; // replace plus by minus
+a.pr_method_dict['-'] =  { |self, other, adverb| self.perform('+', other, adverb) }; // replace minus by plus
+
+b = [1, 2, 9.0] + a;
+b = [1, 2, 9.0] +.t a;
+b = [1, 2, 9.0] * a;
+
+b +.t b
+b *.t b
+b +.x [1, 2, 9.0]
+
+// use Ref for methods that escape the rewrapping
+// defining methods like above:
+a.pr_method_dict[\play] =  `{ |self| (note:self).play };
+a.pr_method_dict[\poke] =  `{ |self, strum, n=12| (note:self + (0..n-1), strum:strum).play };
+
+b = a + 3;
+a.play;
+b.play;
+
+
+// Dependants
+// the usual way to do dependants in sclang is either via SimpleController (here the classes need to explicitly implement the changed message so this works), or Object.addDependant (here, there may be a memory leak if an object is not released).
+// DependantsExperimental instead wraps around, and forwards to hwoever registers.
+
+(
+~controller = DependantsExperimental((freq: 440));
+~obj1 = { |self ...args, kwargs| "% \nI've just received an update!\n".postf(self); args.postln; kwargs.postln; };
+~obj2 = { |self ...args, kwargs| "% \nAlso I've just received an update!\n".postf(self); args.postln; kwargs.postln; };
+~controller.addDependant(~obj1);
+~controller.addDependant(~obj2);
+)
+
+// now change the dependant
+~controller.put(\freq, 900);
+~controller.put(key:\freq, value: 100);
+~controller.play;
+~controller.releaseDependants;
+~controller.put(\freq, 300);
+
+// if we are only interested in a particular set of messages:
+(
+~obj1 = { |self, what ... args, kwargs|
+	var changed = [\put, \removeAt];
+	if(changed.includes(what)) { "% \nI've just received an update!\n".postf(self); args.postln; kwargs.postln }
+};
+)
+
+~controller.addDependant(~obj1);
+~controller.put(\freq, [200, 230, 900]); // responds
+~controller.play; // does not respond
+~controller.removeAt(\freq); // responds
+~controller.play; // does not respond
+
+
+// Logger
+
+// a logger calls a function for every message passed to its object.
+
+(
+~list = LoggerExperimental(
+	object: List[1, 2, 3, 4],
+	before: { |self, selector...args|
+		"--- message call % with these args ---".format(selector).postln;
+		args.postln
+	},
+	after: { |self, result|
+		"--- message call resulted in: ---".format(result).postln;
+		result.postln;
+	},
+	rewrap: true
+);
+)
+
+~list.reverse;
+~list.pyramid;
+~list.add(71);
+~list.size - 1;
+~newList = ~list ++ [10, 12, 15];
+~newList.reverse;
+~newList = ~list.addAll(~newList);
+// but note that ++ doesn't do yet what it should (these are the difficult edge cases!)
+~list ++ ~newList
+// this is the reason:
+// in ++ the newList is called size, and of course it returns its result wrapped.
+~list.size + ~newList.size;
+// this wrapped size is then passed into the size argument of a new list, which fails in a primitive:
+List.new(~list.size + ~newList.size);
+// Primitive '_BasicNew' failed with message : 'Index not an Integer'.
+[1, 2, 3, 4, 5, 6].at(~list.size); // same here!
+// Primitive '_BasicAt' failed with message : 'Index not an Integer'.
+
+// sclang is not turtles all the way down, so here we hit some ground.
+
+
+::

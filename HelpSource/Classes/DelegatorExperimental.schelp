@@ -1,0 +1,10 @@
+class::DelegatorExperimental
+summary::Lazy Object (draft version)
+categories:: Core>Kernel, Language>OOP
+description::Delegates incoming messages to another object, allowing to extend its behaviour at runtime.
+
+For discussion and examples, see link::Classes/AbstractObject::
+
+note::This class is experimental, in the following sense: it may be removed or completely changed,
+and it serves the purpose of exploration to get an idea of how best make use of AbstractObject.
+Do not rely on it.::
