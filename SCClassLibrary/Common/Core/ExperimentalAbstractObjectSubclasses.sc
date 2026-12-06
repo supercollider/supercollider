@@ -80,9 +80,11 @@ Superclass for all containers that delegate to another object.
 AbstractDelegatorExperimental : BasicObjectExperimental {
 	var <pr_object;
 
-	// behave like the enclosed object.
-	// to get the own class internally, we need to call super.class
-	// class { ^pr_object.class }
+	// behave like the enclosed object
+	class { ^pr_object.class }
+
+	// return the own class only on demand
+	pr_class { ^super.class }
 
 	dereferenceOperand {
 		^this.pr_object
@@ -124,7 +126,7 @@ LoggerExperimental : AbstractDelegatorExperimental {
 		after.value(this, return);
 		^if(rewrap) {
 			if(return === receiver) { this } {
-				this.class.new(return.dereferenceOperand, before, after, rewrap)
+				this.pr_class.new(return.dereferenceOperand, before, after, rewrap)
 			}
 		} { return }
 	}
@@ -143,7 +145,7 @@ LoggerExperimental : AbstractDelegatorExperimental {
 			// which then brings us here: thing is b
 			// if b + a == a, we should just return a
 			if(return === secondOperand) { this } {
-				this.class.new(return.dereferenceOperand, before, after, rewrap)
+				this.pr_class.new(return.dereferenceOperand, before, after, rewrap)
 			}
 		} { return }
 	}
@@ -177,7 +179,7 @@ DelegatorExperimental : AbstractDelegatorExperimental {
 		};
 		^if(shouldRewrap) {
 			if(return === receiver) { this } {
-				this.class.new(return.dereferenceOperand, this.pr_method_dict.copy, rewrap)
+				this.pr_class.new(return.dereferenceOperand, this.pr_method_dict.copy, rewrap)
 			}
 		} { return }
 	}
@@ -196,7 +198,7 @@ DelegatorExperimental : AbstractDelegatorExperimental {
 		};
 		^if(shouldRewrap) {
 			if(return === secondOperand) { this } {
-				this.class.new(return.dereferenceOperand, this.pr_method_dict.copy, rewrap)
+				this.pr_class.new(return.dereferenceOperand, this.pr_method_dict.copy, rewrap)
 			}
 		} { return }
 	}
