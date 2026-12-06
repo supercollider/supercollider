@@ -58,15 +58,18 @@ a.postln;
 
 a = AbstractDelegatorExperimental.new; // subclasses of this one will stand for what it encloses
 
-
 // DelegatorExperimental is an object that holds another one to which it forwards messages
 // it also has a dictionary (pr_method_dict) for methods that override the inner objects responses
 // it supports the double dispatch needed for math operations.
 
 a = DelegatorExperimental([0, 5, 7]); // use an array as something you can play and poke
-a.pr_object; // the array
-a.reverse; // call some method
+a.class; // the class of the internal object (here Array)
+a.pr_class; // the class of the delegator
+a.pr_object; // the internal object
 
+a.reverse; // call some method, the delegator passes it to the object
+
+// implement some new methods for this array
 a.pr_method_dict[\play] =  { |self| (note:self).play };
 a.pr_method_dict[\poke] =  { |self, strum, n=12| (note:self + (0..n-1), strum:strum).play };
 
