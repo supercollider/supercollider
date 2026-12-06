@@ -324,7 +324,13 @@ function setTheme(themeName) {
 }
 
 function applyTheme(theme=null) {
-    const themeName = theme ?? localStorage.getItem(scDocsThemeStorageKey) ?? "default";
+    // scIdeDocsTheme may be set from the IDE to sync doc and ide theme
+    let themeName = theme ?? window.scIdeDocsTheme ?? localStorage.getItem(scDocsThemeStorageKey) ?? "default";
+
+    if(!themeNames.includes(themeName)) {
+        console.warn(`Unknown theme ${themeName}, falling back to default`);
+        themeName = "default";
+    }
 
     const cssThemeTag = document.getElementById("scdoc-theme");
     if(cssThemeTag===null) {
