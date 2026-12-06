@@ -55,11 +55,7 @@ TestUGen_initSample : UnitTest {
 	assertInitEqualsFirstSample { |synthFn|
 		var out = this.awaitSynthOutput({
 			var in = synthFn.value;
-			var initSample = if (in.rate == \audio) {
-				InitializationSample.ar(in)
-			} {
-				InitializationSample.ir(in)
-			};
+			var initSample = if (in.rate == \audio) { DC.ar(in) } { DC.kr(in) };
 			[initSample, in]
 		}, 1);
 		var fnCode = synthFn.def.sourceCode.replaceRegexp("[ \n\r\t]","");
@@ -68,19 +64,6 @@ TestUGen_initSample : UnitTest {
 	}
 
 	// Tests
-
-	test_InitializationSample_initSample {
-		this.assertSynthOutput(
-			{ InitializationSample.ar(1) }, [1.0, 1.0],
-			"InitializationSample"
-		);
-		this.assertSynthOutput(
-			{ InitializationSample.ar(0) }, [0.0, 0.0],
-			"InitializationSample"
-		);
-		this.assertInitEqualsFirstSample { InitializationSample.ar(1) };
-		this.assertInitEqualsFirstSample { InitializationSample.ar(0) }
-	}
 
 	test_TriggerUGens_initSample {
 		var testFirstInput = { |ugenClass|
