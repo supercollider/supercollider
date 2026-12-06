@@ -82,7 +82,7 @@ AbstractDelegatorExperimental : BasicObjectExperimental {
 
 	// behave like the enclosed object.
 	// to get the own class internally, we need to call super.class
-	class { ^pr_object.class }
+	// class { ^pr_object.class }
 
 	dereferenceOperand {
 		^this.pr_object
