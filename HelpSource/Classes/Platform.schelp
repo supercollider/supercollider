@@ -71,8 +71,10 @@ platform specific resource directory
 method:: recordingsDir
 platform recordings directory
 
-method:: defaultTempDir
-default directory for temporary files
+method:: tempDir
+default directory for temporary files; it does not include the trailing slash - use code::Platform.tempDir +/+ "file.txt":: to construct a full path to a file.
+
+Note:: This directory is intended only for temporary files, as it is periodically erased by the operating system. Don't use it to store presets, settings, or user code. ::
 
 method:: hasQt
 true if the Qt library is available, false otherwise
@@ -104,7 +106,7 @@ Platform.when(#[\Document, \Window], { "yeehah!".postln });
 
 instancemethods::
 
-private:: shutdown, startup
+private:: shutdown, startup, prTempDir
 
 method:: name
 returns the platform name
