@@ -66,6 +66,8 @@ a = DelegatorExperimental([0, 5, 7]); // use an array as something you can play 
 a.class; // the class of the internal object (here Array)
 a.pr_class; // the class of the delegator
 a.pr_object; // the internal object
+a.dereferenceDelegator; // the internal object
+5.dereferenceDelegator; // this is implemented on all objects
 
 a.reverse; // call some method, the delegator passes it to the object
 
@@ -87,6 +89,14 @@ a + 100
 (note:a).play;
 a.do { |i| i.postln };
 a.dup
+
+// caveats: will not always work (maybe in the future)
+a.reverse; // call some method, the delegator passes it to the object
+a ++ a; // call with delegator as argument
+(100..200).at(a); // but note this, because the method does not unwrap a
+// Primitive '_BasicAt' failed with message : 'Index not an Integer'.
+
+
 
 // Now often, one wants to lift the whole exchange to the behaviour of such a wrapper.
 // in other words, we want the return value to stay inside, keep it wrapped in a copy of the wrapper.
@@ -135,25 +145,55 @@ b = a + 3;
 a.play;
 b.play;
 
+// caveats: will not always work (maybe in the future)
+a ++ a; // call with delegator as argument: fails with rewrap.
+
+// these two methods are called in ++ and the delegator returns them wrapped.
+a.isSequenceableCollection
+a.size
+
+// we can replace them by unwrapped versions
+a.pr_method_dict[\isSequenceableCollection] =  `{ |self| self.isSequenceableCollection };
+a.pr_method_dict[\size] =  `{ |self| self.size };
+
+a.isSequenceableCollection
+a.size
+
+a ++ a // now it works. But this is a very empirical way of doing it.
+// (essentially we want to specify a split in two algebras, one a monoid, the other not).
+
 
 // Dependants
 // the usual way to do dependants in sclang is either via SimpleController (here the classes need to explicitly implement the changed message so this works), or Object.addDependant (here, there may be a memory leak if an object is not released).
 // DependantsExperimental instead wraps around, and forwards to hwoever registers.
+// in other words, the model has its own controller wrapped around itself
 
 (
-~controller = DependantsExperimental((freq: 440));
+~model = DependantsExperimental((freq: 440));
 ~obj1 = { |self ...args, kwargs| "% \nI've just received an update!\n".postf(self); args.postln; kwargs.postln; };
 ~obj2 = { |self ...args, kwargs| "% \nAlso I've just received an update!\n".postf(self); args.postln; kwargs.postln; };
-~controller.addDependant(~obj1);
-~controller.addDependant(~obj2);
+~model.addDependant(~obj1);
+~model.addDependant(~obj2);
 )
 
 // now change the dependant
-~controller.put(\freq, 900);
-~controller.put(key:\freq, value: 100);
-~controller.play;
-~controller.releaseDependants;
-~controller.put(\freq, 300);
+~model.put(\freq, 900);
+~model.put(key:\freq, value: 100);
+~model.play;
+~model.releaseDependants;
+~model.put(\freq, 300);
+
+// model view controller -> view + (model = controller)
+(
+~model = DependantsExperimental((freq: 440));
+~view = EZSlider(bounds:Rect(100, 100, 450, 40), label:  "freq", controlSpec: \freq.asSpec,
+	action: { |sl| ~model.put(\freq, sl.value); ~model.postln; }
+);
+~updater = { |self, what, key, val| if(what == \put) { ~view.value = val } };
+~model.addDependant(~updater);
+)
+
+~model.put(\freq, 900);
 
 // if we are only interested in a particular set of messages:
 (
@@ -163,11 +203,11 @@ b.play;
 };
 )
 
-~controller.addDependant(~obj1);
-~controller.put(\freq, [200, 230, 900]); // responds
-~controller.play; // does not respond
-~controller.removeAt(\freq); // responds
-~controller.play; // does not respond
+~model.addDependant(~obj1);
+~model.put(\freq, [200, 230, 900]); // responds
+~model.play; // does not respond
+~model.removeAt(\freq); // responds
+~model.play; // does not respond
 
 
 // Logger
