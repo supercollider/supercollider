@@ -18,10 +18,10 @@ TestUGen_initSample : UnitTest {
 
 	// Async helpers
 
-	awaitSynthOutput { |synthFn, runtimeSamples=1, timeout=1|
-		var cond = CondVar(), synthOutput = nil, runtimeSeconds;
+	awaitSynthOutput { |synthFn, runtimeSamples(1), timeout(1)|
+		var cond = CondVar(), synthFinished = false, synthOutput, runtimeSeconds;
 		// turn samples in blocks if synthFn is control-rate
-		if (synthFn.asSynthDef.children.last.rate !== \audio) {
+		if (synthFn.value.rate !== \audio) {
 			runtimeSamples = runtimeSamples * server.options.blockSize
 		};
 		runtimeSeconds = runtimeSamples / server.sampleRate;
@@ -31,13 +31,14 @@ TestUGen_initSample : UnitTest {
 		};
 		synthFn.loadToFloatArray(runtimeSeconds, server) { |out|
 			synthOutput = out;
+			synthFinished = true;
 			cond.signalOne();
 		};
-		cond.waitFor(timeout) { synthOutput.notNil };
+		cond.waitFor(timeout) { synthFinished };
 		^synthOutput;
 	}
 
-	assertSynthOutput { |synthFn, targetOutput, timeout=1|
+	assertSynthOutput { |synthFn, targetOutput, timeout(1)|
 		var nSamples = targetOutput.size;
 		// var synthFnCode = synthFn.def.sourceCode.replaceRegexp("[ \n\r\t]","");
 		var synthFnCode = synthFn.def.sourceCode;
@@ -45,20 +46,21 @@ TestUGen_initSample : UnitTest {
 		if (out.isNil) {
 			this.assert(false, "% timed out (timeout: %)".format(synthFnCode, timeout))
 		} {
-
 			this.assertArrayFloatEquals(out.keep(nSamples), targetOutput,
 				"% should produce expected output".format(synthFnCode)
 			);
 		};
 	}
 
-	assertInitEqualsFirstSample { |synthFn|
+	assertInitEqualsFirstSample { |synthFn, ugenName|
 		var out = this.awaitSynthOutput({
 			var in = synthFn.value;
-			var initSample = if (in.rate == \audio) { DC.ar(in) } { DC.kr(in) };
+			var initSample = DC.perform(in.methodSelectorForRate, in);
+			if (in.rate == \audio) { DC.ar(in) } { DC.kr(in) };
 			[initSample, in]
 		}, 1);
 		var fnCode = synthFn.def.sourceCode.replaceRegexp("[ \n\r\t]","");
+		if (ugenName.notNil) { fnCode = fnCode.replace("ugenClass", ugenName) };
 		this.assertFloatEquals(out[0], out[1],
 			"% init sample and first sample should be equal".format(fnCode));
 	}
@@ -73,15 +75,12 @@ TestUGen_initSample : UnitTest {
 			// - don't test mismatching rates, e.g. Trig1.ar(DC.kr(1234))
 			var tests = [];
 			if(ugenClass.respondsTo(\ar)) {
-				tests = tests ++ ["{ %.ar(DC.ar(-1234)) }", "{ %.ar(DC.ar(1234)) }"]
+				tests = tests ++ [{ ugenClass.ar(DC.ar(-1234)) }, { ugenClass.ar(DC.ar(1234)) }]
 			};
 			if(ugenClass.respondsTo(\kr)) {
-				tests = tests ++ ["{ %.kr(DC.kr(-1234)) }", "{ %.kr(DC.kr(1234)) }"]
+				tests = tests ++ [{ ugenClass.kr(DC.kr(-1234)) }, { ugenClass.kr(DC.kr(1234)) }]
 			};
-			tests.do { |fn|
-				fn = fn.format(ugenClass).interpret;
-				this.assertInitEqualsFirstSample(fn)
-			}
+			tests.do { |fn| this.assertInitEqualsFirstSample(fn, ugenClass) }
 		};
 
 		testFirstInput.(Trig1);
@@ -160,35 +159,34 @@ TestUGen_initSample : UnitTest {
 		// PulseDivider: test first trigger is not ignored
 		this.assertSynthOutput(
 			{ PulseDivider.ar(Impulse.ar(SampleRate.ir/2), 1) },
-			[1,0,1,0,1,0,1,0]
+			[1, 0, 1, 0, 1, 0, 1, 0]
 		);
 		// superfluous? PulseDivider has only one calcFunc
 		this.assertSynthOutput(
 			{ PulseDivider.kr(Impulse.kr(ControlRate.ir/2), 1) },
-			[1,0,1,0,1,0,1,0]
+			[1, 0, 1, 0, 1, 0, 1, 0]
 		);
 
 		// TDelay: test first trigger is delayed correctly
-		this.assertSynthOutput({
-			var sr = SampleRate.ir;
-			TDelay.ar(Impulse.ar(sr/2), 1/sr)
-		}, [0,1,0,1,0,1,0,1]);
+		this.assertSynthOutput(
+			{ TDelay.ar(Impulse.ar(SampleRate.ir/2), 1/SampleRate.ir) },
+			[0, 1, 0, 1, 0, 1, 0, 1]
+		);
 		// superfluous? TDelay has only one calcFunc
-		this.assertSynthOutput({
-			var sr = ControlRate.ir;
-			TDelay.kr(Impulse.kr(sr/2), 1/sr)
-		}, [0,1,0,1,0,1,0,1]);
+		this.assertSynthOutput(
+			{ TDelay.kr(Impulse.kr(ControlRate.ir/2), 1/ControlRate.ir) },
+			[0, 1, 0, 1, 0, 1, 0, 1]
+		);
 
 		// Timer: test first trigger is timed correctly
-		this.assertSynthOutput({
-			var sec = Timer.ar(Impulse.ar(SampleRate.ir/2));
-			(sec * SampleRate.ir).round
-		}, [0,0,2,2,2,2,2,2]);
+		this.assertSynthOutput(
+			{ (Timer.ar(Impulse.ar(SampleRate.ir/2)) * SampleRate.ir).round },
+			[0, 0, 2, 2, 2, 2, 2, 2]);
 		// superfluous? Timer has only one calcFunc
-		this.assertSynthOutput({
-			var sec = Timer.kr(Impulse.kr(ControlRate.ir/2));
-			(sec * ControlRate.ir).round
-		}, [0,0,2,2,2,2,2,2]);
+		this.assertSynthOutput(
+			{ (Timer.kr(Impulse.kr(ControlRate.ir/2)) * ControlRate.ir).round },
+			[0, 0, 2, 2, 2, 2, 2, 2]
+		);
 
 		// Sweep: test reset on trig
 		this.assertSynthOutput(
@@ -233,11 +231,9 @@ TestUGen_initSample : UnitTest {
 			{ RunningMax.kr(7-Phasor.kr(end:7), Impulse.kr(ControlRate.ir/2, 0.5)) },
 			[7, 7, 6, 6, 4, 4, 2]
 		);
-		this.assertSynthOutput({
-			var bs = BlockSize.ir;
-			var sig = RunningMax.ar(7 - Phasor.ar(rate:1/bs, end:7).floor, Impulse.kr(ControlRate.ir/2, 0.5));
-			A2K.kr(sig);
-		}, [7, 7, 6, 6, 4, 4, 2]);
+		this.assertSynthOutput(
+		  { A2K.kr(RunningMax.ar(7 - Phasor.ar(rate:1/BlockSize.ir, end:7).floor, Impulse.kr(ControlRate.ir/2, 0.5))) },
+			[7, 7, 6, 6, 4, 4, 2]);
 
 		this.assertSynthOutput(
 			{ RunningMin.ar(Phasor.ar(end:7), Impulse.ar(SampleRate.ir/2, 0.5)) },
@@ -247,11 +243,10 @@ TestUGen_initSample : UnitTest {
 			{ RunningMin.kr(Phasor.kr(end:7), Impulse.kr(ControlRate.ir/2, 0.5)) },
 			[0, 0 , 1 , 1 , 3, 3, 5]
 		);
-		this.assertSynthOutput({
-			var bs = BlockSize.ir;
-			var sig = RunningMin.ar(Phasor.ar(rate:1/bs, end:7).floor, Impulse.kr(ControlRate.ir/2, 0.5));
-			A2K.kr(sig);
-		}, [0, 0, 1, 1, 3, 3, 5]);
+		this.assertSynthOutput(
+			{ A2K.kr(RunningMin.ar(Phasor.ar(rate:1/BlockSize.ir, end:7).floor, Impulse.kr(ControlRate.ir/2, 0.5))) },
+			[0, 0, 1, 1, 3, 3, 5]
+		);
 
 		// MostChange: test initial choice: largest abs, b if abs(a) == abs(b)
 		this.assertSynthOutput({ MostChange.ar([-1, 1], 0) }, [-1, 1]);
