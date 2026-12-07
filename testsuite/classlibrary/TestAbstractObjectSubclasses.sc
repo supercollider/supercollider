@@ -98,6 +98,14 @@ TestDelegatorExperimental : UnitTest {
 		this.assert(b.pr_method_dict !== dict, "rewrap should make a copy of method dict");
 	}
 
+	test_rewrap_wrapped {
+		var o, a, b;
+		o = [1, 2, 3];
+		a = DelegatorExperimental(o, rewrap: true);
+		b = a + a;
+		this.assert(b.pr_object.isKindOf(Array), "rewrap should not double wrap");
+	}
+
 }
 
 TestLoggerExperimental : UnitTest {
@@ -123,6 +131,14 @@ TestLoggerExperimental : UnitTest {
 
 		c = b.neg;
 		this.assertEquals(p, q, "both before and after functions should have been called for the rewrapped result");
+	}
+
+	test_rewrap_wrapped {
+		var o, a, b;
+		o = [1, 2, 3];
+		a = LoggerExperimental(o, rewrap: true);
+		b = a + a;
+		this.assert(b.pr_object.isKindOf(Array), "rewrap should not double wrap");
 	}
 
 }

@@ -86,7 +86,7 @@ AbstractDelegatorExperimental : BasicObjectExperimental {
 	// return the own class only on demand
 	pr_class { ^super.class }
 
-	dereferenceOperand {
+	dereferenceDelegator {
 		^this.pr_object
 	}
 
@@ -126,7 +126,7 @@ LoggerExperimental : AbstractDelegatorExperimental {
 		after.value(this, return);
 		^if(rewrap) {
 			if(return === receiver) { this } {
-				this.pr_class.new(return.dereferenceOperand, before, after, rewrap)
+				this.pr_class.new(return.dereferenceDelegator, before, after, rewrap)
 			}
 		} { return }
 	}
@@ -145,7 +145,7 @@ LoggerExperimental : AbstractDelegatorExperimental {
 			// which then brings us here: thing is b
 			// if b + a == a, we should just return a
 			if(return === secondOperand) { this } {
-				this.pr_class.new(return.dereferenceOperand, before, after, rewrap)
+				this.pr_class.new(return.dereferenceDelegator, before, after, rewrap)
 			}
 		} { return }
 	}
@@ -179,7 +179,7 @@ DelegatorExperimental : AbstractDelegatorExperimental {
 		};
 		^if(shouldRewrap) {
 			if(return === receiver) { this } {
-				this.pr_class.new(return.dereferenceOperand, this.pr_method_dict.copy, rewrap)
+				this.pr_class.new(return.dereferenceDelegator, this.pr_method_dict.copy, rewrap)
 			}
 		} { return }
 	}
@@ -198,7 +198,7 @@ DelegatorExperimental : AbstractDelegatorExperimental {
 		};
 		^if(shouldRewrap) {
 			if(return === secondOperand) { this } {
-				this.pr_class.new(return.dereferenceOperand, this.pr_method_dict.copy, rewrap)
+				this.pr_class.new(return.dereferenceDelegator, this.pr_method_dict.copy, rewrap)
 			}
 		} { return }
 	}
