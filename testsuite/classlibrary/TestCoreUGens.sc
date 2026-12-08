@@ -1125,5 +1125,36 @@ TestCoreUGens : UnitTest {
 		}
 	}
 
-
+	test_LatchAndGate_checkFirstInputRate {
+		var error;
+		var fails;
+		[Latch, Gate].do { |class|
+			error = nil;
+			try {
+				SynthDef("test" ++ class.name, {
+					Out.kr(0, class.ar(DC.kr(0.2), Impulse.ar))
+				})
+			} { |exception|
+				error = exception
+			};
+			// Note that the 'error' variable is necessary
+			// because the test fails in the *absence* of an exception.
+			// We need to note the failing class if the error handler
+			// was *not* called, so this can't go inside the error handler directly.
+			if(error.isNil) {
+				fails = fails.add(class.name);
+			};
+		};
+		this.assert(
+			fails.isNil,
+			"The classes Latch and Gate should disallow kr input to an ar instance."
+			++ if(fails.size > 0) {
+				" Failing class%: %"
+				.format(
+					if(fails.size > 1) { "es" } { "" },
+					fails
+				)
+			} { "" }
+		);
+	}
 } // end TestCoreUGens class
