@@ -124,6 +124,29 @@ jobs:
       sc-version: ${{ needs.version-getter.outputs.sc-version }}
     secrets: inherit
 
+  create-source-tarball:
+    needs: version-getter
+    if: startsWith(github.ref, 'refs/tags/') # run on tagged commits only
+    runs-on: ubuntu-latest
+    env:
+      BUILD_DIR: ${{ github.workspace }}/source-tarball # used by create_source_tarball.py
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 1  
+
+      - name: create source tarball
+        continue-on-error: true # ignore failure as to not block uploading other release artifacts
+        run: ${{ github.workspace }}/package/create_source_tarball.sh -v ${GITHUB_REF#refs/tags/} -l
+
+      - name: upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.BUILD_DIR }}/package/*.tar.bz2
+          archive: false
+
   deploy_s3:
     strategy:
       fail-fast: false
@@ -234,7 +257,7 @@ jobs:
   # release - list of files uploaded to GH release is specified in the *upload* step
   deploy_gh:
     if: startsWith(github.ref, 'refs/tags/') # run on tagged commits
-    needs: [lint, version-getter, build-macos, build-windows, build-flatpak]
+    needs: [lint, version-getter, build-macos, build-windows, build-flatpak, create-source-tarball]
     runs-on: ubuntu-latest
     name: 'deploy release'
     env:
@@ -245,6 +268,8 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           path: ${{ env.INSTALL_PATH }} # no "name" paramter - download all artifacts
+      - name: list all artifact files
+        run: ls -R1
       - name: upload to the release page
         uses: softprops/action-gh-release@v3
         with:
@@ -257,4 +282,5 @@ jobs:
             ${{ env.INSTALL_PATH }}/${{ env.ARTIFACT_FILE_PREFIX }}-win64/*
             ${{ env.INSTALL_PATH }}/${{ env.ARTIFACT_FILE_PREFIX }}-flatpak-x86_64.flatpak/*
             ${{ env.INSTALL_PATH }}/${{ env.ARTIFACT_FILE_PREFIX }}-flatpak-arm64.flatpak/*
+            ${{ env.INSTALL_PATH }}/${{ env.ARTIFACT_FILE_PREFIX }}-Source.tar.bz2/*
           draft: true
