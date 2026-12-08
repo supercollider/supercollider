@@ -1,5 +1,7 @@
 // InfiniteMelody by_otophilia
 
+// In memory of Yamato Yoshioka aka otophilia, 1991–2009.
+
 (
 s = Server.default;
 
