@@ -66,21 +66,23 @@ a = DelegatorExperimental([0, 5, 7]); // use an array as something you can play 
 a.class; // the class of the internal object (here Array)
 a.pr_class; // the class of the delegator
 a.pr_object; // the internal object
+a.isKindOf(Array); // true
 a.dereferenceDelegator; // the internal object
 5.dereferenceDelegator; // this is implemented on all objects
+a.respondsTo(\reverse); // yes
+a.respondsTo(\poke); // no
 
 a.reverse; // call some method, the delegator passes it to the object
 
 // implement some new methods for this array
 a.pr_method_dict[\play] =  { |self| (note:self).play };
 a.pr_method_dict[\poke] =  { |self, strum, n=12| (note:self + (0..n-1), strum:strum).play };
+a.respondsTo(\poke); // now it does.
 
 a.play;
 a.poke(5);
 a.poke(n:12, strum:0.1);
 
-a.class; // this returns the class of the object, not of the delegator.
-a.isKindOf(Array); // true
 
 // it still behaves like a number otherwise
 a.neg
@@ -218,7 +220,7 @@ a ++ a // now it works. But this is a very empirical way of doing it.
 ~list = LoggerExperimental(
 	object: List[1, 2, 3, 4],
 	before: { |self, selector...args|
-		"--- message call % with these args ---".format(selector).postln;
+		"--- message call '%' with these args ---".format(selector).postln;
 		args.postln
 	},
 	after: { |self, result|
@@ -248,6 +250,4 @@ List.new(~list.size + ~newList.size);
 // Primitive '_BasicAt' failed with message : 'Index not an Integer'.
 
 // sclang is not turtles all the way down, so here we hit some ground.
-
-
 ::

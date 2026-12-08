@@ -86,6 +86,7 @@ AbstractDelegatorExperimental : BasicObjectExperimental {
 	// return the own class only on demand
 	pr_class { ^super.class }
 
+
 	dereferenceDelegator {
 		^this.pr_object
 	}
@@ -166,6 +167,10 @@ DelegatorExperimental : AbstractDelegatorExperimental {
 
 	*new { | object, pr_method_dict, rewrap = (false) |
 		^super.newCopyArgs(object, pr_method_dict ?? { IdentityDictionary.new }, rewrap)
+	}
+
+	respondsTo { |selector|
+		^pr_object.respondsTo(selector) or: { pr_method_dict.at(selector).notNil }
 	}
 
 	doesNotUnderstand { | aSelector ... args, kwargs |
