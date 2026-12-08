@@ -106,6 +106,15 @@ TestDelegatorExperimental : UnitTest {
 		this.assert(b.pr_object.isKindOf(Array), "rewrap should not double wrap");
 	}
 
+	test_respondsTo {
+		var o, a, b;
+		o = [1, 2, 3];
+		a = DelegatorExperimental(o, (mumble: { \yes }));
+		this.assert(a.respondsTo(\scramble), "delegator should respondTo like its object");
+		this.assert(a.respondsTo(\mumble), "delegator should respondTo functions in the dictionary");
+		this.assert(a.respondsTo(\jhsahdh).not, "delegator should not respondTo unknown selectors");
+	}
+
 }
 
 TestLoggerExperimental : UnitTest {
