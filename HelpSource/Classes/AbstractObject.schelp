@@ -212,7 +212,48 @@ a ++ a // now it works. But this is a very empirical way of doing it.
 ~model.play; // does not respond
 
 
-// Logger
+
+// Lifting objects to a different domain
+
+// a simple post function: post every transition
+
+(
+var func = { |obj, func, selector, args, kwargs|
+	"called % on % with args: % and kwargs: %".format(selector, obj, args, kwargs).postln;
+	func.(obj) // noop
+};
+
+f = { |object| LiftExperimental(object, func, rewrap: true) };
+)
+
+
+
+a = f.(1);
+a.max(2)
+a.neg
+a.neg.neg
+gcd(asInteger(a + 9 / 2, 18), 15);
+
+b = f.(5);
+a + b / b
+
+// forwarding all messages to each element of an array
+(
+a = LiftExperimental([
+	{ |x=1| Blip.ar([5, 6] * x, 1000) * 0.4 },
+	{ |x=1| BPF.ar(PinkNoise.ar(10 ! 2), 700 * x, 0.1) * 0.3 },
+	{ |x=1| SinOsc.ar(XLine.kr(8000, 200, 60) * [1, 1.23] * x) * 0.1 }
+], { |receiver, func| receiver.collect { |x| func.(x) } }, rewrap: true);
+)
+
+
+b = a.play; // b is a Lift of an array of synths
+b.set(\x, 0.2); // set all synths
+b.release(2); // you can release them directly
+
+
+
+// Logger Object
 
 // a logger calls a function for every message passed to its object.
 

@@ -120,34 +120,56 @@ AbstractDelegatorExperimental : BasicObjectExperimental {
 	}
 }
 
+LiftExperimental : AbstractDelegatorExperimental {
+	var <>pr_function, rewrap;
+
+	*new { | object, function, rewrap = (false) |
+		^super.newCopyArgs(object, function, rewrap)
+	}
+
+	pr_respond { | selector, receiver, args, kwargs |
+		var return, innerFunction;
+		var outerFunction = this.pr_function;
+		if(outerFunction.isNil) { Error("no lift without a function").throw };
+
+		innerFunction = { |receiver, messageSelector, messageArgs, messageKwargs|
+			// we unlift all arguments like in a functor
+			messageArgs = (messageArgs ? args).collect(_.dereferenceDelegator);
+			messageKwargs = (messageKwargs ? kwargs).collect(_.dereferenceDelegator);
+			receiver.performArgs(messageSelector ? selector, messageArgs, messageKwargs)
+		}; // for result we call this function with the intended (possibly changed) receiver as an argument
+
+		return = outerFunction.value(receiver, innerFunction, selector, args, kwargs)
+
+
+		^if(rewrap) {
+			if(return === receiver) { this } {
+				this.pr_class.new(return.dereferenceDelegator, pr_function, rewrap)
+			}
+		} { return }
+	}
+
+}
+
+
 /*
 
 A wrapper that calls functions before and after each message that was called.
 
 */
 
-LoggerExperimental : AbstractDelegatorExperimental {
+LoggerExperimental : LiftExperimental {
 	var before, after, rewrap;
 
 	*new { | object, before, after, rewrap = (false) |
-		^super.newCopyArgs(object, before, after, rewrap)
+		var func = { |receiver, innerFunction, selector, args, kwargs|
+			var return;
+			before.value(this, selector, [receiver] ++ args, kwargs);
+			return = innerFunction.value(receiver);
+			after.value(this, return);
+		};
+		^super.new(object, func, rewrap)
 	}
-
-	pr_respond { |aSelector, receiver, args, kwargs|
-		var return;
-
-		before !? { before.value(this, aSelector, [receiver] ++ args, kwargs) };
-		return = receiver.performArgs(aSelector, args, kwargs);
-		after !? { after.value(this, return) };
-
-		^if(rewrap) {
-			if(return === receiver) { this } {
-				this.pr_class.new(return.dereferenceDelegator, before, after, rewrap)
-			}
-		} { return }
-
-	}
-
 
 }
 

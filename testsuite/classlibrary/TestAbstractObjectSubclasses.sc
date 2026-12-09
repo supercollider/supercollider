@@ -117,6 +117,19 @@ TestDelegatorExperimental : UnitTest {
 
 }
 
+TestLiftExperimental : UnitTest {
+
+	test_noop {
+		var o, a, b;
+		o = [1, 2, 3];
+		a = LiftExperimental(o, { |receiver, func| func.(receiver) });
+		this.assertEquals(a.reverse, o.reverse, "noop: messages should just be forwarded");
+		this.assertEquals(a.at(1), o.at(1), "noop: messages should just be forwarded");
+		this.assertEquals([1, 2] +.x a, [1, 2] +.x o, "noop: messages should just be forwarded, with arguments");
+	}
+
+}
+
 TestLoggerExperimental : UnitTest {
 
 	test_function_calls {
