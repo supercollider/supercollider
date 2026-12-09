@@ -59,6 +59,10 @@ note::
 If sclang is started with -a the class library paths are excluded and this value is ignored. The default class library paths are Platform.classLibraryDir, and the system and user extensions directories.
 ::
 
+METHOD:: excludeGlobalExtensions
+Like CODE::excludeDefaultPaths::, but here the standard library is included.
+This can only be set via the command line of sclang.
+
 subsection:: Compiler Warnings
 
 METHOD:: postInlineWarnings

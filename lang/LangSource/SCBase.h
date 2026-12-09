@@ -50,6 +50,8 @@ constexpr bool LANG_THREAD_IS_MAIN_THREAD =
     true;
 #endif
 
+enum class SC_PathsConfig;
+
 void postfl(const char* fmt, ...);
 void post(const char* fmt, ...);
 void error(const char* fmt, ...);
@@ -72,7 +74,7 @@ SCLANG_DLLEXPORT_C void schedStop();
 SCLANG_DLLEXPORT_C void schedClear();
 
 // MAIN ENTRY POINT OF SC LANG.
-SCLANG_DLLEXPORT_C bool compileLibrary(bool wasCompiledPreviously, bool standalone);
+SCLANG_DLLEXPORT_C bool compileLibrary(bool wasCompiledPreviously, SC_PathsConfig pathsConfig);
 /**
  *  All exceptions are caught, except \c FatalInterpreterErrors .
  *  \param runsInMainThread:  determines if this is called from the main thread,

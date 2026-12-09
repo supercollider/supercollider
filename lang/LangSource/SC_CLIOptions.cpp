@@ -10,6 +10,11 @@
 
 namespace po = boost::program_options;
 
+namespace {
+constexpr const char* EXCLUDE_DEFAULT_PATH_OPTION = "exclude-default-paths";
+constexpr const char* EXCLUDE_GLOBAL_EXTENSIONS_OPTION = "exclude-global-extensions";
+}
+
 namespace SC_CLI {
 
 /// parses the CLI - if the program should terminate after parsing it will return an exit code.
@@ -19,7 +24,7 @@ std::optional<int> CLIOptions::parse(int argc, char* argv[], SC_TerminalClient::
 
     auto genericDescription = buildGenericDescription();
     auto terminalDescription = buildTerminalDescription(terminalOptions);
-    auto languageConfigDescription = buildLanguageConfigDescription();
+    auto languageConfigDescription = buildLanguageConfigDescription(terminalOptions);
 
     // Hidden options, will be allowed both on command line and
     // in config file, but will not be shown to the user.
@@ -104,7 +109,7 @@ std::optional<int> CLIOptions::parse(int argc, char* argv[], SC_TerminalClient::
         terminalOptions.mDaemon = true;
     }
 
-    SC_LanguageConfig::readLibraryConfig(terminalOptions.mStandalone);
+    SC_LanguageConfig::readLibraryConfig(getPathsConfig(mStandaloneFlag, mExcludeGlobalExtensionsFlag));
 
     // for the language config we don't use the notifier of program options because
     // we want to fill the config with a provided yaml file or their default values.
@@ -189,19 +194,16 @@ po::options_description CLIOptions::buildTerminalDescription(SC_TerminalClient::
             }),
             "Set IDE name"
         )
-        (
-            "exclude-default-paths,a",
-            po::bool_switch(&terminalOptions.mStandalone)->default_value(terminalOptions.mStandalone),
-            "Exclude searching in default SCClassLibrary and user and system extensions paths (aka 'standalone' mode)."
-        )
     ;
     // clang-format on
 
     return description;
 }
 
-po::options_description CLIOptions::buildLanguageConfigDescription() {
+po::options_description CLIOptions::buildLanguageConfigDescription(SC_TerminalClient::Options& terminalOptions) {
     po::options_description description("Language config options (overwrites provided yaml entries)");
+
+    const std::string excludeDefaultPathsOption = std::string().append(EXCLUDE_DEFAULT_PATH_OPTION).append(",a");
 
     // clang-format off
     description.add_options()
@@ -220,13 +222,25 @@ po::options_description CLIOptions::buildLanguageConfigDescription() {
             po::bool_switch()->default_value(false),
             "Boolean flag to turn on warnings about missing inline opportunities."
         )
-        // exclude-default-paths is not included as this behavior is set via the `--standalone` flag
+        (
+            excludeDefaultPathsOption.c_str(),
+            po::bool_switch(&mStandaloneFlag)->default_value(mStandaloneFlag),
+            "Exclude searching in default SCClassLibrary and user and system extensions paths (aka 'standalone' mode)."
+        )
+        (
+            EXCLUDE_GLOBAL_EXTENSIONS_OPTION,
+            po::bool_switch(&mExcludeGlobalExtensionsFlag)->default_value(mExcludeGlobalExtensionsFlag),
+            "Like standalone mode it excludes all global extensions, but includes the default class library. "
+            "--exclude-default-paths will take precedence."
+        )
     ;
     // clang-format on
     return description;
 }
 
 void CLIOptions::parseLanguageConfig(po::variables_map& vm) {
+    // standalone / exclude defaults are getting parsed in SC_LanguageConfig::readLibraryConfig
+
     // see HelpSource/Classes/LanguageConfig.schelp
     if (vm.at("post-inline-warnings").as<bool>()) {
         gLanguageConfig->setPostInlineWarnings(true);

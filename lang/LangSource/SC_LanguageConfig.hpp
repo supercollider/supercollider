@@ -32,6 +32,27 @@ extern SC_LanguageConfig* gLanguageConfig;
 extern const std::string SCLANG_YAML_CONFIG_FILENAME;
 
 /**
+ * \brief Defines what kind of paths get included when parsing sc files as library.
+ */
+enum class SC_PathsConfig {
+    /// loads all paths, i.e. standard library and default global extension paths
+    DEFAULT_PATHS,
+    /// excludes all default paths (i.e. also no standard library)
+    STANDALONE,
+    /// includes standard library, excludes default extension paths
+    /// which provides a working but isolated environment.
+    /// this can only be set via CLI arguments.
+    EXCLUDE_GLOBAL_EXTENSIONS,
+};
+
+/**
+ * \brief Converts boolean flags from YAML or command line to enum
+ *
+ * \c standalone always wins since it is the strictest.
+ */
+SC_PathsConfig getPathsConfig(bool standalone, bool excludeGlobalExtensions);
+
+/**
  * \brief Language configuration settings.
  *
  * \c sclang uses a global instance of this class to manage knowledge of
@@ -78,14 +99,14 @@ public:
         return true;
     }
 
-    bool getExcludeDefaultPaths() const { return mExcludeDefaultPaths; }
-    void setExcludeDefaultPaths(bool value);
+    SC_PathsConfig getPathConfig() const { return mPathsConfig; }
+    void setPathConfig(SC_PathsConfig pathConfig);
 
-    static bool readLibraryConfigYAML(const Path&, bool standalone);
+    static bool readLibraryConfigYAML(const Path&, SC_PathsConfig pathConfigFromCli);
     static bool writeLibraryConfigYAML(const Path&);
     static void freeLibraryConfig();
-    static bool defaultLibraryConfig(bool standalone);
-    static bool readLibraryConfig(bool standalone);
+    static bool defaultLibraryConfig(SC_PathsConfig pathsConfig);
+    static bool readLibraryConfig(SC_PathsConfig pathsConfig);
 
     static bool getPostInlineWarnings() { return gPostInlineWarnings; }
     static void setPostInlineWarnings(bool b) { gPostInlineWarnings = b; }
@@ -100,7 +121,7 @@ private:
     DirVector mIncludedDirectories;
     DirVector mExcludedDirectories;
     DirVector mDefaultClassLibraryDirectories;
-    bool mExcludeDefaultPaths = true;
+    SC_PathsConfig mPathsConfig = SC_PathsConfig::DEFAULT_PATHS;
     static Path gConfigFile;
     static bool gPostInlineWarnings;
 };

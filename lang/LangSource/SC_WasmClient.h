@@ -23,6 +23,7 @@ SuperCollider real time audio synthesis system wasm binding
 #include "PyrLexer.h"
 #include "PyrObject.h"
 #include "SC_LanguageClient.h"
+#include "SC_LanguageConfig.hpp"
 
 /** @brief Implements a language client which redirects and exposes
  *  all I/O to a JavaScript interface via emscripten.
