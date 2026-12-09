@@ -10,6 +10,11 @@
 
 namespace po = boost::program_options;
 
+namespace {
+constexpr const char* EXCLUDE_DEFAULT_PATHS_OPTION = "exclude-default-paths";
+constexpr const char* EXCLUDE_EXTENSION_PATHS_OPTION = "exclude-extension-paths";
+}
+
 namespace SC_CLI {
 
 /// parses the CLI - if the program should terminate after parsing it will return an exit code.
@@ -105,7 +110,7 @@ std::optional<int> CLIOptions::parse(int argc, char* argv[], SC_TerminalClient::
         terminalOptions.mDaemon = true;
     }
 
-    SC_LanguageConfig::readLibraryConfig(terminalOptions.mStandalone);
+    SC_LanguageConfig::readLibraryConfig(getPathsConfig(mExcludeDefaultPathsFlag, mExcludeExtensionPathsFlag));
 
     // for the language config we don't use the notifier of program options because
     // we want to fill the config with a provided yaml file or their default values.
@@ -199,6 +204,8 @@ po::options_description CLIOptions::buildTerminalDescription(SC_TerminalClient::
 po::options_description CLIOptions::buildLanguageConfigDescription(SC_TerminalClient::Options& terminalOptions) {
     po::options_description description("Language config options (overwrites provided yaml entries)");
 
+    const std::string excludeDefaultPathsOption = std::string().append(EXCLUDE_DEFAULT_PATHS_OPTION).append(",a");
+
     // clang-format off
     description.add_options()
         (
@@ -217,9 +224,15 @@ po::options_description CLIOptions::buildLanguageConfigDescription(SC_TerminalCl
             "Boolean flag to turn on warnings about missing inline opportunities."
         )
         (
-            "exclude-default-paths,a",
-            po::bool_switch(&terminalOptions.mStandalone)->default_value(terminalOptions.mStandalone),
-            "Exclude searching in default SCClassLibrary and user and system extensions paths (aka 'standalone' mode)."
+            excludeDefaultPathsOption.c_str(),
+            po::bool_switch(&mExcludeDefaultPathsFlag)->default_value(mExcludeDefaultPathsFlag),
+            "Exclude default SCClassLibrary and user and system extensions paths (aka 'standalone' mode)."
+        )
+        (
+            EXCLUDE_EXTENSION_PATHS_OPTION,
+            po::bool_switch(&mExcludeExtensionPathsFlag)->default_value(mExcludeExtensionPathsFlag),
+            "Excludes all user and global extensions, but includes the default class library. "
+            "--exclude-default-paths will take precedence."
         )
     ;
     // clang-format on
@@ -227,6 +240,8 @@ po::options_description CLIOptions::buildLanguageConfigDescription(SC_TerminalCl
 }
 
 void CLIOptions::parseLanguageConfig(po::variables_map& vm) {
+    // standalone / exclude defaults are getting parsed in SC_LanguageConfig::readLibraryConfig
+
     // see HelpSource/Classes/LanguageConfig.schelp
     if (vm.at("post-inline-warnings").as<bool>()) {
         gLanguageConfig->setPostInlineWarnings(true);
