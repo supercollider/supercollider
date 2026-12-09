@@ -51,4 +51,10 @@ LanguageConfig {
 		_LanguageConfig_setExcludeDefaultPaths
 		^this.primitiveFailed
 	}
+
+	// can only be set via CLI, not via YAML - therefore no setter
+	*excludeGlobalExtensions {
+		_LanguageConfig_getExcludeGlobalExtensions
+		^this.primitiveFailed
+	}
 }

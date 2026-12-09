@@ -3566,19 +3566,28 @@ static int prLanguageConfig_setPostInlineWarnings(struct VMGlobals* g, int numAr
 
 static int prLanguageConfig_getExcludeDefaultPaths(struct VMGlobals* g, int numArgsPushed) {
     PyrSlot* result = g->sp;
-    SetBool(result, gLanguageConfig->getExcludeDefaultPaths());
+    SetBool(result, gLanguageConfig->getPathConfig() == SC_PathsConfig::STANDALONE);
     return errNone;
 }
 
 static int prLanguageConfig_setExcludeDefaultPaths(struct VMGlobals* g, int numArgsPushed) {
     PyrSlot* boolSlot = g->sp;
     if (IsTrue(boolSlot))
-        gLanguageConfig->setExcludeDefaultPaths(true);
-    else if (IsFalse(boolSlot))
-        gLanguageConfig->setExcludeDefaultPaths(false);
-    else
+        gLanguageConfig->setPathConfig(SC_PathsConfig::STANDALONE);
+    else if (IsFalse(boolSlot)) {
+        // only switch to DEFAULT_PATHS in case we were in standalone mode earlier
+        const auto currentMode = gLanguageConfig->getPathConfig();
+        const auto newMode = (currentMode == SC_PathsConfig::STANDALONE) ? SC_PathsConfig::DEFAULT_PATHS : currentMode;
+        gLanguageConfig->setPathConfig(newMode);
+    } else
         return errWrongType;
 
+    return errNone;
+}
+
+static int prLanguageConfig_getExcludeGlobalExtensions(struct VMGlobals* g, int numArgsPushed) {
+    PyrSlot* result = g->sp;
+    SetBool(result, gLanguageConfig->getPathConfig() == SC_PathsConfig::EXCLUDE_GLOBAL_EXTENSIONS);
     return errNone;
 }
 
@@ -4293,6 +4302,8 @@ void initPrimitives() {
                     0);
     definePrimitive(base, index++, "_LanguageConfig_setExcludeDefaultPaths", prLanguageConfig_setExcludeDefaultPaths, 2,
                     0);
+    definePrimitive(base, index++, "_LanguageConfig_getExcludeGlobalExtensions",
+                    prLanguageConfig_getExcludeGlobalExtensions, 1, 0);
 
     definePrimitive(base, index++, "_SC_VersionMajor", prVersionMajor, 1, 0);
     definePrimitive(base, index++, "_SC_VersionMinor", prVersionMinor, 1, 0);

@@ -28,5 +28,8 @@ private:
 
     static int parseMemoryString(const std::string& input);
     static std::string convertMemoryInteger(int memSize);
+
+    bool mStandaloneFlag = false;
+    bool mExcludeGlobalExtensionsFlag = false;
 };
 }

@@ -32,6 +32,8 @@
 #include <cstdlib>
 #include <charconv>
 
+#include "SC_LanguageConfig.hpp"
+
 #ifdef SC_QT
 #    include "../../QtCollider/LanguageClient.h"
 #endif
@@ -113,12 +115,11 @@ int SC_TerminalClient::run(int argc, char** argv) {
     initRuntime(opt);
 
     // Create config directory so that it can be used by Quarks, etc. See #2919.
-    if (!opt.mStandalone && opt.mLibraryConfigFile.empty())
+    if (gLanguageConfig->getPathConfig() == SC_PathsConfig::DEFAULT_PATHS && opt.mLibraryConfigFile.empty())
         std::filesystem::create_directories(SC_Filesystem::instance().getDirectory(SC_Filesystem::DirName::UserConfig));
 
     // startup library
-
-    if (!compileLibrary(opt.mStandalone)) {
+    if (!compileLibrary(gLanguageConfig->getPathConfig())) {
         post("ERROR: Library has not been compiled successfully.\n");
         shutdownLibrary();
         flush();
@@ -152,7 +153,9 @@ int SC_TerminalClient::run(int argc, char** argv) {
     return mExitCode;
 }
 
-bool SC_TerminalClient::recompileLibrary() { return SC_LanguageClient::recompileLibrary(mOptions.mStandalone); }
+bool SC_TerminalClient::recompileLibrary() {
+    return SC_LanguageClient::recompileLibrary(gLanguageConfig->getPathConfig());
+}
 
 static PyrSymbol* resolveMethodSymbol(bool silent) {
     if (silent)

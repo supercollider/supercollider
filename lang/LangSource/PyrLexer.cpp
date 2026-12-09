@@ -1615,7 +1615,7 @@ void shutdownLibrary(bool wasCompiledPreviously) {
     deinitPrimitives();
 }
 
-SCLANG_DLLEXPORT_C bool compileLibrary(bool wasCompiledPreviously, bool standalone) try {
+SCLANG_DLLEXPORT_C bool compileLibrary(bool wasCompiledPreviously, const SC_PathsConfig pathConfig) try {
     // ensure buffer is flushed
     struct FlushOnExit {
         ~FlushOnExit() { flushPostBuf(); }
@@ -1629,7 +1629,7 @@ SCLANG_DLLEXPORT_C bool compileLibrary(bool wasCompiledPreviously, bool standalo
     const auto startTime = elapsedTime();
 
     if (!gLanguageConfig)
-        SC_LanguageConfig::readLibraryConfig(standalone);
+        SC_LanguageConfig::readLibraryConfig(pathConfig);
 
 
     pyr_pool_runtime->FreeAllInternal();

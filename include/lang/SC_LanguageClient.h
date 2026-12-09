@@ -38,6 +38,9 @@
 SCLANG_DLLEXPORT class SC_LanguageClient* createLanguageClient(const char* name);
 SCLANG_DLLEXPORT void destroyLanguageClient(class SC_LanguageClient*);
 
+// declared in SC_LanguageConfig.hpp
+enum class SC_PathsConfig;
+
 class SCLANG_DLLEXPORT SC_LanguageClient {
 public:
     /**
@@ -113,9 +116,9 @@ public:
 
     // library startup/shutdown
     bool isLibraryCompiled() const;
-    bool compileLibrary(bool standalone);
+    bool compileLibrary(SC_PathsConfig pathsConfig);
     void shutdownLibrary();
-    bool recompileLibrary(bool standalone);
+    bool recompileLibrary(SC_PathsConfig pathsConfig);
 
     // interpreter access
     void lock();
