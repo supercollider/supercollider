@@ -167,6 +167,7 @@ LoggerExperimental : LiftExperimental {
 			before.value(this, selector, [receiver] ++ args, kwargs);
 			return = innerFunction.value(receiver);
 			after.value(this, return);
+			return
 		};
 		^super.new(object, func, rewrap)
 	}
