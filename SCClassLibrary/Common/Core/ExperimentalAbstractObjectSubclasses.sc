@@ -87,8 +87,23 @@ AbstractDelegatorExperimental : BasicObjectExperimental {
 	pr_class { ^super.class }
 
 
+	// subclasses only have to implement this
+	pr_respond { | aSelector, receiver, args, kwargs |
+		^this.subclassResponsibility(thisMethod)
+	}
+
 	dereferenceDelegator {
 		^this.pr_object
+	}
+
+	doesNotUnderstand { | aSelector ... args, kwargs |
+		var receiver = this.pr_object;
+		^this.pr_respond(aSelector, receiver, args, kwargs)
+	}
+
+	reverseDoesNotUnderstand { | aSelector, receiver ... args, kwargs |
+		var secondOperand = this.pr_object;
+		^this.pr_respond(aSelector, receiver, [secondOperand] ++ args, kwargs)
 	}
 
 	printOn { |stream|
@@ -120,36 +135,21 @@ LoggerExperimental : AbstractDelegatorExperimental {
 		^super.newCopyArgs(object, before, after, rewrap)
 	}
 
-	doesNotUnderstand { | aSelector ... args, kwargs |
-		var return, receiver = this.pr_object;
-		before.value(this, aSelector, [receiver] ++ args, kwargs);
+	pr_respond { |aSelector, receiver, args, kwargs|
+		var return;
+
+		before !? { before.value(this, aSelector, [receiver] ++ args, kwargs) };
 		return = receiver.performArgs(aSelector, args, kwargs);
-		after.value(this, return);
+		after !? { after.value(this, return) };
+
 		^if(rewrap) {
 			if(return === receiver) { this } {
 				this.pr_class.new(return.dereferenceDelegator, before, after, rewrap)
 			}
 		} { return }
+
 	}
 
-	reverseDoesNotUnderstand { | aSelector, thing ... args, kwargs |
-		var secondOperand = this.pr_object;
-		var return;
-		before !? { before.value(this, aSelector, [thing, secondOperand] ++ args, kwargs) };
-		return = thing.performArgs(aSelector, [secondOperand] ++ args, kwargs);
-		after !? { after.value(this, return) };
-
-		^if(rewrap) {
-			// why secondOperand? example: a = Logger([1, 2]); b = 10;
-			// then, b + a will call a.performBinaryOpOnSimpleNumber('+', b)
-			// which will call a.reverseDoesNotUnderstand('+', b)
-			// which then brings us here: thing is b
-			// if b + a == a, we should just return a
-			if(return === secondOperand) { this } {
-				this.pr_class.new(return.dereferenceDelegator, before, after, rewrap)
-			}
-		} { return }
-	}
 
 }
 
@@ -173,9 +173,8 @@ DelegatorExperimental : AbstractDelegatorExperimental {
 		^pr_object.respondsTo(selector) or: { pr_method_dict.at(selector).notNil }
 	}
 
-	doesNotUnderstand { | aSelector ... args, kwargs |
+	pr_respond { | aSelector receiver, args, kwargs |
 		var func = this.pr_method_dict[aSelector];
-		var receiver = this.pr_object;
 		var shouldRewrap = rewrap and: { func.dereference === func };
 		var return = if(func.notNil) {
 			func.dereference.performArgs(\value, [receiver] ++ args, kwargs)
@@ -188,26 +187,6 @@ DelegatorExperimental : AbstractDelegatorExperimental {
 			}
 		} { return }
 	}
-
-	reverseDoesNotUnderstand { | aSelector, thing ... args, kwargs |
-		var func = this.pr_method_dict[aSelector];
-		var secondOperand = this.pr_object;
-		var shouldRewrap = rewrap and: { func.dereference === func };
-		var return = if(func.notNil) {
-			func.dereference.performArgs(\functionPerformList,
-				[\value, thing, secondOperand] ++ args,
-				kwargs
-			)
-		} {
-			thing.performArgs(aSelector, [secondOperand] ++ args, kwargs)
-		};
-		^if(shouldRewrap) {
-			if(return === secondOperand) { this } {
-				this.pr_class.new(return.dereferenceDelegator, this.pr_method_dict.copy, rewrap)
-			}
-		} { return }
-	}
-
 
 }
 
@@ -229,8 +208,7 @@ DependantsExperimental : AbstractDelegatorExperimental {
 		^super.newCopyArgs(object, OrderedIdentitySet.new)
 	}
 
-	doesNotUnderstand { | selector ... args, kwargs |
-		var receiver = this.pr_object;
+	pr_respond { | selector, receiver, args, kwargs |
 		var return = receiver.performArgs(selector, args, kwargs);
 		this.pr_dependants.do { |each|
 			each.performArgs(\update, [this, selector] ++ args, kwargs)
