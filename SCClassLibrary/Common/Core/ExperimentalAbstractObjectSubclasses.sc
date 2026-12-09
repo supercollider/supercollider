@@ -74,6 +74,7 @@ BasicObjectExperimental : AbstractObjectExperimental {
 /*
 
 Superclass for all containers that delegate to another object.
+We always call getters for instance variables like this.pr_object, so that subclasses can redirect if necessary.
 
 */
 
@@ -121,10 +122,7 @@ AbstractDelegatorExperimental : BasicObjectExperimental {
 
 /*
 
-A wrapper that contains an object and a set of additional functions called by message calls.
-Every message that is not in the pr_method_dict is passed on to the object.
-
-We always call getters for instance variables like this.pr_object, so that subclasses can redirect if necessary.
+A wrapper that calls functions before and after each message that was called.
 
 */
 
@@ -157,8 +155,6 @@ LoggerExperimental : AbstractDelegatorExperimental {
 
 A wrapper that contains an object and a set of additional functions called by message calls.
 Every message that is not in the pr_method_dict is passed on to the object.
-
-We always call getters for instance variables like this.pr_object, so that subclasses can redirect if necessary.
 
 */
 
