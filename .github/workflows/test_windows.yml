@@ -38,7 +38,7 @@ jobs:
           cd "$INSTALL_PATH"
           echo Contents of `pwd`:
           ls
-          unzip "$ARTIFACT_FILE.zip"
+          7z x "$ARTIFACT_FILE.zip"
 
       - name: Setup environment
         shell: bash
