@@ -19,6 +19,10 @@ BasicObjectExperimental : AbstractObjectExperimental {
 
 	class { _ObjectClass; ^this.primitiveFailed }
 
+	subclassResponsibility { |method|
+		SubclassResponsibilityError(this, method, this.class).throw
+	}
+
 	// double dispatch
 
 	performBinaryOpOnSomething { | aSelector, thing, adverb |
@@ -46,8 +50,9 @@ BasicObjectExperimental : AbstractObjectExperimental {
 	}
 
 	reverseDoesNotUnderstand { | aSelector, what ... args, kwargs |
-		this.subclassResponsibility(thisMethod)
+		^this.subclassResponsibility(thisMethod)
 	}
+
 
 	// printing
 
