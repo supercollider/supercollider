@@ -35,6 +35,10 @@ AbstractDelegatorExperimental : BasicObjectExperimental {
 		^this.pr_object
 	}
 
+	respondsTo { | aSelector |
+		^this.pr_object.respondsTo(aSelector)
+	}
+
 	doesNotUnderstand { | aSelector ... args, kwargs |
 		var receiver = this.pr_object;
 		^this.pr_respond(aSelector, receiver, args, kwargs)
