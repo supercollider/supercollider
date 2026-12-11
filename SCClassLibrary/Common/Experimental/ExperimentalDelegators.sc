@@ -9,68 +9,6 @@ Note that implementing doesNotUnderstand requires some care, because when there 
 */
 
 
-BasicObjectExperimental : AbstractObjectExperimental {
-
-	// the methods below need to be added for a basic interoperability with the rest of the class library
-	// it is a minimal set that may need extension in cleaning up.
-	// they can always overridden in subclassses if a different behavior is needed
-
-	// introspection.
-
-	class { _ObjectClass; ^this.primitiveFailed }
-
-	// double dispatch
-
-	performBinaryOpOnSomething { | aSelector, thing, adverb |
-		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
-	}
-
-	performBinaryOpOnSimpleNumber {  | aSelector, number, adverb |
-		^this.reverseDoesNotUnderstand(aSelector, number, adverb)
-	}
-
-	performBinaryOpOnSignal { | aSelector, thing, adverb |
-		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
-	}
-
-	performBinaryOpOnComplex { | aSelector, thing, adverb |
-		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
-	}
-
-	performBinaryOpOnSeqColl { | aSelector, thing, adverb |
-		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
-	}
-
-	performBinaryOpOnUGen { | aSelector, thing, adverb |
-		^this.reverseDoesNotUnderstand(aSelector, thing, adverb)
-	}
-
-	reverseDoesNotUnderstand { | aSelector, what ... args, kwargs |
-		this.subclassResponsibility(thisMethod)
-	}
-
-	// printing
-
-	asString { |limit = 512|
-		var string = String.streamContentsLimit({ |stream| this.printOn(stream) }, limit);
-		if (string.size >= limit, { ^(string ++ "...etc...") });
-		^string
-	}
-
-	asCompileString {
-		^String.streamContents({ |stream| this.storeOn(stream) });
-	}
-
-	printOn { |stream|
-		this.subclassResponsibility(thisMethod)
-	}
-
-	storeOn { |stream|
-		this.subclassResponsibility(thisMethod)
-	}
-
-}
-
 /*
 
 Superclass for all containers that delegate to another object.
@@ -79,7 +17,7 @@ We always call getters for instance variables like this.pr_object, so that subcl
 */
 
 AbstractDelegatorExperimental : BasicObjectExperimental {
-	var <pr_object;
+	var <>pr_object;
 
 	// behave like the enclosed object
 	class { ^pr_object.class }
@@ -120,6 +58,17 @@ AbstractDelegatorExperimental : BasicObjectExperimental {
 	}
 }
 
+/*
+
+Multi-purpose delegator.
+It effectively lifts an object into a different domain, passes messages there, and then maps back.
+The function takes the receiver and an inner function as arguments.
+By consequence, the receiver can be modified before it is passed on to the inner function,
+and its result van be modified before it is returned.
+
+*/
+
+
 LiftExperimental : AbstractDelegatorExperimental {
 	var <>pr_function, rewrap;
 
@@ -159,7 +108,7 @@ A wrapper that calls functions before and after each message that was called.
 */
 
 LoggerExperimental : LiftExperimental {
-	var before, after, rewrap;
+	var before, after;
 
 	*new { | object, before, after, rewrap = (false) |
 		var func = { |receiver, innerFunction, selector, args, kwargs|
