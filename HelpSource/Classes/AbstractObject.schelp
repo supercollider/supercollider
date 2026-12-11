@@ -42,6 +42,9 @@ Instead of documentation, we provide a file of examples.
 
 code::
 
+
+// AbstractObject superclasses //
+
 // the class Frame and Object are both subclasses of AbstractObjectExperimental
 Object.superclass; // AbstractObjectExperimental
 Frame.superclass; // AbstractObjectExperimental
@@ -56,6 +59,16 @@ a = BasicObjectExperimental.new; "";
 // you can't even post to the post window:  you need to implement doesNotUnderstand.
 a.postln;
 
+// you can compare:
+a === a // true
+a == a // but equality is not yet defined, subclasses should do this
+
+
+
+
+// Delegators //
+
+
 a = AbstractDelegatorExperimental.new; // subclasses of this one will stand for what it encloses
 
 // DelegatorExperimental is an object that holds another one to which it forwards messages
@@ -63,16 +76,8 @@ a = AbstractDelegatorExperimental.new; // subclasses of this one will stand for 
 // it supports the double dispatch needed for math operations.
 
 a = DelegatorExperimental([0, 5, 7]); // use an array as something you can play and poke
-a.class; // the class of the internal object (here Array)
-a.pr_class; // the class of the delegator
-a.pr_object; // the internal object
-a.isKindOf(Array); // true
-a.dereferenceDelegator; // the internal object
-5.dereferenceDelegator; // this is implemented on all objects
-a.respondsTo(\reverse); // yes
-a.respondsTo(\poke); // no
-
 a.reverse; // call some method, the delegator passes it to the object
+a.do { |x| "value: ".post; x.postln };
 
 // implement some new methods for this array
 a.pr_method_dict[\play] =  { |self| (note:self).play };
@@ -99,6 +104,8 @@ a ++ a; // call with delegator as argument
 // Primitive '_BasicAt' failed with message : 'Index not an Integer'.
 
 
+
+// Rewrapping //
 
 // Now often, one wants to lift the whole exchange to the behaviour of such a wrapper.
 // in other words, we want the return value to stay inside, keep it wrapped in a copy of the wrapper.
@@ -165,7 +172,38 @@ a ++ a // now it works. But this is a very empirical way of doing it.
 // (essentially we want to specify a split in two algebras, one a monoid, the other not).
 
 
-// Dependants
+
+
+
+// Introspection //
+
+a.class; // the class of the internal object (here Array)
+a.pr_class; // the class of the delegator
+a.pr_object; // the internal object
+a.isKindOf(Array); // true
+a.dereferenceDelegator; // the internal object
+5.dereferenceDelegator; // this is implemented on all objects
+a.respondsTo(\reverse); // yes
+a.respondsTo(\poke); // yes
+
+a == [0, 5, 7]; // true: the delegator behaves like its object
+a === [0, 5, 7]; // false: it is not the identical object
+
+// sets and identity dictionaries
+
+a = DelegatorExperimental([1, 2, 3]);
+b = DelegatorExperimental([1, 2, 3]);
+c = DelegatorExperimental([5, 6, 7, 8]);
+
+d = Set[a, b, c]; // this will have only 2 items, because a == b
+d = IdentitySet[a, b, c]; // this will have 3 items, because a !== b
+
+
+
+
+
+// Dependants //
+
 // the usual way to do dependants in sclang is either via SimpleController (here the classes need to explicitly implement the changed message so this works), or Object.addDependant (here, there may be a memory leak if an object is not released).
 // DependantsExperimental instead wraps around, and forwards to hwoever registers.
 // in other words, the model has its own controller wrapped around itself
@@ -213,39 +251,53 @@ a ++ a // now it works. But this is a very empirical way of doing it.
 
 
 
-// Lifting objects to a different domain
 
-// a simple post function: post every transition
 
+// Lifting //
+
+// treats objects as if they belonged to a different domain
+
+
+// shift everything into the world of Points
 (
-var func = { |obj, func, selector, args, kwargs|
-	"called % on % with args: % and kwargs: %".format(selector, obj, args, kwargs).postln;
-	func.(obj) // noop
+~fmap = { |obj|
+	LiftExperimental(obj, { |receiver, func| func.(receiver.asArray).asPoint }, rewrap: true)
 };
-
-f = { |object| LiftExperimental(object, func, rewrap: true) };
 )
 
+a = ~fmap.(Point(1, 5));
+b = ~fmap.(Point(5, 2));
 
-
-a = f.(1);
 a.max(2)
 a.neg
 a.neg.neg
-gcd(asInteger(a + 9 / 2, 18), 15);
-
-b = f.(5);
+gcd(asInteger(a + 9 / 2, 18), 15)
 a + b / b
 
-// forwarding all messages to each element of an array
+a.dereferenceDelegator // get the point back.
+
+
+// forward all messages to each element of a collection
 (
-a = LiftExperimental([
+~fmap = { |obj|
+	LiftExperimental(obj, { |receiver, func| receiver.collect { |x| func.(x) } }, rewrap: true)
+};
+)
+
+a = ~fmap.([1, 2, 3]);
+a.asArray.add(100);
+
+a = ~fmap.([(freq:200), (freq:420), (freq:210)]);
+a.put(\amp, 0.1);
+a.play;
+
+(
+a = ~fmap.([
 	{ |x=1| Blip.ar([5, 6] * x, 1000) * 0.4 },
 	{ |x=1| BPF.ar(PinkNoise.ar(10 ! 2), 700 * x, 0.1) * 0.3 },
 	{ |x=1| SinOsc.ar(XLine.kr(8000, 200, 60) * [1, 1.23] * x) * 0.1 }
-], { |receiver, func| receiver.collect { |x| func.(x) } }, rewrap: true);
+]);
 )
-
 
 b = a.play; // b is a Lift of an array of synths
 b.set(\x, 0.2); // set all synths
@@ -253,8 +305,34 @@ b.release(2); // you can release them directly
 
 
 
-// Logger Object
+// a simple post function: post every transition
 
+(
+~fmap = { |obj|
+	var func = { |obj, func, selector, args, kwargs|
+	"called % on % with args: % and kwargs: %".format(selector, obj, args, kwargs).postln;
+	func.(obj) // noop
+	};
+	LiftExperimental(obj, func, rewrap: true)
+};
+)
+
+
+a = ~fmap.(1);
+b = ~fmap.(5);
+
+a.max(2)
+a.neg
+a.neg.neg
+gcd(asInteger(a + 9 / 2, 18), 15);
+a + b / b
+
+
+
+
+// Logger Object //
+
+// a subclass of LiftExperimental
 // a logger calls a function for every message passed to its object.
 
 (
