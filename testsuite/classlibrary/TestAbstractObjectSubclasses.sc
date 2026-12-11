@@ -171,7 +171,7 @@ TestDependantsExperimental : UnitTest {
 		var o, a, b, c;
 		var result_args, result_kwargs;
 		o = [1, 2, 3];
-		a = DependantsExperimental(o, rewrap: true);
+		a = DependantsExperimental(o);
 		b = { |self ... args, kwargs| result_args = args; result_kwargs = kwargs };
 		a.addDependant(b);
 		a.pyramidg(4);
