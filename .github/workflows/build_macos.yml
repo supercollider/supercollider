@@ -123,10 +123,14 @@ jobs:
           restore-keys: ${{ runner.os }}-${{ matrix.os-version }}-${{ matrix.xcode-version }}-${{ matrix.deployment-target }}-${{ matrix.vcpkg-triplet }}-
 
       - name: setup ccache
+        env:
+          CCACHE_VERSION: "4.14.4"
         run: |
-          brew install ccache --quiet
-          # add ccache to PATH
-          echo "`brew --prefix ccache`/libexec" >> $GITHUB_PATH
+          curl -fsSL "https://github.com/ccache/ccache/releases/download/v${CCACHE_VERSION}/ccache-${CCACHE_VERSION}-darwin.tar.gz" | tar -xz -C /tmp
+          mkdir -p "$HOME/.local/bin"
+          mv "/tmp/ccache-${CCACHE_VERSION}-darwin/ccache" "$HOME/.local/bin/ccache"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/ccache" --version
 
       - name: setup vcpkg # vcpkg is not automatically installed in newer macOS runner images
         if: matrix.vcpkg-packages && matrix.vcpkg-triplet
