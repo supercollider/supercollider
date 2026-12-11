@@ -37,7 +37,9 @@ if(WIN32)
 				set(ASIO_SDK_ZIP_PATH "${CMAKE_CURRENT_BINARY_DIR}/asiosdk.zip")
 			endif()
 			message(STATUS "Downloading ASIO SDK... ${ASIO_SDK_ZIP_PATH}")
-			file(DOWNLOAD "https://www.steinberg.net/asiosdk"
+			# file(DOWNLOAD "https://www.steinberg.net/asiosdk"
+            set(ASIO_SDK_COMMIT "496a0765b8bb9c26f764f22f9a9712a937177db2") # for ASIO 2.3.4 download from github
+            file(DOWNLOAD "https://github.com/audiosdk/asio/archive/${ASIO_SDK_COMMIT}.zip" # for ASIO 2.3.4 download from github
 				"${ASIO_SDK_ZIP_PATH}"
 				STATUS ASIO_DOWNLOAD_STATUS
 			)
@@ -51,6 +53,7 @@ if(WIN32)
 			if(EXISTS "${ASIO_SDK_ZIP_PATH}")
 				message(STATUS "Extracting ASIO SDK ZIP archive: ${ASIO_SDK_ZIP_PATH}")
 				file(ARCHIVE_EXTRACT INPUT "${ASIO_SDK_ZIP_PATH}" DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}")
+				file(RENAME "${CMAKE_CURRENT_SOURCE_DIR}/asio-${ASIO_SDK_COMMIT}" "${CMAKE_CURRENT_SOURCE_DIR}/asiosdk") # for ASIO 2.3.4 download from github
 			endif()
 		endif()
 	endif()
