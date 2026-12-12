@@ -30,6 +30,7 @@
 #include "SC_WorldOptions.h"
 #include "SC_TimeDLL.hpp"
 #include "SC_Time.hpp"
+#include "SC_RealtimeSanitizer.h"
 
 #include <jack/jack.h>
 #ifdef SC_JACK_USE_METADATA_API
@@ -370,7 +371,7 @@ bool SC_JackDriver::DriverStop() {
 
 
 void sc_SetDenormalFlags();
-void SC_JackDriver::Run() {
+void SC_JackDriver::Run() SC_RTSAN_NONBLOCKING {
     sc_SetDenormalFlags();
     jack_client_t* client = mClient;
     World* world = mWorld;
