@@ -98,13 +98,12 @@ and passing it positional and keyword arguments if supplied.
 The file must contain a valid SuperCollider expression, naturally.
 This will not compile class definitions, only expressions.
 
-
-method::cmdLine_
-This method is being deprecated, please use the method interpret directly.
-
 method::cmdLine
-This method is being deprecated. It returns the previously interpreted code, but it is unreliable and the same information can be obtained from the debug backtrace.
+Note::This method is deprecated.::
 
+It returns the previously interpreted code, but it is unreliable and the same information can be obtained from the debug backtrace.
+
+To run code from a String, use link::#-interpret:: instead.
 
 private::prExecuteFile
 
