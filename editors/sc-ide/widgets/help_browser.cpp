@@ -44,6 +44,8 @@
 #    include <QDebug>
 #    include <QKeyEvent>
 
+#    include <QWebEngineScript>
+#    include <QWebEngineScriptCollection>
 #    include <QWebEngineSettings>
 #    include <QWebEngineProfile>
 #    if (QT_VERSION < QT_VERSION_CHECK(6, 2, 0))
@@ -229,6 +231,67 @@ void HelpBrowser::applySettings(Settings::Manager* settings) {
 
     QString codeFontFamily = settings->codeFont().family();
     mWebView->settings()->setFontFamily(QWebEngineSettings::FixedFont, codeFontFamily);
+
+    settings->beginGroup("IDE/editor");
+    if (settings->value("syncThemeWithDocs").toBool()) {
+        auto themeName = settings->value("theme").toString();
+        setDocsTheme(themeName);
+    } else {
+        clearDocThemeSync();
+    }
+    settings->endGroup();
+}
+
+const static char* SCDOC_THEME_SCRIPT = "setScdocTheme";
+
+/**
+ * Injects a script which gets executed every time a page gets loaded.
+ * The scdoc.js script picks up the set name.
+ *
+ * @param themeName as in scdoc.js - both, qt names and js names, are synchronized
+ */
+void HelpBrowser::setDocsTheme(const QString& themeName) {
+    auto& scripts = mWebView->page()->scripts();
+
+    // check if script already exists - if so, remove it in order to avoid multiple scripts
+    // which stack up the color which should be set
+#    if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    for (const auto& script : scripts.findScripts(SCDOC_THEME_SCRIPT))
+#    else
+    for (const auto& script : scripts.find(SCDOC_THEME_SCRIPT))
+#    endif
+        scripts.remove(script);
+
+    QWebEngineScript script;
+    script.setName(SCDOC_THEME_SCRIPT);
+    script.setInjectionPoint(QWebEngineScript::DocumentCreation);
+    script.setWorldId(QWebEngineScript::MainWorld);
+    script.setRunsOnSubFrames(false);
+    script.setSourceCode(QStringLiteral("window.scIdeDocsTheme = \"%1\";").arg(themeName));
+
+    scripts.insert(script);
+
+    // now call the script in case the website is already open
+    mWebView->page()->runJavaScript(QStringLiteral("window.scIdeDocsTheme = \"%1\";"
+                                                   "if(typeof applyTheme === 'function') applyTheme();")
+                                        .arg(themeName));
+}
+
+/**
+ * Remove any script which would inject a theme name so no syncing / enforcing of a style occurs.
+ */
+void HelpBrowser::clearDocThemeSync() {
+    auto& scripts = mWebView->page()->scripts();
+
+    // check if script already exists - if so, remove it in order to avoid multiple scripts
+#    if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    for (const auto& script : scripts.findScripts(SCDOC_THEME_SCRIPT))
+#    else
+    for (const auto& script : scripts.find(SCDOC_THEME_SCRIPT))
+#    endif
+        scripts.remove(script);
+
+    mWebView->page()->runJavaScript("delete window.scIdeDocsTheme;");
 }
 
 void HelpBrowser::goHome() {
