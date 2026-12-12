@@ -52,6 +52,7 @@ void Manager::initDefaults() {
 
     beginGroup("interpreter");
     setDefault("autoStart", true);
+    setDefault("quitWithIDE", true);
     endGroup();
 
     setDefault("postWindow/scrollback", 1000);

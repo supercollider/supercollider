@@ -18,10 +18,10 @@
     Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
 */
 
-
-#include "SC_ServerProgramOptions.hpp"
 #include "SC_EventLoop.hpp"
+#include "SC_ParentProcessWatcher.hpp"
 #include "SC_ServerBootDelayWarning.h"
+#include "SC_ServerProgramOptions.hpp"
 
 #include <cstring>
 #include <stdio.h>
@@ -89,6 +89,13 @@ int scsynth_main(int argc, char** argv) {
             return EXIT_FAILURE;
         }
 #endif
+    }
+
+    ParentProcessWatcher parentProcessWatcher;
+    if (auto parentPid = options.mParentPID) {
+        try {
+            parentProcessWatcher.start(parentPid, [world]() { World_Quit(world); });
+        } catch (const std::exception& e) { scprintf("WARNING: cannot watch parent process: %s\n", e.what()); }
     }
 
 #ifndef NO_NETWORKING

@@ -157,6 +157,8 @@ bool ServerProgramOptions::parse(int argc, char* argv[]) {
          "number of audio threads")
         ("thread-pinning,y", po::value(&mThreadPinning)->default_value(mThreadPinning), "pin threads to CPU cores")
 #endif
+        ("parent-pid", po::value(&mParentPID), "parent process PID. If provided, the Server automatically quits when "
+         "the parent process terminates. This is useful for preventing zombie Server processes after sclang crashes.")
         ;
     // clang-format on
 
@@ -187,8 +189,7 @@ bool ServerProgramOptions::parse(int argc, char* argv[]) {
     po::options_description privateOptions("private options");
     // clang-format off
     privateOptions.add_options()
-        // currently empty
-        ;
+        ; // empty
     // clang-format on
 
     // deprecated options

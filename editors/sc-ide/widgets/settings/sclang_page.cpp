@@ -83,6 +83,7 @@ void SclangPage::load(Manager* s) {
     s->beginGroup("IDE/interpreter");
 
     ui->autoStart->setChecked(s->value("autoStart").toBool());
+    ui->quitWithIDE->setChecked(s->value("quitWithIDE").toBool());
     ui->runtimeDir->setText(s->value("runtimeDir").toString());
     // Qt UI definition holds default value implicitly - no need to repeat it here again
     if (!s->value("sclangPort").isNull()) {
@@ -108,6 +109,7 @@ void SclangPage::load(Manager* s) {
 void SclangPage::store(Manager* s) {
     s->beginGroup("IDE/interpreter");
     s->setValue("autoStart", ui->autoStart->isChecked());
+    s->setValue("quitWithIDE", ui->quitWithIDE->isChecked());
     s->setValue("runtimeDir", ui->runtimeDir->text());
     s->setValue("sclangPort", ui->sclang_port->value());
     s->setValue("configFile", ui->activeConfigFileComboBox->currentText());
@@ -162,9 +164,8 @@ void SclangPage::readLanguageConfig() {
     QString configFile = languageConfigFile();
 
     QFileInfo configFileInfo(configFile);
-    const bool configFileExists = configFileInfo.exists();
 
-    if (!configFileExists)
+    if (!configFileInfo.exists())
         return;
 
     using namespace YAML;
@@ -172,10 +173,9 @@ void SclangPage::readLanguageConfig() {
         std::ifstream fin(configFile.toStdString());
         Node doc = YAML::Load(fin);
         if (doc) {
-            const Node& includePaths = doc["includePaths"];
-            if (includePaths && includePaths.IsSequence()) {
+            if (const auto& node = doc["includePaths"]; node && node.IsSequence()) {
                 ui->sclang_include_directories->clear();
-                for (Node const& pathNode : includePaths) {
+                for (Node const& pathNode : node) {
                     if (!pathNode.IsScalar())
                         continue;
                     std::string path = pathNode.as<std::string>();
@@ -184,10 +184,9 @@ void SclangPage::readLanguageConfig() {
                 }
             }
 
-            const Node& excludePaths = doc["excludePaths"];
-            if (excludePaths && excludePaths.IsSequence()) {
+            if (const auto& node = doc["excludePaths"]; node && node.IsSequence()) {
                 ui->sclang_exclude_directories->clear();
-                for (Node const& pathNode : excludePaths) {
+                for (Node const& pathNode : node) {
                     if (!pathNode.IsScalar())
                         continue;
                     std::string path = pathNode.as<std::string>();
@@ -196,23 +195,19 @@ void SclangPage::readLanguageConfig() {
                 }
             }
 
-            const Node& inlineWarnings = doc["postInlineWarnings"];
-            if (inlineWarnings) {
+            if (const auto& node = doc["postInlineWarnings"]) {
                 try {
-                    bool postInlineWarnings = inlineWarnings.as<bool>();
-                    ui->sclang_post_inline_warnings->setChecked(postInlineWarnings);
+                    ui->sclang_post_inline_warnings->setChecked(node.as<bool>());
                 } catch (...) { qDebug() << "Warning: Cannot parse config file entry \"postInlineWarnings\""; }
             }
 
-            const Node& excludeDefaultPaths = doc["excludeDefaultPaths"];
-            if (excludeDefaultPaths) {
+            if (const auto& node = doc["excludeDefaultPaths"]) {
                 try {
-                    bool excludeDefaultPathsBool = excludeDefaultPaths.as<bool>();
-                    ui->sclang_exclude_default_paths->setChecked(excludeDefaultPathsBool);
+                    ui->sclang_exclude_default_paths->setChecked(node.as<bool>());
                 } catch (...) { qDebug() << "Warning: Cannot parse config file entry \"excludeDefaultPaths\""; }
             }
         }
-    } catch (std::exception&) {}
+    } catch (const std::exception&) {}
 }
 
 void SclangPage::writeLanguageConfig() {
