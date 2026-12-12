@@ -287,6 +287,8 @@ UGen : AbstractFunction {
 		^ModDif.multiNew(this.rate, this, that, mod)
 	}
 
+	k2a { ^if (this.rate != \audio) { K2A.ar(this) } { this } }
+
 	binaryValue { ^this.sign.max(0) }
 
 	isPositive { ^this >= 0 }
