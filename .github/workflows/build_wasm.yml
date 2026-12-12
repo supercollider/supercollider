@@ -13,6 +13,10 @@ jobs:
 
     env:
       BUILD_PATH: ${{ github.workspace }}/build
+      CCACHE_COMPILERCHECK: content
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_SLOPPINESS: time_macros,pch_defines,include_file_mtime
 
     steps:
       - uses: actions/checkout@v7
@@ -28,6 +32,13 @@ jobs:
       - name: Verify emsdk
         run: emcc -v
 
+      - name: cache ccache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ccache
+          key: ${{ runner.os }}-wasm-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-wasm-
+
       - name: install dependencies
         run: |
           sudo apt-get update
@@ -35,6 +46,7 @@ jobs:
 
       - name: configure
         run: |
+          ccache -z || true # clear ccache stats
           mkdir $BUILD_PATH && cd $BUILD_PATH
           emcmake cmake \
             -DSC_EL=no \
@@ -53,6 +65,9 @@ jobs:
         run: |
           cd $BUILD_PATH
           emmake cmake --build . --target  webeditor
+
+      - name: print ccache stats
+        run: ccache -s || true
 
       - name: run sclang eval test
         run: |
