@@ -11,7 +11,7 @@ PathName {
 
 	*initClass {
 		scroot = File.getcwd;
-		tmp = Platform.defaultTempDir;
+		tmp = Platform.tempDir;
 		if(tmp.isNil, {
 			"No valid temp directory found. Please set it manually using PathName.tmp_".warn
 		})
