@@ -36,6 +36,8 @@
 
 #ifndef STATIC_PLUGINS
 #    include "SC_ServerPluginModule.hpp"
+
+#    include <unordered_map>
 #endif // STATIC_PLUGINS
 
 class ServerProgramOptions;
@@ -219,10 +221,12 @@ private:
     void load_plugin_folder(std::filesystem::path const& dir);
     void load_plugin(std::filesystem::path const& path);
     void load_plugin_folder(std::filesystem::path const& dir, bool is_top_level, bool found_scx_file);
+    void post_plugins_summary();
 
     void close_modules();
 
     std::vector<ServerPluginModule> open_modules;
+    std::unordered_map<ServerPluginError, std::vector<std::string>> failed_plugins;
 #endif
     uint32_t ugen_count_ = 0;
 };

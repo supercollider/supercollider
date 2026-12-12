@@ -33,6 +33,7 @@ const char pathSeparator[] = ":";
 using DirName = SC_Filesystem::DirName;
 
 #include <filesystem>
+#include <unordered_map>
 #include <boost/algorithm/string.hpp>
 
 #include "sc_ugen_factory.hpp"
@@ -243,6 +244,8 @@ void sc_ugen_factory::load_plugins(ServerProgramOptions const& args) {
 sc_ugen_factory::~sc_ugen_factory() { close_modules(); }
 
 void sc_ugen_factory::load_plugins(ServerProgramOptions const& args) {
+    failed_plugins.clear();
+
     if (args.mUGensPluginPath != nullptr) {
         std::vector<std::string> directories;
         boost::split(directories, args.mUGensPluginPath, boost::is_any_of(pathSeparator));
@@ -266,9 +269,7 @@ void sc_ugen_factory::load_plugins(ServerProgramOptions const& args) {
         }
     }
 
-#    ifndef NDEBUG
-    std::cout << "Unit Generators initialized" << std::endl;
-#    endif
+    post_plugins_summary();
 }
 
 void sc_ugen_factory::load_plugin_folder(std::filesystem::path const& dir) {
@@ -361,6 +362,7 @@ void sc_ugen_factory::load_plugin(std::filesystem::path const& path) {
         if (e.errorCode() != ServerPluginError::WrongServerType) {
             auto filename_utf8 = SC_Codecvt::path_to_utf8_str(path);
             std::cout << "ERROR: '" << filename_utf8 << "': " << e.errorMessage() << std::endl;
+            failed_plugins[e.errorCode()].push_back(filename_utf8);
         }
     }
 }
@@ -370,6 +372,35 @@ void sc_ugen_factory::close_modules() {
         module.unload();
     }
     open_modules.clear();
+}
+
+void sc_ugen_factory::post_plugins_summary() {
+    std::cout << "Loaded " << open_modules.size() << " Server plugins." << std::endl;
+
+    if (!failed_plugins.empty()) {
+        size_t total_count = 0;
+        for (auto& [error, plugins] : failed_plugins) {
+            total_count += plugins.size();
+        }
+        std::cout << "WARNING: " << total_count << " plugins failed to load:" << std::endl;
+
+        auto list_plugins = [this](ServerPluginError err, std::string_view title) {
+            if (auto it = failed_plugins.find(err); it != failed_plugins.end()) {
+                std::cout << title << " (" << it->second.size() << " plugins):" << std::endl;
+                for (auto& path : it->second) {
+                    std::cout << "- " << path << std::endl;
+                }
+            }
+        };
+
+        list_plugins(ServerPluginError::MajorAPIVersionMismatch, "Major API version mismatch");
+        list_plugins(ServerPluginError::MinRequiredAPIVersionNotMet, "Min. required API version not met");
+        list_plugins(ServerPluginError::SystemError, "System error");
+        list_plugins(ServerPluginError::MissingSymbol, "Missing symbol");
+        list_plugins(ServerPluginError::BadPluginInfo, "Bad plugin info");
+
+        std::cout << std::endl;
+    }
 }
 
 #endif // STATIC_PLUGINS

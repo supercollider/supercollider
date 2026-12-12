@@ -35,8 +35,9 @@
 #    include "SC_ServerPluginModule.hpp"
 #endif
 
-#include <vector>
 #include <filesystem>
+#include <vector>
+#include <unordered_map>
 
 namespace fs = std::filesystem;
 
@@ -109,16 +110,49 @@ static bool PlugIn_LoadDir(const fs::path& dir, bool reportError, bool isTopLeve
 static bool PlugIn_LoadDir(const fs::path& dir, bool reportError);
 #    endif
 
-std::vector<ServerPluginModule> open_modules;
+std::vector<ServerPluginModule> gOpenModules;
+
+std::unordered_map<ServerPluginError, std::vector<std::string>> gFailedPlugins;
+
+static void postPluginsSummary() {
+    scprintf("Loaded %d Server plugins.\n", (int)gOpenModules.size());
+
+    if (!gFailedPlugins.empty()) {
+        int totalCount = 0;
+        for (auto& [error, plugins] : gFailedPlugins) {
+            totalCount += (int)plugins.size();
+        }
+        scprintf("WARNING: %d plugins failed to load:\n", totalCount);
+
+        auto listPlugins = [](ServerPluginError err, const char* title) {
+            if (auto it = gFailedPlugins.find(err); it != gFailedPlugins.end()) {
+                scprintf("%s (%d plugins):\n", title, (int)it->second.size());
+                for (auto& path : it->second) {
+                    scprintf("- %s\n", path.c_str());
+                }
+            }
+        };
+
+        listPlugins(ServerPluginError::MajorAPIVersionMismatch, "Major API version mismatch");
+        listPlugins(ServerPluginError::MinRequiredAPIVersionNotMet, "Min. required API version not met");
+        listPlugins(ServerPluginError::SystemError, "System error");
+        listPlugins(ServerPluginError::MissingSymbol, "Missing symbol");
+        listPlugins(ServerPluginError::BadPluginInfo, "Bad plugin info");
+
+        scprintf("\n");
+    }
+}
 
 void unloadUGenPlugins() {
-    for (auto& module : open_modules) {
+    for (auto& module : gOpenModules) {
         module.unload();
     }
-    open_modules.clear();
+    gOpenModules.clear();
 }
 
 void loadUGenPlugins(const char* ugensPluginPath) {
+    gFailedPlugins.clear();
+
     // If ugensPluginPath is supplied, it is exclusive.
     if (ugensPluginPath) {
         SC_StringParser sp(ugensPluginPath, SC_STRPARSE_PATHDELIMITER);
@@ -159,6 +193,8 @@ void loadUGenPlugins(const char* ugensPluginPath) {
 #    ifdef __APPLE__
     preloadAllServerPlugins();
 #    endif // ifdef __APPLE__
+
+    postPluginsSummary();
 }
 
 static bool PlugIn_Load(const fs::path& path) {
@@ -166,7 +202,7 @@ static bool PlugIn_Load(const fs::path& path) {
         ServerPluginModule module(path);
         module.load(&gInterfaceTable);
 
-        open_modules.push_back(std::move(module));
+        gOpenModules.push_back(std::move(module));
 
         return true;
     } catch (const ServerPluginException& e) {
@@ -174,6 +210,7 @@ static bool PlugIn_Load(const fs::path& path) {
         if (e.errorCode() != ServerPluginError::WrongServerType) {
             auto filename_utf8 = SC_Codecvt::path_to_utf8_str(path);
             scprintf("ERROR: '%s': %s\n", filename_utf8.c_str(), e.what());
+            gFailedPlugins[e.errorCode()].push_back(filename_utf8);
         }
         return false;
     }
