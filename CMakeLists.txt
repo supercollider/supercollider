@@ -148,6 +148,7 @@ option(SUPERNOVA "Build with supernova as an alternative audio synthesis server"
 option(SN_MEMORY_DEBUGGING "Build supernova for memory debugging (disable memory pools).")
 option(SC_MEMORY_DEBUGGING "Build sclang&scsynth for memory debugging (disable memory pools).")
 option(GC_SANITYCHECK "Enable sanity checks in the sclang garbage collector.")
+option(SC_RTSAN "Build scsynth and supernova with RealtimeSanitizer (clang 20 or later)." OFF)
 
 option(NO_LIBSNDFILE "Disable soundfile functionality. (Not recommended.)" OFF)
 if(WIN32)
@@ -465,6 +466,15 @@ endif()
 
 if (SC_MEMORY_DEBUGGING)
     add_compile_definitions(DISABLE_MEMORY_POOLS ENABLE_MEMORY_CHECKS)
+endif()
+
+if(SC_RTSAN)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_VERSION VERSION_LESS 20)
+        message(FATAL_ERROR "SC_RTSAN requires clang 20 or later")
+    endif()
+    # only the servers are compiled with the sanitizer (server/scsynth and server/supernova), but every
+    # executable that links them needs the runtime, including sclang through libsclang
+    add_link_options(-fsanitize=realtime)
 endif()
 
 #############################################

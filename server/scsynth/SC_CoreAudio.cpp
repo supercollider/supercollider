@@ -27,6 +27,7 @@
 #include "SC_Lock.h"
 #include "SC_OSC.h"
 #include "SC_Time.hpp"
+#include "SC_RealtimeSanitizer.h"
 #include "SC_InlineBinaryOp.h"
 
 #include <algorithm>
@@ -1321,7 +1322,8 @@ OSStatus appIOProc(AudioDeviceID device, const AudioTimeStamp* inNow, const Audi
 }
 
 template <bool IsClipping>
-void SC_CoreAudioDriver::Run(const AudioBufferList* inInputData, AudioBufferList* outOutputData, int64 oscTime) {
+void SC_CoreAudioDriver::Run(const AudioBufferList* inInputData, AudioBufferList* outOutputData,
+                             int64 oscTime) SC_RTSAN_NONBLOCKING {
     int64 systemTimeBefore = AudioGetCurrentHostTime();
     World* world = mWorld;
 

@@ -124,6 +124,10 @@ jobs:
       sc-version: ${{ needs.version-getter.outputs.sc-version }}
     secrets: inherit
 
+  test-rtsan:
+    needs: [lint]
+    uses: ./.github/workflows/test_rtsan.yml
+
   deploy_s3:
     strategy:
       fail-fast: false

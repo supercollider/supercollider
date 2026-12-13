@@ -113,6 +113,10 @@ if(SN_MEMORY_DEBUGGING)
     target_compile_definitions(libsupernova PUBLIC NOVA_MEMORY_DEBUGGING)
 endif()
 
+if(SC_RTSAN)
+    target_compile_options(libsupernova PUBLIC -fsanitize=realtime)
+endif()
+
 if(NOVA_SIMD)
     target_compile_definitions(libsupernova PUBLIC NOVA_SIMD)
     target_include_directories(libsupernova PUBLIC ${CMAKE_SOURCE_DIR}/external_libraries)

@@ -1,0 +1,101 @@
+name: RealtimeSanitizer
+on:
+  workflow_call:
+
+# Builds scsynth and supernova with RealtimeSanitizer and runs the class library tests against them.
+# Test failures are ignored here (test_linux.yml reports them); the job fails only
+# when RealtimeSanitizer reports a blocking call on the audio thread.
+jobs:
+  test-rtsan:
+    runs-on: ubuntu-26.04
+    name: scsynth and supernova RealtimeSanitizer
+    env:
+      BUILD_PATH: ${{ github.workspace }}/build
+      INSTALL_PATH: ${{ github.workspace }}/build/Install
+      CC: clang-21
+      CXX: clang++-21
+      SCLANG: ${{ github.workspace }}/build/Install/bin/sclang
+      TESTS_PATH: ${{ github.workspace }}/testsuite/classlibrary
+      COMPILER_TESTS_PATH: ${{ github.workspace }}/testsuite/classlibraryCompilerErrors
+      TEST_LIST_PROTO: ${{ github.workspace }}/testsuite/scripts/test_run_proto_gha.scd
+      TEST_LIST_RESULT: ${{ github.workspace }}/testsuite/scripts/run/gha_result.scxtar
+      SCRIPT_RUN_TESTS: ${{ github.workspace }}/testsuite/scripts/sclang_test_runner.scd
+      TEST_OUTPUT: ${{ github.workspace }}/build/test-output.log
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: prepare daily timestamp for cache
+        id: current-date
+        run: echo "stamp=$(date '+%Y-%m-%d')" >> $GITHUB_OUTPUT
+
+      - name: cache ccache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.ccache
+            ~/.cache/ccache
+          key: ${{ runner.os }}-rtsan-${{ env.CC }}-${{ steps.current-date.outputs.stamp }}
+          restore-keys: ${{ runner.os }}-rtsan-${{ env.CC }}-
+
+      - name: install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes build-essential cmake pkg-config libjack-jackd2-dev libsndfile1-dev libasound2-dev libavahi-client-dev libreadline6-dev libfftw3-dev libicu-dev libxt-dev libudev-dev ccache
+          sudo apt-get install --yes $CC libclang-rt-${CC##clang-}-dev llvm-${CC##clang-}
+          sudo apt-get install --yes qt6-base-dev qt6-base-dev-tools qt6-tools-dev qt6-tools-dev-tools qt6-declarative-dev libqt6gui6 libqt6printsupport6 libqt6svgwidgets6 libqt6webenginecore6 qt6-webengine-dev qt6-webengine-dev-tools linguist-qt6 qt6-l10n-tools libglx-dev libgl1-mesa-dev libvulkan-dev libxkbcommon-dev libxcb-xkb-dev libqt6opengl6-dev libqt6svg6-dev
+          sudo apt-get install -y libqt6webchannel6-dev libqt6websockets6-dev || sudo apt-get install -y qt6-webchannel-dev qt6-websockets-dev
+
+      - name: configure
+        run: |
+          mkdir $BUILD_PATH && cd $BUILD_PATH
+          cmake -DSC_RTSAN=ON -DSC_QT=ON -DSC_IDE=OFF -DENABLE_TESTSUITE=OFF -DSC_EL=OFF -DSC_VIM=OFF -DCMAKE_INSTALL_PREFIX:PATH=$INSTALL_PATH -DCMAKE_BUILD_TYPE=RelWithDebInfo ..
+
+      - name: build
+        run: |
+          cd $BUILD_PATH
+          make install -j$(nproc)
+
+      - name: Setup environment
+        run: |
+          # after the build: jackd1 replaces libjack-jackd2-dev, which configure needs
+          sudo apt-get install --yes xvfb jackd1 socat
+
+          # add bin to PATH so that scsynth and supernova can be found
+          echo "$INSTALL_PATH/bin" >> $GITHUB_PATH
+
+          # llvm-symbolizer, for function names and lines in reports
+          echo "/usr/lib/llvm-${CC##clang-}/bin" >> $GITHUB_PATH
+
+          # start jack
+          jackd --no-realtime --silent -d dummy &
+
+          # start virtual display server
+          export DISPLAY=:99
+          echo "DISPLAY=$DISPLAY" >> $GITHUB_ENV
+          Xvfb $DISPLAY -screen 0 1024x768x16 &
+
+      - name: Run tests
+        shell: bash
+        env:
+          QTWEBENGINE_CHROMIUM_FLAGS: "--no-sandbox --disable-gpu"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          # reports go to the server's stderr (log_path is ignored), which ends up in sclang's output
+          RTSAN_OPTIONS: "halt_on_error=false"
+        continue-on-error: true
+        run: |
+          timeout 20m $SCLANG --include-path $TESTS_PATH --include-path $COMPILER_TESTS_PATH $SCRIPT_RUN_TESTS $TEST_LIST_PROTO $TEST_LIST_RESULT 2>&1 | tee $TEST_OUTPUT
+
+      - name: Check RealtimeSanitizer reports
+        shell: bash
+        run: |
+          count=$(grep -c 'ERROR: RealtimeSanitizer' $TEST_OUTPUT || true)
+          if (( count == 0 )); then
+            echo "No RealtimeSanitizer reports"
+            exit 0
+          fi
+          awk '/ERROR: RealtimeSanitizer/ { print "::group::" $0 } /ERROR: RealtimeSanitizer/,/SUMMARY: RealtimeSanitizer/ { print } /SUMMARY: RealtimeSanitizer/ { print "::endgroup::" }' $TEST_OUTPUT
+          echo "::error::RealtimeSanitizer found $count blocking call(s) on the audio thread"
+          exit 1

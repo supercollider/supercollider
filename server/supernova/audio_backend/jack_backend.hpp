@@ -34,6 +34,7 @@
 
 #include "audio_backend_common.hpp"
 #include "cpu_time_info.hpp"
+#include "SC_RealtimeSanitizer.h"
 
 namespace nova {
 
@@ -295,7 +296,7 @@ private:
         return true;
     }
 
-    int perform(jack_nframes_t frames) {
+    int perform(jack_nframes_t frames) SC_RTSAN_NONBLOCKING {
         if (unlikely(!time_is_synced)) {
             engine_functor::sync_clock();
             time_is_synced = true;

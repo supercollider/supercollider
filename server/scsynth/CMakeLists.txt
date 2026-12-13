@@ -302,6 +302,10 @@ if(CMAKE_SYSTEM_NAME MATCHES "Linux")
     target_link_libraries(libscsynth PRIVATE rt)
 endif()
 
+if(SC_RTSAN)
+    target_compile_options(libscsynth PRIVATE -fsanitize=realtime)
+endif()
+
 add_executable(scsynth
         scsynth_main.cpp
 
