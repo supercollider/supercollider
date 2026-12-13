@@ -10,8 +10,7 @@ All Patterns implement the link::Classes/Pattern#-repeat:: method,
 which is just another notation for code::Pn:::
 In other words, code::Pn(pat, n):: is equivalent to code::pat.repeat(n)::.
 
-For repetition strong::not:: of entire Patterns,
-but of individual values (which in turn emphasis::can:: be patterns),
+For repetition of individual values rather than entire Patterns,
 see link::Classes/Pdup:: and its equivalent link::Classes/Pattern#-dupEach::.
 
 
