@@ -4,16 +4,17 @@ categories:: Language
 
 Once the class library is finished compiling, the interpreter looks for a file at code::Platform.userConfigDir +/+ "startup.scd"::, 
 and if such a file exists, executes any code within it (this happens within link::Classes/Main#-startup::). 
-By creating a file in this location you can make user specific customizations.
+By creating a file in this location you can make user-specific customizations.
+This is entirely optional, and there are link::#When you should rather use the initClass method#other ways to automatically execute code at startup::.
 
 definitionList::
-## Linux   || teletype::/Users/YourUserName/.config/SuperCollider/startup.scd::, 
+## Linux   || teletype::/home/YourUserName/.config/SuperCollider/startup.scd::, 
 				i.e. in teletype::$XDG_CONFIG_HOME:: according to the link::https://specifications.freedesktop.org/basedir/latest/#basics#xdg base directory specification::
-## macOS   || teletype::/Users/YourUserName/Library/Application Support/SuperCollider/startup.scd:: for the link::Guides/SuperCollider IDE::.
+## macOS   || teletype::/Users/YourUserName/Library/Application Support/SuperCollider/startup.scd:: for the link::Guides/SCIde##SuperCollider_IDE::.
 
 				More precisely, this location is checked only when teletype::$XDG_CONFIG_HOME:: is not defined. 
 				This means that if you run sclang in a terminal or in a different IDE,
-				the location might be set to teletype::/Users/YourUserName/.config/SuperCollider/startup.scd::, as in Linux.
+				the location might be set to teletype::/Users/YourUserName/.config/SuperCollider/startup.scd::.
 ## Windows || teletype::C:\Users\YourUserName\AppData\Local\SuperCollider\startup.scd::
 			(or similar, depending on the location of the SuperCollider installation)
 ::
@@ -24,61 +25,81 @@ Document.open(Platform.userConfigDir +/+ "startup.scd")
 // this may not work outside of SCIDE
 ::
 
-section:: An example startup file
-A common example would be to alter the options of the default server.
-If you place the following code at the expected path and reboot sclang,
-the default server's link::Classes/ServerOptions##.options:: will be modified accordingly.
+section:: What to put in your startup file
+
+There are no restrictions on what code can be placed in the startup file, 
+as long as it only contains valid sclang expressions.
+
+For instance, it can be used also to initialize GUI elements, 
+print information to the post window, 
+or register a link::Classes/Pattern:: to be played once the server has booted.
+Here are some common cases:
+
+
+
+subsection:: Server Settings
+A common use of the startup file would be to alter your server's link::Classes/ServerOptions##.options:: will be modified accordingly.
 This means that the next time that server boots, it boots with those options.
 
 code::
-// most settings, if left unset, or set to 'nil', will have reasonable defaults
-// or will use the current OS setting (device, samplerate, etc.).
-
-//device specific options
-Server.default.options.device = "Built-in Audio";	// use a specific soundcard
-Server.default.options.numOutputBusChannels = 2;	
-Server.default.options.numInputBusChannels = 2;
-Server.default.options.sampleRate = 48000; // or 96k, or 192k...
-
-// more audio settings (for supercollider)
-Server.default.options.memSize = 2**20; // 1GB; more can be reasonable too!
-Server.default.options.maxNodes = 1024; // increase for more of dem grains
-Server.default.options.blockSize = 128; // increase block size (default is 64)
-Server.default.options.numWireBufs = 8192; //
-
-
-// Platform specific options: 
-// E.g., on linux, hook up jack ports to audio channels
-// and feel superior to other operatings systems
-Platform.case(
-	\linux, { 
-		"SC_JACK_DEFAULT_INPUTS".setenv("system");
-		"SC_JACK_DEFAULT_OUTPUTS".setenv("system");
-	},
-	\osx, { "shoulda got a phone".postln },
-	\windows, { "shoulda got a console".postln },
-);
-
-// load more files from here, so you don't have to put everything in one file:
-"/path/to/more/scd/files/containing/more/customization.scd".load 
-
-// you may or may not want to start the server automatically at startup 
-s.boot 
+s.latency = 0.2;
+s.options.numOutputBusses = 2; // this is the default anyway
+s.options.memSize = 2**18 // server will allocate (2**18)/1024 = 256MB of real time memory
 ::
 
-There are no restrictions on what code can be placed in the startup file, 
-as long as it only contains valid SC expressions.
+However, it might be more sensible to (also) handle these settings on a per-project basis, 
+rather than in just one global startup file.
+For instance, interactive projects require shorter latencies than non-interactive ones;
+the number of in/out channels may depend on the location;
+memory requirements depend on use cases, etc.
 
-For instance, it can be used also to initialize GUI elements, 
-print political manifestos to the post window, 
-or register a link::Classes/Pattern:: to be played once the server has booted.
+subsection:: Hearing Protection: An always-on limiter
 
+The startup file may also be a good place for general hearing/equipment protection precautions:
+E.g., an always-on limiter such as the SafetyNet Quark (which does not need
+further setup after installation).
+
+code::
+if(not(Quarks.isInstalled("SafetyNet"))) {Quarks.install("SafetyNet")}
+::
+
+
+subsection:: Scheduling setup for after the server has booted
+Some setup might need to wait until after the server has booted.
+A common example is loading SynthDefs into the server: 
+If the server is not yet running, it can't load any SynthDefs!
+Setup such as this can be scheduled using a link::Classes/Server#-doWhenBooted:: or link::Classes/Server#-waitForBoot:: hook:
+
+code::
+(
+~addFancySynthDef = { SynthDef(\fancy, { 
+	Out.ar(0,SinOsc.ar() * 0.1)
+	}).add;
+}; // example synthdef: Not for actual use.
+s.doWhenBooted( ~addFancySynthDef ) 
+::
+
+subsection:: Executing files and/or opening them in the editor
+
+If you don't want to put all your setup code in the startup file itself, 
+you can make it run code from other files via link::Classes/String#-load:::
+
+code::
+"/path/to/more/scd/files/containing/more/setup.scd".load 
+::
+
+You can also make it link::Classes/Document#*open#open:: (_not_ execute) files in the IDE:
+
+code::
+Document.open(thisProcess.platform.userConfigDir +/+ "startup.scd") //opens the startup file in the editor
+::
 
 section:: Order of execution when sclang starts:
 When sclang starts, the order of execution is as follows:
 numberedlist::
-## Initialization of class library
-## Startup file (and whatever code is loaded from within that file)
+## Compilation of class library
+## Class initialization (link::Classes/Class#*initClass::)
+## Startup file (and whatever other files are executed from within that file)
 ## StartUp system actions
 ::
 
@@ -87,6 +108,10 @@ the StartUp sytem action is intended for use in the class library,
 and is not usually used for personal setup.
 (e.g. certain utility Classes such as link::Classes/FreqScope:: might need to add their own SynthDefs, 
 or prepare GUI related variables).
+
+section:: When you should rather use the initClass method
+If the setup relates to custom classes, 
+it can be a better idea to handle any setup relating to said classes in their respective link::Classes/Class#*initClass:: methods.
 
 
 section:: Additional links that might help you put together your own startup file:
