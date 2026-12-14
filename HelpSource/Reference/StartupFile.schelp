@@ -5,7 +5,7 @@ categories:: Language
 Once the class library is finished compiling, the interpreter looks for a file at code::Platform.userConfigDir +/+ "startup.scd"::, 
 and if such a file exists, executes any code within it (this happens within link::Classes/Main#-startup::). 
 By creating a file in this location you can make user-specific customizations.
-This is entirely optional, and there are link::#When you should rather use the initClass method#other ways to automatically execute code at startup::.
+This is entirely optional, and there are link::#Other ways to automatically execute code at startup#other ways to automatically execute code at startup::.
 
 definitionList::
 ## Linux   || teletype::/home/YourUserName/.config/SuperCollider/startup.scd::, 
@@ -52,6 +52,8 @@ rather than in just one global startup file.
 For instance, interactive projects require shorter latencies than non-interactive ones;
 the number of in/out channels may depend on the location;
 memory requirements depend on use cases, etc.
+See link::#Project Organization::.
+
 
 subsection:: Hearing Protection: An always-on limiter
 
@@ -107,12 +109,37 @@ and is not usually used for personal setup.
 (e.g. certain utility Classes such as link::Classes/FreqScope:: might need to add their own SynthDefs,
 or prepare GUI related variables).
 
-section:: When you should rather use the initClass method
+section::Other ways to automatically execute code at startup
+subsection::Project Organization
+
+Not all setup needs to be handled by the sclang startup file.
+Instead, it could be a good idea to handle initialization on a per-project basis.
+For instance, your project could have the following directory structure:
+tree::
+## teletype::myProject::
+	tree::
+## teletype::main.scd::
+	The file you open when you run the project
+## teletype::serverSetup.scd::
+	a file that sets server options, like the link::#Server Settings#above::
+## teletype::gui.scd::
+	a file that initializes gui elements
+::
+::
+Then, from within teletype::myProject/main.scd::, you could call
+code::
+"serverSetup.scd".resolveRelative.load;
+::
+to execute the code in teletype::myProject/serverSetup.scd::.
+
+This is a common strategy for organizing computer programs and is in no way specific to SuperCollider.
+
+subsection:: When you should rather use the initClass method
 If the setup relates to custom classes,
 it can be a better idea to handle any setup relating to said classes in their respective link::Classes/Class#*initClass:: methods.
 
 
-section:: Additional links that might help you put together your own startup file:
+section:: Additional links that might help you put together your own startup file
 list::
 ## link::Reference/AudioDeviceSelection:: - find out what devices are available, 
 and what they are called: (code::ServerOptions.devices::)
