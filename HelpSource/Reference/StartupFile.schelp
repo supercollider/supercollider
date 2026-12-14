@@ -56,11 +56,11 @@ memory requirements depend on use cases, etc.
 subsection:: Hearing Protection: An always-on limiter
 
 The startup file may also be a good place for general hearing/equipment protection precautions:
-E.g., an always-on limiter such as the SafetyNet Quark (which does not need
-further setup after installation).
+E.g., an always-on limiter such as the SafetyNet Quark 
+(which does not need further setup after installation).
 
 code::
-if(not(Quarks.isInstalled("SafetyNet"))) {Quarks.install("SafetyNet")}
+Quarks.install("SafetyNet") // this will also check if the Quark is already installed, in which case it will not install it again.
 ::
 
 
