@@ -38,16 +38,16 @@ Here are some common cases:
 
 
 subsection:: Server Settings
-A common use of the startup file would be to alter your server's link::Classes/ServerOptions##.options:: will be modified accordingly.
-This means that the next time that server boots, it boots with those options.
+A common use of the startup file would be to alter your server's link::Classes/ServerOptions##.options::.
+This means that emphasis::the next time:: that server boots, it will boot with those options.
+(I.e., they do not come into effect immediately)
 
 code::
-s.latency = 0.2;
-s.options.numOutputBusses = 2; // this is the default anyway
+s.options.numOutputBusChannels = 2; // this is the default anyway
 s.options.memSize = 2**18 // server will allocate (2**18)/1024 = 256MB of real time memory
 ::
 
-However, it might be more sensible to (also) handle these settings on a per-project basis, 
+However, it might be more sensible to (also) handle these settings on a per-project basis,
 rather than in just one global startup file.
 For instance, interactive projects require shorter latencies than non-interactive ones;
 the number of in/out channels may depend on the location;
@@ -71,12 +71,11 @@ If the server is not yet running, it can't load any SynthDefs!
 Setup such as this can be scheduled using a link::Classes/Server#-doWhenBooted:: or link::Classes/Server#-waitForBoot:: hook:
 
 code::
-(
-~addFancySynthDef = { SynthDef(\fancy, { 
+~addFancySynthDef = { SynthDef(\fancy, {
 	Out.ar(0,SinOsc.ar() * 0.1)
 	}).add;
 }; // example synthdef: Not for actual use.
-s.doWhenBooted( ~addFancySynthDef ) 
+s.doWhenBooted( ~addFancySynthDef )
 ::
 
 subsection:: Executing files and/or opening them in the editor
@@ -95,7 +94,6 @@ Document.open(thisProcess.platform.userConfigDir +/+ "startup.scd") //opens the 
 ::
 
 section:: Order of execution when sclang starts:
-When sclang starts, the order of execution is as follows:
 numberedlist::
 ## Compilation of class library
 ## Class initialization (link::Classes/Class#*initClass::)
@@ -103,14 +101,14 @@ numberedlist::
 ## StartUp system actions
 ::
 
-Note that the startup strong::file:: described here is distinct from the StartUp link::Classes/AbstractSystemAction::: 
-the StartUp sytem action is intended for use in the class library, 
+Note that the startup strong::file:: described here is distinct from the StartUp link::Classes/AbstractSystemAction:::
+the StartUp sytem action is intended for use in the class library,
 and is not usually used for personal setup.
-(e.g. certain utility Classes such as link::Classes/FreqScope:: might need to add their own SynthDefs, 
+(e.g. certain utility Classes such as link::Classes/FreqScope:: might need to add their own SynthDefs,
 or prepare GUI related variables).
 
 section:: When you should rather use the initClass method
-If the setup relates to custom classes, 
+If the setup relates to custom classes,
 it can be a better idea to handle any setup relating to said classes in their respective link::Classes/Class#*initClass:: methods.
 
 
