@@ -119,7 +119,6 @@ output_name=""
 signer=""
 signature=0
 use_local=0
-previous_branch=""
 
 # remove the working directory, no matter what
 trap cleanup_working_dir EXIT
