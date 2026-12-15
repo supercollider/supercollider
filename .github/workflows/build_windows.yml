@@ -118,8 +118,8 @@ jobs:
           modules: ${{ matrix.qt-modules }}
           version: ${{ matrix.qt-version }}
           arch: ${{ matrix.qt-arch }}
-          cache: true
-          cache-key-prefix: ${{ runner.os }}-${{ matrix.os-version }}-${{ matrix.qt-version }}-qt${{ matrix.qt-arch }}-${{ matrix.qt-modules }}
+          cache: false
+          # cache-key-prefix: ${{ runner.os }}-${{ matrix.os-version }}-${{ matrix.qt-version }}-qt${{ matrix.qt-arch }}-${{ matrix.qt-modules }}
 
       - name: install ccache
         shell: bash

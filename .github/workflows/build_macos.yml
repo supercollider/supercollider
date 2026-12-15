@@ -181,8 +181,8 @@ jobs:
         with:
           modules: ${{ matrix.qt-modules }}
           version: ${{ matrix.qt-version }}
-          cache: true
-          cache-key-prefix: ${{ runner.os }}-qt${{ matrix.qt-version }}-${{ matrix.qt-modules }}
+          cache: false
+          # cache-key-prefix: ${{ runner.os }}-qt${{ matrix.qt-version }}-${{ matrix.qt-modules }}
 
       - name: configure
         run: |
