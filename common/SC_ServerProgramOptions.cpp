@@ -19,6 +19,7 @@
 
 #include "SC_ServerProgramOptions.hpp"
 #include "SC_Version.hpp"
+#include "SC_APIVersion.h"
 #include "clz.h"
 
 #include <cassert>
@@ -69,6 +70,7 @@ bool ServerProgramOptions::parse(int argc, char* argv[]) {
     generalOptions.add_options()
         ("help,h", "show this help")
         ("version,v", "print the supercollider version and exit")
+        ("api-version", "print the server plugin API version and exit")
         ("verbose,V", po::value(&mVerbosity)->default_value(mVerbosity), "verbosity: 0 is normal behaviour\n"
          "-1 suppresses informational messages\n"
          "-2 suppresses informational and many error messages, as well as messages from Poll.")
@@ -270,6 +272,12 @@ bool ServerProgramOptions::parse(int argc, char* argv[]) {
     // -v/--version
     if (vm.count("version")) {
         std::cout << serverName << " " << SC_VersionString() << " (" << SC_BuildString() << ")" << std::endl;
+        return false;
+    }
+
+    // --api-version
+    if (vm.count("api-version")) {
+        std::cout << SC_API_VERSION_MAJOR << "." << SC_API_VERSION_MINOR << std::endl;
         return false;
     }
 
