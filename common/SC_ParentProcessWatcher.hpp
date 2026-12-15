@@ -46,7 +46,7 @@ public:
     void start(int parentPid, Callback callback);
 
     //! @brief Stop the background thread
-    void stop();
+    void stop() noexcept;
 
 private:
     static constexpr int checkIntervalMillis = 100;
@@ -57,4 +57,5 @@ private:
     std::mutex mMutex;
     std::thread mThread;
     bool mRunning = false;
+    void* mHandle = nullptr;
 };
