@@ -239,6 +239,8 @@ void sc_ugen_factory::load_plugins(ServerProgramOptions const& args) {
 sc_ugen_factory::~sc_ugen_factory() { close_modules(); }
 
 void sc_ugen_factory::load_plugins(ServerProgramOptions const& args) {
+    plugin_names.clear();
+    visited_directories.clear();
     failed_plugins.clear();
 
     if (args.mUGensPluginPath != nullptr) {
@@ -282,6 +284,15 @@ void sc_ugen_factory::load_plugin_folder(std::filesystem::path const& dir) {
         return;
     }
 
+    // Check if we have already searched this directory. If yes, skip this directory and post a warning.
+    // Note that we have to compare the canonical paths!
+    if (auto canonical_dir = fs::canonical(dir); visited_directories.count(canonical_dir)) {
+        std::cout << "WARNING: '" << SC_Codecvt::path_to_utf8_str(dir) << "' has already been searched." << std::endl;
+        return;
+    } else {
+        visited_directories.insert(std::move(canonical_dir));
+    }
+
     fs::directory_iterator iter(dir, fs::directory_options::follow_directory_symlink);
     for (const auto& entry : iter) {
         if (fs::is_regular_file(entry.status())) {
@@ -309,6 +320,15 @@ void sc_ugen_factory::load_plugin_folder(std::filesystem::path const& dir, bool 
 
     if (SC_Filesystem::instance().shouldNotCompileDirectory(dir)) {
         return;
+    }
+
+    // Check if we have already searched this directory. If yes, skip this directory and post a warning.
+    // Note that we have to compare the canonical paths!
+    if (auto canonical_dir = fs::canonical(dir); visited_directories.count(canonical_dir)) {
+        std::cout << "WARNING: '" << SC_Codecvt::path_to_utf8_str(dir) << "' has already been searched." << std::endl;
+        return;
+    } else {
+        visited_directories.insert(std::move(canonical_dir));
     }
 
     auto options = fs::directory_options::follow_directory_symlink;
@@ -349,8 +369,16 @@ void sc_ugen_factory::load_plugin_folder(std::filesystem::path const& dir, bool 
 void sc_ugen_factory::load_plugin(std::filesystem::path const& path) {
     try {
         ServerPluginModule module(path);
+        // To avoid duplicates, first check if a plugin with this name has already been loaded.
+        if (plugin_names.count(module.name())) {
+            std::cout << "WARNING: skipping '" << SC_Codecvt::path_to_utf8_str(path) << "': plugin '" << module.name()
+                      << "' has already been loaded." << std::endl;
+            return;
+        }
+
         module.load(&sc_interface);
 
+        plugin_names.insert(module.name());
         open_modules.push_back(std::move(module));
     } catch (const ServerPluginException& e) {
         // silently ignore plugins compiled for the wrong Server type
