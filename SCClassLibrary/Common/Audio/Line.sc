@@ -9,9 +9,15 @@ Line : UGen {
 
 XLine : UGen {
 	*ar { arg start=1.0, end = 2.0, dur = 1.0, mul = 1.0, add = 0.0, doneAction = 0;
+		if (start * end <= 0) {
+			"XLine cannot cross or include 0, and requires start and end to have the same non-zero sign".warn
+		};
 		^this.multiNew('audio', start, end, dur, doneAction).madd(mul, add)
 	}
 	*kr { arg start=1.0, end = 2.0, dur = 1.0, mul = 1.0, add = 0.0, doneAction = 0;
+		if (start * end <= 0) {
+			"XLine cannot cross or include 0, and requires start and end to have the same non-zero sign".warn
+		};
 		^this.multiNew('control',  start, end, dur, doneAction).madd(mul, add)
 	}
 }

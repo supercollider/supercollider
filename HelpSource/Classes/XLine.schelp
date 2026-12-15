@@ -45,6 +45,11 @@ A doneAction to be evaluated when the line is completed. See
 
 link::Classes/Done::  for more detail.
 
+discussion::
+note::
+A warning is posted if an exponential mapping is requested for a range that includes or crosses zero.
+::
+
 
 Examples::
 
