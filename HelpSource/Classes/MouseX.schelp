@@ -37,6 +37,10 @@ argument::warp
 Mapping curve. 0 is linear, 1 is exponential (e. g. for freq or
 times). Alternatively you can specify: 'linear' or 'exponential'.
 
+note::
+A warning is posted if an exponential mapping is requested for a range that includes or crosses zero.
+::
+
 
 argument::lag
 
