@@ -254,20 +254,29 @@ void sc_ugen_factory::load_plugins(ServerProgramOptions const& args) {
         for (auto const& path : directories) {
             load_plugin_folder(path);
         }
-    } else {
+    }
+
 #    ifdef SC_PLUGIN_DIR
-        load_plugin_folder(SC_PLUGIN_DIR);
+    // load globally installed plugins. On Linux this includes the built-in plugins.
+    load_plugin_folder(SC_PLUGIN_DIR);
 #    endif
-        load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::Resource) / SC_PLUGIN_DIR_NAME);
+
+    // load built-in plugin directory
+    load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::Resource) / SC_PLUGIN_DIR_NAME);
+
+    if (!args.mExcludeExtensionDirs) {
+        // load system extension plugins
         load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::SystemExtension));
+        // load user extension plugins
         load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::UserExtension));
-        const char* env_plugin_path = getenv("SC_PLUGIN_PATH");
-        if (env_plugin_path) {
-            std::vector<std::string> directories;
-            boost::split(directories, env_plugin_path, boost::is_any_of(pathSeparator));
-            for (auto const& path : directories) {
-                load_plugin_folder(path);
-            }
+    }
+
+    // load user plugin directories
+    if (const char* env_plugin_path = getenv("SC_PLUGIN_PATH")) {
+        std::vector<std::string> directories;
+        boost::split(directories, env_plugin_path, boost::is_any_of(pathSeparator));
+        for (auto const& path : directories) {
+            load_plugin_folder(path);
         }
     }
 
@@ -282,8 +291,9 @@ void sc_ugen_factory::load_plugin_folder(std::filesystem::path const& dir) {
 
     fs::directory_iterator end;
 
-    if (!fs::is_directory(dir))
+    if (!fs::is_directory(dir)) {
         return;
+    }
 
     if (SC_Filesystem::instance().shouldNotCompileDirectory(dir)) {
         return;

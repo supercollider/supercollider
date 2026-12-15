@@ -52,7 +52,7 @@ extern struct InterfaceTable gInterfaceTable;
 SC_LibCmd* gCmdArray[NUMBER_OF_COMMANDS];
 
 void initMiscCommands();
-void loadUGenPlugins(const char* ugensPluginPath);
+void loadUGenPlugins(const char* ugensPluginPath, bool excludeExtensionDirs);
 void unloadUGenPlugins();
 
 void deinitializeLibrary(bool unloadPlugins) {
@@ -73,7 +73,7 @@ void deinitializeLibrary(bool unloadPlugins) {
     }
 }
 
-void initializeLibrary(const char* ugensPluginPath) {
+void initializeLibrary(const char* ugensPluginPath, bool excludeExtensionDirs) {
     gCmdLib = new HashTable<SC_LibCmd, Malloc>(&gMalloc, 64, true);
     gUnitDefLib = new HashTable<UnitDef, Malloc>(&gMalloc, 512, true);
     gBufGenLib = new HashTable<BufGen, Malloc>(&gMalloc, 512, true);
@@ -84,7 +84,7 @@ void initializeLibrary(const char* ugensPluginPath) {
 #ifdef STATIC_PLUGINS
     loadStaticPlugins(&gInterfaceTable);
 #else
-    loadUGenPlugins(ugensPluginPath);
+    loadUGenPlugins(ugensPluginPath, excludeExtensionDirs);
 #endif // STATIC_PLUGINS
 }
 
@@ -152,34 +152,33 @@ void unloadUGenPlugins() {
     gOpenModules.clear();
 }
 
-void loadUGenPlugins(const char* ugensPluginPath) {
+void loadUGenPlugins(const char* ugensPluginPath, bool excludeExtensionDirs) {
     gFailedPlugins.clear();
     gVisitedDirectories.clear();
     gPluginNames.clear();
 
-    // If ugensPluginPath is supplied, it is exclusive.
     if (ugensPluginPath) {
         SC_StringParser sp(ugensPluginPath, SC_STRPARSE_PATHDELIMITER);
         while (!sp.AtEnd()) {
             PlugIn_LoadDir(const_cast<char*>(sp.NextToken()), true);
         }
-    } else {
-        using DirName = SC_Filesystem::DirName;
+    }
+
+    using DirName = SC_Filesystem::DirName;
 
 #    ifdef SC_PLUGIN_DIR
-        // load globally installed plugins
-        if (fs::is_directory(SC_PLUGIN_DIR)) {
-            PlugIn_LoadDir(SC_PLUGIN_DIR, true);
-        }
+    // load globally installed plugins. On Linux this includes the built-in plugins.
+    if (std::error_code ec; fs::is_directory(SC_PLUGIN_DIR, ec)) {
+        PlugIn_LoadDir(SC_PLUGIN_DIR, true);
+    }
 #    endif // SC_PLUGIN_DIR
 
-        // load default plugin directory
-        const fs::path pluginDir = SC_Filesystem::instance().getDirectory(DirName::Resource) / SC_PLUGIN_DIR_NAME;
+    // load built-in plugin directory
+    const fs::path pluginDir = SC_Filesystem::instance().getDirectory(DirName::Resource) / SC_PLUGIN_DIR_NAME;
+    // does not exist on every platform (e.g. Linux)
+    PlugIn_LoadDir(pluginDir, false);
 
-        if (fs::is_directory(pluginDir)) {
-            PlugIn_LoadDir(pluginDir, true);
-        }
-
+    if (!excludeExtensionDirs) {
         // load system extension plugins
         const fs::path sysExtDir = SC_Filesystem::instance().getDirectory(DirName::SystemExtension);
         PlugIn_LoadDir(sysExtDir, false);
@@ -187,13 +186,14 @@ void loadUGenPlugins(const char* ugensPluginPath) {
         // load user extension plugins
         const fs::path userExtDir = SC_Filesystem::instance().getDirectory(DirName::UserExtension);
         PlugIn_LoadDir(userExtDir, false);
-
-        // load user plugin directories
-        SC_StringParser sp(getenv("SC_PLUGIN_PATH"), SC_STRPARSE_PATHDELIMITER);
-        while (!sp.AtEnd()) {
-            PlugIn_LoadDir(sp.NextToken(), true);
-        }
     }
+
+    // load user plugin directories
+    SC_StringParser sp(getenv("SC_PLUGIN_PATH"), SC_STRPARSE_PATHDELIMITER);
+    while (!sp.AtEnd()) {
+        PlugIn_LoadDir(sp.NextToken(), true);
+    }
+
 #    ifdef __APPLE__
     preloadAllServerPlugins();
 #    endif // ifdef __APPLE__
