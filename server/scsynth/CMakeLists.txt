@@ -95,7 +95,6 @@ set(scsynth_sources
         ${CMAKE_SOURCE_DIR}/common/SC_StringParser.cpp
         ${CMAKE_SOURCE_DIR}/common/Samp.cpp
         ${CMAKE_SOURCE_DIR}/common/sc_popen.cpp
-        ${CMAKE_SOURCE_DIR}/common/SC_ServerBootDelayWarning.cpp
         ${CMAKE_SOURCE_DIR}/common/SC_Codecvt.cpp
 )
 
@@ -306,6 +305,7 @@ add_executable(scsynth
         scsynth_main.cpp
 
         # these files contain code only used in main()
+        ${CMAKE_SOURCE_DIR}/common/SC_ParentProcessWatcher.cpp
         ${CMAKE_SOURCE_DIR}/common/SC_ServerBootDelayWarning.cpp
         ${CMAKE_SOURCE_DIR}/common/SC_ServerProgramOptions.cpp
         $<$<BOOL:${APPLE}>: ${CMAKE_SOURCE_DIR}/common/SC_AppleEventLoop.mm >

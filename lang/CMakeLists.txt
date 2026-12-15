@@ -96,6 +96,7 @@ if(NOT EMSCRIPTEN)
     LIST(APPEND sclang_sources
         LangSource/SC_TerminalClient.cpp
         LangSource/SC_CLIOptions.cpp
+        ${CMAKE_SOURCE_DIR}/common/SC_ParentProcessWatcher.cpp
     )
 else()
     list(APPEND sclang_sources LangSource/SC_WasmClient.cpp)

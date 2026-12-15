@@ -14,6 +14,7 @@ public:
 
     std::string mInputFile;
     std::vector<std::string> mScArgs;
+    int mParentPid = 0;
 
 private:
     bool mParsingFailed = false;

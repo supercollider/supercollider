@@ -28,6 +28,7 @@ std::optional<int> CLIOptions::parse(int argc, char* argv[], SC_TerminalClient::
     hiddenDescription.add_options()
         ("input-file", po::value<std::string>(&mInputFile), "input file")
         ("sc-args", po::value<std::vector<std::string>>(&mScArgs), "sc args")
+        ("parent-pid", po::value(&mParentPid), "parent process PID")
     ;
     // clang-format on
 

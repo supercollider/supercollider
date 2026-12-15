@@ -118,6 +118,7 @@ SCSYNTH_DLLEXPORT_C bool World_OpenTCP(World* inWorld, const char* bindTo, int i
                                        int inBacklog);
 #endif
 SCSYNTH_DLLEXPORT_C void World_WaitForQuit(World* inWorld, bool unloadPlugins = false);
+SCSYNTH_DLLEXPORT_C void World_Quit(World* inWorld);
 SCSYNTH_DLLEXPORT_C bool World_SendPacket(World* inWorld, int inSize, const char* inData, ReplyFunc inFunc);
 SCSYNTH_DLLEXPORT_C bool World_SendPacketWithContext(World* inWorld, int inSize, const char* inData, ReplyFunc inFunc,
                                                      void* inContext);

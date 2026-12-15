@@ -59,6 +59,8 @@ ServerOptions {
 
 	var <>safetyClipThreshold = 1.26;
 
+	var <>quitWithLangProcess = true;
+
 	device {
 		^if(inDevice == outDevice) {
 			inDevice
@@ -140,6 +142,10 @@ ServerOptions {
 
 		if (thisProcess.platform.name === \osx && safetyClipThreshold.notNil) {
 			o = o ++ " -s " ++ safetyClipThreshold
+		};
+
+		if (quitWithLangProcess) {
+			o = o ++ " --parent-pid " ++ thisProcess.pid
 		};
 
 		^o
