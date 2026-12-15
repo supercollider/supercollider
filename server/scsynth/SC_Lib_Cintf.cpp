@@ -52,7 +52,7 @@ extern struct InterfaceTable gInterfaceTable;
 SC_LibCmd* gCmdArray[NUMBER_OF_COMMANDS];
 
 void initMiscCommands();
-void loadUGenPlugins(const char* ugensPluginPath);
+void loadUGenPlugins(const char* ugensPluginPath, bool excludeExtensionDirs);
 void unloadUGenPlugins();
 
 void deinitializeLibrary(bool unloadPlugins) {
@@ -73,7 +73,7 @@ void deinitializeLibrary(bool unloadPlugins) {
     }
 }
 
-void initializeLibrary(const char* ugensPluginPath) {
+void initializeLibrary(const char* ugensPluginPath, bool excludeExtensionDirs) {
     gCmdLib = new HashTable<SC_LibCmd, Malloc>(&gMalloc, 64, true);
     gUnitDefLib = new HashTable<UnitDef, Malloc>(&gMalloc, 512, true);
     gBufGenLib = new HashTable<BufGen, Malloc>(&gMalloc, 512, true);
@@ -84,7 +84,7 @@ void initializeLibrary(const char* ugensPluginPath) {
 #ifdef STATIC_PLUGINS
     loadStaticPlugins(&gInterfaceTable);
 #else
-    loadUGenPlugins(ugensPluginPath);
+    loadUGenPlugins(ugensPluginPath, excludeExtensionDirs);
 #endif // STATIC_PLUGINS
 }
 
@@ -152,53 +152,47 @@ void unloadUGenPlugins() {
     gOpenModules.clear();
 }
 
-void loadUGenPlugins(const char* ugensPluginPath) {
+void loadUGenPlugins(const char* ugensPluginPath, bool excludeExtensionDirs) {
     gFailedPlugins.clear();
     gVisitedDirectories.clear();
     gPluginNames.clear();
 
-    // If ugensPluginPath is supplied, it is exclusive.
+    using DirName = SC_Filesystem::DirName;
+
+    // load built-in plugins
+    auto pluginDir = SC_Filesystem::instance().getDirectory(DirName::Plugins);
+    if (fs::is_directory(pluginDir)) {
+        PlugIn_LoadDir(pluginDir, true);
+    }
+
+    // load user-provided plugins
     if (ugensPluginPath) {
         std::vector<std::string> directories;
         boost::split(directories, ugensPluginPath, boost::is_any_of(kPathListSeparator));
         for (auto& directory : directories) {
             PlugIn_LoadDir(directory, true);
         }
-    } else {
-        using DirName = SC_Filesystem::DirName;
+    }
 
-#    ifdef SC_PLUGIN_DIR
-        // load globally installed plugins
-        if (fs::is_directory(SC_PLUGIN_DIR)) {
-            PlugIn_LoadDir(SC_PLUGIN_DIR, true);
+    // load plugins in the SC_PLUGIN_PATH environment variable (if set)
+    if (const char* envPluginPath = getenv("SC_PLUGIN_PATH"); envPluginPath && envPluginPath[0] != '\0') {
+        std::vector<std::string> directories;
+        boost::split(directories, envPluginPath, boost::is_any_of(kPathListSeparator));
+        for (auto& dir : directories) {
+            PlugIn_LoadDir(dir, true);
         }
-#    endif // SC_PLUGIN_DIR
+    }
 
-        // load default plugin directory
-        const fs::path pluginDir = SC_Filesystem::instance().getDirectory(DirName::Plugins);
-
-        if (fs::is_directory(pluginDir)) {
-            PlugIn_LoadDir(pluginDir, true);
-        }
-
+    if (!excludeExtensionDirs) {
         // load system extension plugins
-        const fs::path sysExtDir = SC_Filesystem::instance().getDirectory(DirName::SystemExtension);
+        auto sysExtDir = SC_Filesystem::instance().getDirectory(DirName::SystemExtension);
         PlugIn_LoadDir(sysExtDir, false);
 
         // load user extension plugins
-        const fs::path userExtDir = SC_Filesystem::instance().getDirectory(DirName::UserExtension);
+        auto userExtDir = SC_Filesystem::instance().getDirectory(DirName::UserExtension);
         PlugIn_LoadDir(userExtDir, false);
-
-        // load user plugin directories
-        if (const char* rawUserPluginsDir = getenv("SC_PLUGIN_PATH");
-            rawUserPluginsDir && rawUserPluginsDir[0] != '\0') {
-            std::vector<std::string> userPluginDirectories;
-            boost::split(userPluginDirectories, rawUserPluginsDir, boost::is_any_of(kPathListSeparator));
-            for (auto& directory : userPluginDirectories) {
-                PlugIn_LoadDir(directory, true);
-            }
-        }
     }
+
 #    ifdef __APPLE__
     preloadAllServerPlugins();
 #    endif // ifdef __APPLE__

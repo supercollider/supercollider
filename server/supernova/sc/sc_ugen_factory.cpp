@@ -243,27 +243,32 @@ void sc_ugen_factory::load_plugins(ServerProgramOptions const& args) {
     visited_directories.clear();
     failed_plugins.clear();
 
+    // load built-in plugins
+    load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::Plugins));
+
+    // load user-provided plugins
     if (args.mUGensPluginPath != nullptr) {
         std::vector<std::string> directories;
         boost::split(directories, args.mUGensPluginPath, boost::is_any_of(kPathListSeparator));
         for (auto const& path : directories) {
             load_plugin_folder(path);
         }
-    } else {
-#    ifdef SC_PLUGIN_DIR
-        load_plugin_folder(SC_PLUGIN_DIR);
-#    endif
-        load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::Plugins));
-        load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::SystemExtension));
-        load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::UserExtension));
-        const char* env_plugin_path = getenv("SC_PLUGIN_PATH");
-        if (env_plugin_path) {
-            std::vector<std::string> directories;
-            boost::split(directories, env_plugin_path, boost::is_any_of(kPathListSeparator));
-            for (auto const& path : directories) {
-                load_plugin_folder(path);
-            }
+    }
+
+    // load plugins in the SC_PLUGIN_PATH environment variable (if set)
+    if (const char* env_plugin_path = getenv("SC_PLUGIN_PATH")) {
+        std::vector<std::string> directories;
+        boost::split(directories, env_plugin_path, boost::is_any_of(kPathListSeparator));
+        for (auto const& path : directories) {
+            load_plugin_folder(path);
         }
+    }
+
+    if (!args.mExcludeExtensionDirs) {
+        // load system extension plugins
+        load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::SystemExtension));
+        // load user extension plugins
+        load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::UserExtension));
     }
 
     post_plugins_summary();
@@ -277,8 +282,9 @@ void sc_ugen_factory::load_plugin_folder(std::filesystem::path const& dir) {
 
     fs::directory_iterator end;
 
-    if (!fs::is_directory(dir))
+    if (!fs::is_directory(dir)) {
         return;
+    }
 
     if (SC_Filesystem::instance().shouldNotCompileDirectory(dir)) {
         return;
