@@ -38,6 +38,7 @@
 #include <filesystem>
 #include <vector>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace fs = std::filesystem;
 
@@ -111,7 +112,8 @@ static bool PlugIn_LoadDir(const fs::path& dir, bool reportError);
 #    endif
 
 std::vector<ServerPluginModule> gOpenModules;
-
+std::unordered_set<fs::path> gVisitedDirectories;
+std::unordered_set<std::string> gPluginNames;
 std::unordered_map<ServerPluginError, std::vector<std::string>> gFailedPlugins;
 
 static void postPluginsSummary() {
@@ -152,6 +154,8 @@ void unloadUGenPlugins() {
 
 void loadUGenPlugins(const char* ugensPluginPath) {
     gFailedPlugins.clear();
+    gVisitedDirectories.clear();
+    gPluginNames.clear();
 
     // If ugensPluginPath is supplied, it is exclusive.
     if (ugensPluginPath) {
@@ -200,8 +204,16 @@ void loadUGenPlugins(const char* ugensPluginPath) {
 static bool PlugIn_Load(const fs::path& path) {
     try {
         ServerPluginModule module(path);
+        // To avoid duplicates, first check if a plugin with this name has already been loaded.
+        if (gPluginNames.count(module.name())) {
+            scprintf("WARNING: skipping '%s': plugin '%s' has already been loaded.\n",
+                     SC_Codecvt::path_to_utf8_str(path).c_str(), module.name().c_str());
+            return false;
+        }
+
         module.load(&gInterfaceTable);
 
+        gPluginNames.insert(module.name());
         gOpenModules.push_back(std::move(module));
 
         return true;
@@ -238,6 +250,15 @@ static bool PlugIn_LoadDir(const fs::path& dir, bool reportError, bool isTopLeve
 
     if (SC_Filesystem::instance().shouldNotCompileDirectory(dir)) {
         return true;
+    }
+
+    // Check if we have already searched this directory. If yes, skip this directory and post a warning.
+    // Note that we have to compare the canonical paths!
+    if (auto canonicalDir = fs::canonical(dir, ec); gVisitedDirectories.count(canonicalDir)) {
+        scprintf("WARNING: '%s' has already been searched.\n", SC_Codecvt::path_to_utf8_str(dir).c_str());
+        return true;
+    } else {
+        gVisitedDirectories.insert(std::move(canonicalDir));
     }
 
 #    ifndef LINUX_PLUGIN_WORKAROUND
