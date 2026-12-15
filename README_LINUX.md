@@ -259,7 +259,19 @@ You can set this option to off to use libc++ instead; this will however likely c
 SuperCollider is hosted on Github at <https://github.com/SuperCollider/SuperCollider>.
 Obtaining the SuperCollider source code can be done either by downloading a release tarball, or by cloning the repository.
 
-The SuperCollider release tarballes are available to download via <https://github.com/supercollider/supercollider/releases>.
+The SuperCollider release tarballs are available to download via <https://github.com/supercollider/supercollider/releases>.
+
+Tarballs are signed with a detached signatures (`.asc`) using the following GPG key:
+
+* Signer: `Marcin Paczkowski <marcin.piotr.paczkowski@gmail.com>`
+* Fingerprint: `2E1C 4FC2 F6BB 58FA 157B  21B8 064B 501E B740 5F04X`
+* Public Key: https://github.com/dyfer.gpg
+
+Verifying a release archive:
+
+```sh
+gpg --verify SuperCollider-3.14.0-Source.tar.bz2.asc SuperCollider-3.14.0-Source.tar.bz2
+```
 
 Cloning the repository via `git` can be done with the following command:
 
