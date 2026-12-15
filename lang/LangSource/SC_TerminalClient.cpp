@@ -114,7 +114,7 @@ int SC_TerminalClient::run(int argc, char** argv) {
     if (auto pid = cliOptions.mParentPid) {
         try {
             parentProcessWatcher.start(pid, [this]() { onQuit(0); });
-        } catch (const std::exception& e) { post("WARNING: can not watch parent process: %s\n", e.what()); }
+        } catch (const std::exception& e) { post("WARNING: cannot watch parent process: %s\n", e.what()); }
     }
 
     // initialize runtime
