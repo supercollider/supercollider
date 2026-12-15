@@ -139,6 +139,10 @@ UGen : AbstractFunction {
 
 	minNyquist { ^min(this, SampleRate.ir * 0.5) }
 
+	splay { arg spread = 1, level = 1, center = 0.0, levelComp = true;
+		^this.asArray.splay(spread, level, center, levelComp)
+	}
+
 	lag { arg t1=0.1, t2;
 		^if(t2.isNil) {
 			Lag.multiNew(this.rate, this, t1)

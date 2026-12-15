@@ -977,6 +977,13 @@ code::
 [`[[100, 200], nil, [0.2, 0.8]], `[[130, 202], nil, [0.2, 0.5]]].multichannelExpandRef(2);
 ::
 
+subsection:: Panning
+method:: splay
+Distributes a list of signals to stereo. For the meaning of the arguments, see link::Classes/Splay::.
+code::
+{ LFNoise1.ar({ exprand(100, 1000) } ! 16).splay * 0.1 }.play
+::
+
 subsection:: Rhythm-lists
 method:: convertRhythm
 Convert a rhythm-list to durations.
