@@ -100,8 +100,6 @@ if(APPLE OR WIN32)
     endif()
 elseif(EMSCRIPTEN)
     add_compile_definitions(SC_DATA_DIR="/sc")
-elseif(UNIX)
-    add_compile_definitions(SC_DATA_DIR="${CMAKE_INSTALL_PREFIX}/share/SuperCollider")
 endif()
 
 #############################################

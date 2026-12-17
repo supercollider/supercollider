@@ -256,7 +256,7 @@ void sc_ugen_factory::load_plugins(ServerProgramOptions const& args) {
 #    ifdef SC_PLUGIN_DIR
         load_plugin_folder(SC_PLUGIN_DIR);
 #    endif
-        load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::Resource) / SC_PLUGIN_DIR_NAME);
+        load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::Plugins));
         load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::SystemExtension));
         load_plugin_folder(SC_Filesystem::instance().getDirectory(DirName::UserExtension));
         const char* env_plugin_path = getenv("SC_PLUGIN_PATH");
