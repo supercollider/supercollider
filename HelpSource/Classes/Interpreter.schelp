@@ -101,7 +101,7 @@ This will not compile class definitions, only expressions.
 method::cmdLine
 Note::This method is deprecated.::
 
-It returns the previously interpreted code, but it is unreliable and the same information can be obtained from the debug backtrace.
+It returns the previously interpreted code, but it is unreliable because a function in the class library may call the interpreter, which would unexpectedly replace the return value of this method. Some information about recently executed code can be obtained from the debug backtrace.
 
 To run code from a String, use link::#-interpret:: instead.
 
