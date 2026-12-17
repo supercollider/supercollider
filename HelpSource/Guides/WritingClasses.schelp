@@ -311,6 +311,9 @@ MyClass {
 }
 ::
 
+If your code::*initClass:: method is dependent on resources initialized by another class, call code::Class.initClassTree(OtherClass):: before using those resources.
+Check link::Classes/Class#*initClassTree:: for details.
+
 section::Alternatives to inheritance
 
 Overreliance on inheritance is usually a design flaw. Inheritance is mainly a way to organise code, and shouldn't be mistaken for a categorisation of objects. Two objects may respond to a message in different ways (polymorphism), and objects delegate control to ther objects they hold in their instance variables (object composition).
