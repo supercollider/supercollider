@@ -117,6 +117,10 @@ method:: dpoll
 
 Like code::poll::, only that code::dpoll:: is used for Demand ugens. See link::Classes/Poll:: for more info on polling.
 
+method:: splay
+
+Convert to stereo, using link::Classes/Splay::
+
 method:: range
 
 Scales the output of this UGen to be within the range of code::lo:: and code::hi::.

@@ -1259,6 +1259,9 @@ SequenceableCollection : Collection {
 	prune { arg ... args; ^this.multiChannelPerform('prune', *args) }
 
 	minNyquist { ^min(this, SampleRate.ir * 0.5) }
+	splay { arg spread = 1, level = 1, center = 0.0, levelComp = true;
+		^Splay.performList(this.first.methodSelectorForRate, [this, spread, level, center, levelComp])
+	}
 
 	// sorting
 	sort { arg function;
