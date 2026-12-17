@@ -39,7 +39,7 @@ method:: helpSourceDirs
 get the list of HelpSource folders, including extensions and quarks (unless they are excluded from library compilation, e.g. by link::Classes/LanguageConfig#*excludeDefaultPaths::)
 discussion::
 This searches recursively for all folders named "HelpSource" under link::Classes/LanguageConfig#*includePaths::, as well as including the system-wide code::helpSourceDir::.
-Unless link::Classes/LanguageConfig#*excludeDefaultPaths:: is on, code::Platform.userExtensionDir:: and code::Platform.systemExtensionDir:: are searched too.
+Unless link::Classes/LanguageConfig#*excludeDefaultPaths:: or link::Classes/LanguageConfig#*excludeExtensionPaths:: is on, code::Platform.userExtensionDir:: and code::Platform.systemExtensionDir:: are searched too.
 
 method:: findHelpFile
 Find help for a given string. Tries to be smart.

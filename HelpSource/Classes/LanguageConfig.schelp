@@ -62,6 +62,8 @@ Get or set whether default class library paths are included.
 
 note::
 If sclang is started with -a the class library paths are excluded and this value is ignored. The default class library paths are Platform.classLibraryDir, and the system and user extensions directories.
+
+This mode is often called "standalone", although it still loads your language config implicitly. Use CODE::--no-yaml-config:: to detach from any yaml config.
 ::
 
 METHOD:: excludeExtensionPaths

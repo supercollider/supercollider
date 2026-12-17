@@ -218,7 +218,7 @@ bool SC_LanguageConfig::readLibraryConfig(const SC_PathsConfig pathsConfig) {
     if (fs::exists(gConfigFile))
         configured = readLibraryConfigYAML(gConfigFile, pathsConfig);
 
-    if (!configured && pathsConfig == SC_PathsConfig::DEFAULT_PATHS) {
+    if (!configured) {
         const Path userYamlConfigFile =
             SC_Filesystem::instance().getDirectory(DirName::UserConfig) / SCLANG_YAML_CONFIG_FILENAME;
 
