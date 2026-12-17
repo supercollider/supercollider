@@ -3564,6 +3564,12 @@ static int prLanguageConfig_setPostInlineWarnings(struct VMGlobals* g, int numAr
     return errNone;
 }
 
+static int prLanguageConfig_getDisableQuarks(struct VMGlobals* g, int numArgsPushed) {
+    PyrSlot* result = g->sp;
+    SetBool(result, SC_LanguageConfig::getDisableQuarks());
+    return errNone;
+}
+
 static int prLanguageConfig_getExcludeDefaultPaths(struct VMGlobals* g, int numArgsPushed) {
     PyrSlot* result = g->sp;
     SetBool(result, gLanguageConfig->getPathConfig() == SC_PathsConfig::EXCLUDE_DEFAULT_PATHS);
@@ -4299,6 +4305,7 @@ void initPrimitives() {
                     0);
     definePrimitive(base, index++, "_LanguageConfig_setPostInlineWarnings", prLanguageConfig_setPostInlineWarnings, 2,
                     0);
+    definePrimitive(base, index++, "_LanguageConfig_getDisableQuarks", prLanguageConfig_getDisableQuarks, 1, 0);
     definePrimitive(base, index++, "_LanguageConfig_getExcludeDefaultPaths", prLanguageConfig_getExcludeDefaultPaths, 1,
                     0);
     definePrimitive(base, index++, "_LanguageConfig_setExcludeDefaultPaths", prLanguageConfig_setExcludeDefaultPaths, 2,
