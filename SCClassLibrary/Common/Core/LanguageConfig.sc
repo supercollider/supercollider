@@ -57,4 +57,9 @@ LanguageConfig {
 		_LanguageConfig_getExcludeExtensionsPaths
 		^this.primitiveFailed
 	}
+
+	*disableQuarks {
+		_LanguageConfig_getDisableQuarks
+		^this.primitiveFailed
+	}
 }

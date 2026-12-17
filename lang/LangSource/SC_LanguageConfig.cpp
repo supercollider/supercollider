@@ -35,6 +35,7 @@
 
 SC_LanguageConfig::Path SC_LanguageConfig::gConfigFile;
 bool SC_LanguageConfig::gPostInlineWarnings = false;
+bool SC_LanguageConfig::gDisableQuarks = false;
 
 SC_LanguageConfig* gLanguageConfig;
 

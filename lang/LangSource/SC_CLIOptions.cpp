@@ -13,6 +13,7 @@ namespace po = boost::program_options;
 namespace {
 constexpr const char* EXCLUDE_DEFAULT_PATHS_OPTION = "exclude-default-paths";
 constexpr const char* EXCLUDE_EXTENSION_PATHS_OPTION = "exclude-extension-paths";
+constexpr const char* DISABLE_QUARKS_OPTION = "disable-quarks";
 }
 
 namespace SC_CLI {
@@ -234,6 +235,11 @@ po::options_description CLIOptions::buildLanguageConfigDescription(SC_TerminalCl
             "Excludes all user and global extensions, but includes the default class library. "
             "--exclude-default-paths will take precedence."
         )
+        (
+            DISABLE_QUARKS_OPTION,
+            po::bool_switch()->default_value(false),
+            "Disables management of extensions via Quarks"
+        )
     ;
     // clang-format on
     return description;
@@ -246,6 +252,7 @@ void CLIOptions::parseLanguageConfig(po::variables_map& vm) {
     if (vm.at("post-inline-warnings").as<bool>()) {
         gLanguageConfig->setPostInlineWarnings(true);
     };
+    gLanguageConfig->setDisableQuarks(vm.at(DISABLE_QUARKS_OPTION).as<bool>());
 
     if (vm.count("include-path")) {
         for (auto includePath : vm["include-path"].as<std::vector<std::string>>()) {

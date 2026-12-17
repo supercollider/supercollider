@@ -63,6 +63,10 @@ METHOD:: excludeExtensionPaths
 Like CODE::excludeDefaultPaths::, but here the standard library is included.
 This can only be set via the command line of sclang.
 
+METHOD:: disableQuarks
+A CLI flag which disables link::Classes/Quarks:: (i.e. no managing of extensions via Quarks).
+This can only be set via the command line of sclang.
+
 subsection:: Compiler Warnings
 
 METHOD:: postInlineWarnings

@@ -113,6 +113,8 @@ public:
     static void setPostInlineWarnings(bool b) { gPostInlineWarnings = b; }
     static const Path& getConfigPath() { return gConfigFile; }
     static void setConfigPath(const Path& p) { gConfigFile = p; }
+    static bool getDisableQuarks() { return gDisableQuarks; }
+    static void setDisableQuarks(bool b) { gDisableQuarks = b; }
 
 private:
     static bool findPath(const DirVector&, const Path&);
@@ -125,4 +127,5 @@ private:
     SC_PathsConfig mPathsConfig = SC_PathsConfig::DEFAULT_PATHS;
     static Path gConfigFile;
     static bool gPostInlineWarnings;
+    static bool gDisableQuarks;
 };
