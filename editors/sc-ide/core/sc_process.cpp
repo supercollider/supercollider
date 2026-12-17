@@ -137,12 +137,15 @@ void ScProcess::startLanguage(void) {
 
     settings->endGroup();
 
-    QString sclangCommand;
-#ifdef Q_OS_MAC
-    sclangCommand = standardDirectory(ScResourceDir) + "/../MacOS/sclang";
+#ifdef Q_OS_WINDOWS
+    QString sclangCommand = QCoreApplication::applicationDirPath() + "/sclang.exe";
 #else
-    sclangCommand = "sclang";
+    QString sclangCommand = QCoreApplication::applicationDirPath() + "/sclang";
 #endif
+    if (!QFile::exists(sclangCommand)) {
+        // if there is no "sclang" next to the IDE executable, fall back to the PATH variable
+        sclangCommand = "sclang";
+    }
 
     QStringList sclangArguments;
     if (!configFile.isEmpty())
