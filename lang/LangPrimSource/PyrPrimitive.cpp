@@ -3522,6 +3522,10 @@ static int prLanguageConfig_getCurrentConfigPath(struct VMGlobals* g, int numArg
 }
 
 static int prLanguageConfig_writeConfigFile(struct VMGlobals* g, int numArgsPushed) {
+    // we already check in sclang, but an additional guard if people start to use LanguageConfig*prStore
+    if (SC_LanguageConfig::getNoYamlConfig()) {
+        return errFailed;
+    }
     PyrSlot* fileString = g->sp;
     fs::path config_path;
 
@@ -3595,6 +3599,12 @@ static int prLanguageConfig_setExcludeDefaultPaths(struct VMGlobals* g, int numA
 static int prLanguageConfig_getExcludeExtensionPaths(struct VMGlobals* g, int numArgsPushed) {
     PyrSlot* result = g->sp;
     SetBool(result, gLanguageConfig->getPathConfig() == SC_PathsConfig::EXCLUDE_EXTENSION_PATHS);
+    return errNone;
+}
+
+static int prLanguageConfig_getNoYamlConfig(struct VMGlobals* g, int numArgsPushed) {
+    PyrSlot* result = g->sp;
+    SetBool(result, SC_LanguageConfig::getNoYamlConfig());
     return errNone;
 }
 
@@ -4312,6 +4322,7 @@ void initPrimitives() {
                     0);
     definePrimitive(base, index++, "_LanguageConfig_getExcludeExtensionPaths",
                     prLanguageConfig_getExcludeExtensionPaths, 1, 0);
+    definePrimitive(base, index++, "_LanguageConfig_getNoYamlConfig", prLanguageConfig_getNoYamlConfig, 1, 0);
 
     definePrimitive(base, index++, "_SC_VersionMajor", prVersionMajor, 1, 0);
     definePrimitive(base, index++, "_SC_VersionMinor", prVersionMinor, 1, 0);

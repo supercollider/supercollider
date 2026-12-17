@@ -7,7 +7,8 @@ DESCRIPTION::
 See link::Guides/UsingQuarks:: for an introduction to the Quarks package system.
 
 WARNING::
-If sclang was started with CODE::--disable-quarks::, Quarks can not be used to manage packages and instead will throw an error.
+If sclang was started with CODE::--disable-quarks:: or CODE::--no-yaml-config:: (see LINK::Classes/LanguageConfig#*noYamlConfig::),
+Quarks can not be used to manage packages and instead will throw an error.
 ::
 
 CLASSMETHODS::

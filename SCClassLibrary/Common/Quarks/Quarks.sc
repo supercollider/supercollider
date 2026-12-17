@@ -17,6 +17,11 @@ Quarks {
 		if(LanguageConfig.disableQuarks, {
 			Error("Quarks are disabled (sclang was started with --disable-quarks)").throw;
 		});
+		if(LanguageConfig.noYamlConfig, {
+			// Quarks always write to LanguageConfig on modifications - so disable
+			// them if we are running without such a config file
+			Error("Quarks are disabled (sclang was started with --no-yaml-config)").throw;
+		});
 	}
 
 	*install { |name, refspec|
