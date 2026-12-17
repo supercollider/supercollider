@@ -152,6 +152,7 @@ method::isNegative
 method::isStrictlyPositive
 method::rho
 method::theta
+method::k2a
 
 subsection::Binary Messages
 

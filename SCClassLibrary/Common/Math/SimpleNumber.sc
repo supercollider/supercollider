@@ -57,6 +57,7 @@ SimpleNumber : Number {
 	asBoolean    { ^this > 0 }
 	booleanValue { ^this > 0 } // TODO in the long-run, deprecate for asBoolean
 	binaryValue { ^this.sign.max(0) } // TODO in the long-run, deprecate for asInteger
+	k2a { ^DC.ar(this) }
 
 	rectWindow { _RectWindow; ^this.primitiveFailed }
 	hanWindow { _HanWindow; ^this.primitiveFailed }
