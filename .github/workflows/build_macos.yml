@@ -106,10 +106,12 @@ jobs:
           restore-keys: ${{ runner.os }}-${{ matrix.os-version }}-${{ matrix.xcode-version }}-${{ matrix.deployment-target }}-${{ matrix.cmake-architectures }}${{ matrix.extra-cmake-flags }}-
 
       - name: cleanup homebrew downloads # always remove existing downloads first, as we bring back relevant downloads from cache
+        if: matrix.homebrew-packages
         run: rm -rf $(brew --cache)/downloads
 
-      - name: cache homebrew downloads
-        uses: actions/cache@v6
+      - name: restore homebrew downloads cache
+        uses: actions/cache/restore@v6
+        if: matrix.homebrew-packages
         id: cache-homebrew
         with:
           path: ~/Library/Caches/Homebrew/downloads
@@ -121,7 +123,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/vcpkg/archives
-          key: ${{ runner.os }}-${{ matrix.os-version }}-${{ matrix.xcode-version }}-${{ matrix.deployment-target }}-${{ matrix.vcpkg-triplet }}-${{ steps.current-date.outputs.stamp }}
+          key: ${{ runner.os }}-${{ matrix.os-version }}-${{ matrix.xcode-version }}-${{ matrix.deployment-target }}-${{ matrix.vcpkg-triplet }}-${{ steps.current-date.outputs.week }}
           restore-keys: ${{ runner.os }}-${{ matrix.os-version }}-${{ matrix.xcode-version }}-${{ matrix.deployment-target }}-${{ matrix.vcpkg-triplet }}-
 
       - name: setup ccache
@@ -181,8 +183,8 @@ jobs:
         with:
           modules: ${{ matrix.qt-modules }}
           version: ${{ matrix.qt-version }}
-          cache: true
-          cache-key-prefix: ${{ runner.os }}-qt${{ matrix.qt-version }}-${{ matrix.qt-modules }}
+          cache: false
+          # cache-key-prefix: ${{ runner.os }}-qt${{ matrix.qt-version }}-${{ matrix.qt-modules }}
 
       - name: configure
         run: |
@@ -250,3 +252,10 @@ jobs:
         continue-on-error: false
         if: matrix.ctest
         run: ctest --test-dir "$BUILD_PATH" -C Release --output-on-failure
+
+      - name: save homebrew downloads cache
+        if: matrix.homebrew-packages && steps.cache-homebrew.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/cache/save@v6
+        with:
+          path: ~/Library/Caches/Homebrew/downloads
+          key: ${{ steps.cache-homebrew.outputs.cache-primary-key }}
