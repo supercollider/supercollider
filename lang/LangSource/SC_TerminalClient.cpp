@@ -123,8 +123,7 @@ int SC_TerminalClient::run(int argc, char** argv) {
     initRuntime(opt);
 
     // Create config directory so that it can be used by Quarks, etc. See #2919.
-    if (gLanguageConfig->getPathConfig() == SC_PathsConfig::DEFAULT_PATHS && opt.mLibraryConfigFile.empty()
-        && !SC_LanguageConfig::getNoYamlConfig())
+    if (opt.mLibraryConfigFile.empty() && !SC_LanguageConfig::getNoYamlConfig())
         std::filesystem::create_directories(SC_Filesystem::instance().getDirectory(SC_Filesystem::DirName::UserConfig));
 
     // startup library

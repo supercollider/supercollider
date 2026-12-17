@@ -235,7 +235,8 @@ po::options_description CLIOptions::buildLanguageConfigDescription(SC_TerminalCl
         (
             excludeDefaultPathsOption.c_str(),
             po::bool_switch(&mExcludeDefaultPathsFlag)->default_value(mExcludeDefaultPathsFlag),
-            "Exclude default SCClassLibrary and user and system extensions paths (aka 'standalone' mode)."
+            "Exclude default SCClassLibrary and user and system extensions paths (aka 'standalone' mode - "
+            "this will still implicitly load your yaml config file - pass --no-yaml-config to avoid this)"
         )
         (
             EXCLUDE_EXTENSION_PATHS_OPTION,

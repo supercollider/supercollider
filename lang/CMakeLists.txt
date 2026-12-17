@@ -545,6 +545,7 @@ add_custom_target(Help
         # adds an implicit dependency on sclang
         $<TARGET_FILE:sclang>
         --exclude-default-paths
+        --no-yaml-config
         --include-path "${CMAKE_SOURCE_DIR}/SCClassLibrary"
         "${CMAKE_SOURCE_DIR}/tools/build_help.scd"
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
