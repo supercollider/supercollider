@@ -36,6 +36,7 @@
 SC_LanguageConfig::Path SC_LanguageConfig::gConfigFile;
 bool SC_LanguageConfig::gPostInlineWarnings = false;
 bool SC_LanguageConfig::gDisableQuarks = false;
+bool SC_LanguageConfig::gNoYamlConfig = false;
 
 SC_LanguageConfig* gLanguageConfig;
 
@@ -209,6 +210,9 @@ bool SC_LanguageConfig::defaultLibraryConfig(const SC_PathsConfig pathsConfig) {
 }
 
 bool SC_LanguageConfig::readLibraryConfig(const SC_PathsConfig pathsConfig) {
+    if (getNoYamlConfig()) {
+        return defaultLibraryConfig(pathsConfig);
+    }
     bool configured = false;
 
     if (fs::exists(gConfigFile))

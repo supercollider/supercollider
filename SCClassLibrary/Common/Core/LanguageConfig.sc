@@ -1,5 +1,12 @@
 LanguageConfig {
 	*store {|file|
+		if(LanguageConfig.noYamlConfig, {
+			Error("LanguageConfig could not be stored because sclang was started with --no-yaml-config").throw;
+		});
+		^LanguageConfig.prStore(file)
+	}
+
+	*prStore {|file|
 		_LanguageConfig_writeConfigFile
 		^MethodError("Could not write to file %".format(file.asCompileString), this).throw
 	}
@@ -60,6 +67,11 @@ LanguageConfig {
 
 	*disableQuarks {
 		_LanguageConfig_getDisableQuarks
+		^this.primitiveFailed
+	}
+
+	*noYamlConfig {
+		_LanguageConfig_getNoYamlConfig
 		^this.primitiveFailed
 	}
 }

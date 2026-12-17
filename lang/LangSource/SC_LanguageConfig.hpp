@@ -115,6 +115,8 @@ public:
     static void setConfigPath(const Path& p) { gConfigFile = p; }
     static bool getDisableQuarks() { return gDisableQuarks; }
     static void setDisableQuarks(bool b) { gDisableQuarks = b; }
+    static bool getNoYamlConfig() { return gNoYamlConfig; }
+    static void setNoYamlConfig(bool b) { gNoYamlConfig = b; }
 
 private:
     static bool findPath(const DirVector&, const Path&);
@@ -128,4 +130,5 @@ private:
     static Path gConfigFile;
     static bool gPostInlineWarnings;
     static bool gDisableQuarks;
+    static bool gNoYamlConfig;
 };
