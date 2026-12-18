@@ -61,7 +61,7 @@ LanguageConfig {
 
 	// can only be set via CLI, not via YAML - therefore no setter
 	*excludeExtensionPaths {
-		_LanguageConfig_getExcludeExtensionsPaths
+		_LanguageConfig_getExcludeExtensionPaths
 		^this.primitiveFailed
 	}
 
