@@ -207,9 +207,14 @@ EnvironmentRedirect {
 
 LazyEnvir : EnvironmentRedirect {
 	var <>proxyClass=\Maybe;
+	var <>proxyFunction;
 
-	makeProxy {
-		^proxyClass.asClass.new
+	makeProxy { |key|
+		^if(proxyFunction.isNil) {
+			proxyClass.asClass.new
+		} {
+			proxyFunction.value(key, this)
+		}
 	}
 
 	at { arg key;
