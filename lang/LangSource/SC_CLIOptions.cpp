@@ -10,6 +10,13 @@
 
 namespace po = boost::program_options;
 
+namespace {
+constexpr const char* EXCLUDE_DEFAULT_PATHS_OPTION = "exclude-default-paths";
+constexpr const char* EXCLUDE_EXTENSION_PATHS_OPTION = "exclude-extension-paths";
+constexpr const char* DISABLE_QUARKS_OPTION = "disable-quarks";
+constexpr const char* NO_YAML_CONFIG_OPTION = "no-yaml-config";
+}
+
 namespace SC_CLI {
 
 /// parses the CLI - if the program should terminate after parsing it will return an exit code.
@@ -19,7 +26,7 @@ std::optional<int> CLIOptions::parse(int argc, char* argv[], SC_TerminalClient::
 
     auto genericDescription = buildGenericDescription();
     auto terminalDescription = buildTerminalDescription(terminalOptions);
-    auto languageConfigDescription = buildLanguageConfigDescription();
+    auto languageConfigDescription = buildLanguageConfigDescription(terminalOptions);
 
     // Hidden options, will be allowed both on command line and
     // in config file, but will not be shown to the user.
@@ -101,11 +108,18 @@ std::optional<int> CLIOptions::parse(int argc, char* argv[], SC_TerminalClient::
         return 0;
     }
 
+    if (vm.at(NO_YAML_CONFIG_OPTION).as<bool>() && vm.count("yaml-config") >= 1) {
+        std::cerr << "--no-yaml-config can not be comined with --yaml-config / -l" << std::endl;
+        return 1;
+    }
+
     if (!mInputFile.empty()) {
         terminalOptions.mDaemon = true;
     }
 
-    SC_LanguageConfig::readLibraryConfig(terminalOptions.mStandalone);
+    // needs to be set before readLibraryConfig b/c it internally branches off to the default config in that case
+    SC_LanguageConfig::setNoYamlConfig(vm.at(NO_YAML_CONFIG_OPTION).as<bool>());
+    SC_LanguageConfig::readLibraryConfig(getPathsConfig(mExcludeDefaultPathsFlag, mExcludeExtensionPathsFlag));
 
     // for the language config we don't use the notifier of program options because
     // we want to fill the config with a provided yaml file or their default values.
@@ -190,19 +204,16 @@ po::options_description CLIOptions::buildTerminalDescription(SC_TerminalClient::
             }),
             "Set IDE name"
         )
-        (
-            "exclude-default-paths,a",
-            po::bool_switch(&terminalOptions.mStandalone)->default_value(terminalOptions.mStandalone),
-            "Exclude searching in default SCClassLibrary and user and system extensions paths (aka 'standalone' mode)."
-        )
     ;
     // clang-format on
 
     return description;
 }
 
-po::options_description CLIOptions::buildLanguageConfigDescription() {
+po::options_description CLIOptions::buildLanguageConfigDescription(SC_TerminalClient::Options& terminalOptions) {
     po::options_description description("Language config options (overwrites provided yaml entries)");
+
+    const std::string excludeDefaultPathsOption = std::string().append(EXCLUDE_DEFAULT_PATHS_OPTION).append(",a");
 
     // clang-format off
     description.add_options()
@@ -221,17 +232,42 @@ po::options_description CLIOptions::buildLanguageConfigDescription() {
             po::bool_switch()->default_value(false),
             "Boolean flag to turn on warnings about missing inline opportunities."
         )
-        // exclude-default-paths is not included as this behavior is set via the `--standalone` flag
+        (
+            excludeDefaultPathsOption.c_str(),
+            po::bool_switch(&mExcludeDefaultPathsFlag)->default_value(mExcludeDefaultPathsFlag),
+            "Exclude default SCClassLibrary and user and system extensions paths (aka 'standalone' mode - "
+            "this will still implicitly load your yaml config file - pass --no-yaml-config to avoid this)"
+        )
+        (
+            EXCLUDE_EXTENSION_PATHS_OPTION,
+            po::bool_switch(&mExcludeExtensionPathsFlag)->default_value(mExcludeExtensionPathsFlag),
+            "Excludes all user and global extensions, but includes the default class library. "
+            "--exclude-default-paths will take precedence."
+        )
+        (
+            DISABLE_QUARKS_OPTION,
+            po::bool_switch()->default_value(false),
+            "Disables management of extensions via Quarks"
+        )
+        (
+            NO_YAML_CONFIG_OPTION,
+            po::bool_switch()->default_value(false),
+            "Do not read or write a YAML language config (sclang_conf.yaml)"
+        )
     ;
     // clang-format on
     return description;
 }
 
 void CLIOptions::parseLanguageConfig(po::variables_map& vm) {
+    // standalone / exclude defaults are getting parsed in SC_LanguageConfig::readLibraryConfig
+    // no-yaml-config is read in parse
+
     // see HelpSource/Classes/LanguageConfig.schelp
     if (vm.at("post-inline-warnings").as<bool>()) {
         gLanguageConfig->setPostInlineWarnings(true);
     };
+    gLanguageConfig->setDisableQuarks(vm.at(DISABLE_QUARKS_OPTION).as<bool>());
 
     if (vm.count("include-path")) {
         for (auto includePath : vm["include-path"].as<std::vector<std::string>>()) {

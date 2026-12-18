@@ -31,6 +31,7 @@ SuperCollider real time audio synthesis system wasm binding
 #include "SC_World.h"
 #include "VMGlobals.h"
 #include "SC_Msg.h"
+#include "SC_LanguageConfig.hpp"
 
 enum class InterpreterStatus {
     Idle,
@@ -228,7 +229,7 @@ static void* wasmWorkerThreadFunction(void* args) {
     std::cout << "Welcome to sclang.wasm!" << std::endl;
     SC_LanguageClient::Options options;
     client.initRuntime(options);
-    const auto compileSuccess = compileLibrary(false, false);
+    const auto compileSuccess = compileLibrary(false, SC_PathsConfig::DEFAULT_PATHS);
     {
         std::lock_guard lock(gInterpreterStatusMutex);
         if (!compileSuccess) {

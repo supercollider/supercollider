@@ -22,6 +22,11 @@ METHOD:: store
 Store the current configuration to file. Throws an error if the config file cannot be opened or if
 writing fails.
 
+WARNING::
+This will throw an exception if sclang was started with CODE::--no-yaml-config::.
+See also LINK::Classes/LanguageConfig#*noYamlConfig::.
+::
+
 argument:: file
 Path to the configuration file to store. If the value is code::nil:: it defaults to currently used configuration file, as specified in the IDE preferences, or by the code::sclang -l "/path/to/sclang_conf.yaml":: argument. By default this is code::Platform.userConfigDir +/+ "sclang_conf.yaml"::
 
@@ -57,7 +62,20 @@ Get or set whether default class library paths are included.
 
 note::
 If sclang is started with -a the class library paths are excluded and this value is ignored. The default class library paths are Platform.classLibraryDir, and the system and user extensions directories.
+
+This mode is often called "standalone", although it still loads your language config implicitly. Use CODE::--no-yaml-config:: to detach from any yaml config.
 ::
+
+METHOD:: excludeExtensionPaths
+Like CODE::excludeDefaultPaths::, but here the standard library is included.
+This can only be set via the command line of sclang.
+
+METHOD:: disableQuarks
+A CLI flag which disables link::Classes/Quarks:: (i.e. no managing of extensions via Quarks).
+This can only be set via the command line of sclang.
+
+METHOD:: noYamlConfig
+Returns true iff sclang was started with CLI flag CODE::--no-yaml-config::.
 
 subsection:: Compiler Warnings
 
