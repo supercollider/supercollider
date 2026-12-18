@@ -79,6 +79,10 @@ struct PanAz : public Unit {
     float* m_chanamp;
 };
 
+struct LinPanAz : public Unit {
+    float* m_chanamp;
+};
+
 struct DecodeB2 : public Unit {
     float m_cosa, m_sina;
     float m_W_amp, m_X_amp, m_Y_amp;
@@ -132,6 +136,10 @@ void DecodeB2_Ctor(DecodeB2* unit);
 void PanAz_next_ak(PanAz* unit, int inNumSamples);
 void PanAz_next_aa(PanAz* unit, int inNumSamples);
 void PanAz_Ctor(PanAz* unit);
+
+void LinPanAz_next_ak(LinPanAz* unit, int inNumSamples);
+void LinPanAz_next_aa(LinPanAz* unit, int inNumSamples);
+void LinPanAz_Ctor(LinPanAz* unit);
 
 void Rotate2_next_ak(Rotate2* unit, int inNumSamples);
 void Rotate2_Ctor(Rotate2* unit);
@@ -1424,6 +1432,171 @@ void PanAz_next_aa(PanAz* unit, int inNumSamples) {
     }
 }
 
+
+
+
+#ifdef NOVA_SIMD
+void LinPanAz_next_ak_nova(LinPanAz* unit, int inNumSamples);
+#endif
+
+void LinPanAz_Ctor(LinPanAz* unit) {
+    unit->m_chanamp = nullptr;
+    if (INRATE(1) == calc_FullRate) {
+        SETCALC(LinPanAz_next_aa);
+        LinPanAz_next_aa(unit, 1);
+    } else {
+        int numOutputs = unit->mNumOutputs;
+        for (int i = 0; i < numOutputs; ++i)
+            ZOUT0(i) = 0.f;
+
+        unit->m_chanamp = (float*)RTAlloc(unit->mWorld, numOutputs * sizeof(float));
+        ClearUnitIfMemFailed(unit->m_chanamp);
+
+        std::fill_n(unit->m_chanamp, numOutputs, 0);
+
+#ifdef NOVA_SIMD
+        if (sc::is_aligned(BUFLENGTH, 16))
+            SETCALC(LinPanAz_next_ak_nova);
+        else
+            SETCALC(LinPanAz_next_ak);
+#else
+        SETCALC(LinPanAz_next_ak);
+#endif
+        LinPanAz_next_ak(unit, 1);
+    }
+}
+
+void LinPanAz_Dtor(LinPanAz* unit) {
+    if (unit->m_chanamp)
+        RTFree(unit->mWorld, unit->m_chanamp);
+}
+
+void LinPanAz_next_ak(LinPanAz* unit, int inNumSamples) {
+    float pos = ZIN0(1);
+    float level = ZIN0(2);
+    float width = std::abs(ZIN0(3));
+    float orientation = ZIN0(4);
+
+    int numOutputs = unit->mNumOutputs;
+    float rwidth = static_cast<float>(sc_reciprocal(static_cast<double>(width)));
+    float range = numOutputs * rwidth;
+    float rrange = static_cast<float>(sc_reciprocal(static_cast<double>(range)));
+
+    pos = pos * 0.5f * numOutputs + width * 0.5f + orientation;
+
+    float* zin0 = ZIN(0);
+
+    for (int i = 0; i < numOutputs; ++i) {
+        float* out = ZOUT(i);
+        float nextchanamp;
+        float chanpos = pos - i;
+        chanpos *= rwidth;
+        chanpos = chanpos - range * sc_floor(rrange * chanpos);
+        if (chanpos >= 1.f) {
+            nextchanamp = 0.f;
+        } else {
+            nextchanamp = level * sc_max(chanpos, 0.5 - chanpos);
+        }
+        float chanamp = unit->m_chanamp[i];
+
+        if (nextchanamp == chanamp) {
+            if (nextchanamp == 0.f) {
+                ZClear(inNumSamples, out);
+            } else {
+                float* in = zin0;
+                LOOP1(inNumSamples, ZXP(out) = ZXP(in) * chanamp;)
+            }
+        } else {
+            float chanampslope = CALCSLOPE(nextchanamp, chanamp);
+            float* in = zin0;
+            LOOP1(inNumSamples, ZXP(out) = ZXP(in) * chanamp; chanamp += chanampslope;)
+            unit->m_chanamp[i] = nextchanamp;
+        }
+    }
+}
+
+#ifdef NOVA_SIMD
+FLATTEN void LinPanAz_next_ak_nova(LinPanAz* unit, int inNumSamples) {
+    float pos = ZIN0(1);
+    float level = ZIN0(2);
+    float width = std::abs(ZIN0(3));
+    float orientation = ZIN0(4);
+
+    int numOutputs = unit->mNumOutputs;
+    float rwidth = static_cast<float>(sc_reciprocal(static_cast<double>(width)));
+    float range = numOutputs * rwidth;
+    float rrange = static_cast<float>(sc_reciprocal(static_cast<double>(range)));
+
+    pos = pos * 0.5f * numOutputs + width * 0.5f + orientation;
+
+    float* RESTRICT in = IN(0);
+    float* RESTRICT chanamps = unit->m_chanamp;
+
+    for (int i = 0; i < numOutputs; ++i) {
+        float chanamp = chanamps[i];
+        float nextchanamp;
+        float chanpos = pos - i;
+        chanpos *= rwidth;
+        chanpos = chanpos - range * sc_floor(rrange * chanpos);
+        if (chanpos >= 1.f) {
+            nextchanamp = 0.f;
+        } else {
+            nextchanamp = level * (1.0 - sc_abs(2.0 * chanpos - 1));
+        }
+
+        float* out = OUT(i);
+        if (nextchanamp == chanamp) {
+            if (nextchanamp == 0.f)
+                nova::zerovec_simd(out, inNumSamples);
+            else
+                nova::times_vec_simd(out, in, chanamp, inNumSamples);
+        } else {
+            float chanampslope = CALCSLOPE(nextchanamp, chanamp);
+            nova::times_vec_simd(out, in, slope_argument(chanamp, chanampslope), inNumSamples);
+            chanamps[i] = nextchanamp;
+        }
+    }
+}
+#endif
+
+void LinPanAz_next_aa(LinPanAz* unit, int inNumSamples) {
+    float level = ZIN0(2);
+    float width = std::abs(ZIN0(3));
+    float orientation = ZIN0(4);
+
+    int numOutputs = unit->mNumOutputs;
+    float rwidth = static_cast<float>(sc_reciprocal(static_cast<double>(width)));
+    float range = numOutputs * rwidth;
+    float rrange = static_cast<float>(sc_reciprocal(static_cast<double>(range)));
+
+
+    // compute constant parts with which the pos has to be multiplied/added to respect numOutputs, width and orientation
+    // see LinPanAz_next_ak for details
+    float alignedPosFac = 0.5f * numOutputs;
+    float alignedPosConst = width * 0.5f + orientation;
+
+
+    float* zin0 = ZIN(0);
+    float* pos = ZIN(1);
+
+    for (int i = 0; i < numOutputs; ++i) {
+        float* out = ZOUT(i);
+
+        float* in = zin0;
+        float* thePos = pos;
+
+        LOOP1(
+            inNumSamples, float chanpos = ((ZXP(thePos) * alignedPosFac + alignedPosConst) - i) * rwidth;
+            chanpos = chanpos - range * sc_floor(rrange * chanpos);
+
+            float chanamp;
+            if (chanpos >= 1.f) { chanamp = 0.f; } else { chanamp = level * (1.0 - sc_abs(2.0 * chanpos - 1)); }
+
+            ZXP(out) = ZXP(in) * chanamp;
+
+        )
+    }
+}
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -1581,6 +1754,7 @@ PluginLoad(Pan) {
     DefineSimpleCantAliasUnit(PanB2);
     DefineSimpleUnit(BiPanB2);
     DefineDtorCantAliasUnit(PanAz);
+    DefineDtorCantAliasUnit(LinPanAz);
     DefineSimpleCantAliasUnit(DecodeB2);
 }
 
