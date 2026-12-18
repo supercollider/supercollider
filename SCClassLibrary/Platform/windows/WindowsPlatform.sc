@@ -44,10 +44,8 @@ WindowsPlatform : Platform {
 		"taskkill % /im %".format(force.if({"/f"}, {""}), cmdLineArgs).unixCmd;
 	}
 
-	defaultTempDir {
-		// +/+ "" looks funny but ensures trailing slash
-		var tmp = this.userAppSupportDir +/+ "";
-		^if(File.exists(tmp)) { tmp }
+	tempDir {
+		^super.prTempDir("TEMP".getenv ?? {"TMP".getenv} ?? {"USERPROFILE".getenv});
 	}
 
 	myDocumentsDir {
