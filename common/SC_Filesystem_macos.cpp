@@ -169,7 +169,7 @@ Path SC_Filesystem::defaultUserAppSupportDirectory() {
     if (home)
         return Path(home) / SC_FOLDERNAME_APPLICATION_NAME;
 
-    const Path& p = defaultUserHomeDirectory();
+    auto p = defaultUserHomeDirectory();
     // "/Users/[username]/Library/Application Support/[SuperCollider]"
     return p.empty() ? p : p / LIBRARY_DIR_NAME / APPLICATION_SUPPORT_DIR_NAME / getBundleName();
 }

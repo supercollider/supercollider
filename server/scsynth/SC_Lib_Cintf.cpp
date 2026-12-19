@@ -170,7 +170,7 @@ void loadUGenPlugins(const char* ugensPluginPath) {
 #    endif // SC_PLUGIN_DIR
 
         // load default plugin directory
-        const fs::path pluginDir = SC_Filesystem::instance().getDirectory(DirName::Resource) / SC_PLUGIN_DIR_NAME;
+        const fs::path pluginDir = SC_Filesystem::instance().getDirectory(DirName::Plugins);
 
         if (fs::is_directory(pluginDir)) {
             PlugIn_LoadDir(pluginDir, true);

@@ -114,6 +114,7 @@ public:
         UserConfig,
         Resource,
         Examples,
+        Plugins,
         MyDocuments // only on Windows, used for Platform.myDocumentsDir in sclang
     };
 
@@ -258,6 +259,8 @@ private:
             return defaultResourceDirectory();
         case DirName::Examples:
             return defaultResourceDirectory() / "examples";
+        case DirName::Plugins:
+            return defaultPluginsDirectory();
 #ifdef _WIN32
         case DirName::MyDocuments:
             return defaultMyDocumentsDirectory();
@@ -279,14 +282,20 @@ private:
 #endif
 
     static Path defaultSystemExtensionDirectory() {
-        const Path& p = defaultSystemAppSupportDirectory();
+        auto p = defaultSystemAppSupportDirectory();
         return p.empty() ? p : p / SC_FOLDERNAME_EXTENSIONS;
     }
 
     static Path defaultUserExtensionDirectory() {
-        const Path& p = defaultUserAppSupportDirectory();
+        auto p = defaultUserAppSupportDirectory();
         return p.empty() ? p : p / SC_FOLDERNAME_EXTENSIONS;
     }
+
+#if defined(_WIN32) || defined(__APPLE__)
+    static Path defaultPluginsDirectory() { return defaultResourceDirectory() / SC_PLUGIN_DIR_NAME; }
+#else
+    static Path defaultPluginsDirectory(); // SC_Filesystem_unix.cpp
+#endif
 
     //------------------------------- PRIVATE DATA MEMBERS ---------------------------------//
 
