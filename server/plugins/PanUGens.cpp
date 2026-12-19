@@ -1433,8 +1433,6 @@ void PanAz_next_aa(PanAz* unit, int inNumSamples) {
 }
 
 
-
-
 #ifdef NOVA_SIMD
 void LinPanAz_next_ak_nova(LinPanAz* unit, int inNumSamples);
 #endif
