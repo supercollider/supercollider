@@ -101,13 +101,15 @@ Path SC_Filesystem::globNext(Glob* glob) {
 
 static Path& installRootDir() {
     static Path dir = []() {
-        std::array<char, MAXPATHLEN + 1> buffer;
+        std::array<char, MAXPATHLEN> buffer;
         ssize_t length = readlink("/proc/self/exe", buffer.data(), buffer.size());
-        if (length > 0 && length < MAXPATHLEN) {
-            buffer[length] = 0;
-        } else {
+        if (length < 0) {
             throw std::runtime_error("cannot read /proc/self/exe: " + std::string(strerror(errno)));
         }
+        if (length >= buffer.size()) {
+            throw std::runtime_error("cannot read /proc/self/exe: content truncated");
+        }
+        buffer[length] = 0;
         return Path(buffer.data()).parent_path().parent_path();
     }();
     return dir;
