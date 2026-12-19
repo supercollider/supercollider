@@ -130,7 +130,10 @@ BOOST_AUTO_TEST_CASE(api_v4_5_info_test) {
     auto path = fs::absolute("./plugins/test_plugin_v4_5.scx");
     ServerPluginModule module(path);
 
-    BOOST_TEST(module.name() == "TestPlugin");
-
-    BOOST_TEST(module.path() == path);
+    // also test the move constructor
+    ServerPluginModule m(std::move(module));
+    BOOST_TEST(m.name() == "TestPlugin");
+    BOOST_TEST(m.path() == path);
+    m.load(&interfaceTable);
+    m.unload();
 }

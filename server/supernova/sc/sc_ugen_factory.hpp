@@ -38,6 +38,7 @@
 #    include "SC_ServerPluginModule.hpp"
 
 #    include <unordered_map>
+#    include <unordered_set>
 #endif // STATIC_PLUGINS
 
 class ServerProgramOptions;
@@ -226,6 +227,8 @@ private:
     void close_modules();
 
     std::vector<ServerPluginModule> open_modules;
+    std::unordered_set<std::string> plugin_names;
+    std::unordered_set<std::filesystem::path> visited_directories;
     std::unordered_map<ServerPluginError, std::vector<std::string>> failed_plugins;
 #endif
     uint32_t ugen_count_ = 0;

@@ -25,12 +25,14 @@ ServerOptions {
 
 	var <>inDevice = nil;
 	var <>outDevice = nil;
+	// END OF FIXED INSTANCE VARIABLES
 
 	var <>verbosity = 0;
 	var <>zeroConf = false; // Whether server publishes port to Bonjour, etc.
 
 	var <>restrictedPath = nil;
 	var <>ugenPluginsPath = nil;
+	var <>excludeExtensionDirs = false;
 
 	var <>initialNodeID = 1000;
 	var <>remoteControlVolume = false;
@@ -132,6 +134,10 @@ ServerOptions {
 			o = o ++ " -U " ++ ugenPluginsPath.collect { |p|
 				thisProcess.platform.formatPathForCmdLine(p)
 			}.join(Platform.pathDelimiter);
+		};
+
+		if (excludeExtensionDirs) {
+			o = o ++ " -e";
 		};
 
 		if (Server.program.asString.contains("supernova")) {

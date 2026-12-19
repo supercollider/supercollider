@@ -93,8 +93,10 @@ bool ServerProgramOptions::parse(int argc, char* argv[]) {
         ("rt-memory,m", po::value(&mRealTimeMemorySize)->default_value(mRealTimeMemorySize),
          "size of real-time memory pool in kilobytes")
         ("load-synthdefs,D", po::value(&mLoadGraphDefs)->default_value(mLoadGraphDefs), "load synthdefs? (0 or 1)")
-        ("ugen-search-path,U", po::value(&mUGenPluginPathString), "a list of paths separated by '" PATH_SEPARATOR "'.\n"
-         "If specified, standard paths are NOT searched for plugins.\n")
+        ("ugen-search-path,U", po::value(&mUGenPluginPathString), "a list of paths separated by '" PATH_SEPARATOR ". "
+         "Since SC 3.15 this option is strictly additive, i.e. no search paths are excluded.")
+        ("exclude-extension-dirs,e", "exclude the default extension search paths. This does not affect the built-in "
+         "plugins or the SC_PLUGIN_PATH environment variable.")
         ("restricted-path,P", po::value(&mRestrictedPathString), "if specified, prevents file-accessing OSC commands "
          "from accessing files outside <restricted-path>")
         ("nrt,N", po::value<std::vector<std::string>>()->multitoken(), "non-realtime synthesis. Arguments:\n"
@@ -295,7 +297,12 @@ bool ServerProgramOptions::parse(int argc, char* argv[]) {
         mBindAddress = boost::asio::ip::make_address(mBindAddressString);
     } catch (boost::system::system_error const& e) {
         throw std::runtime_error("Cannot parse '" + mBindAddressString + "' as a valid IP address.");
-    };
+    }
+
+    // -e/--exclude-extension-dirs
+    if (vm.count("exclude-extension-dirs")) {
+        mExcludeExtensionDirs = true;
+    }
 
     // -L/--memory-locking
     if (vm.count("memory-locking") > 0) {

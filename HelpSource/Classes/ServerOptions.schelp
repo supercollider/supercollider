@@ -116,7 +116,11 @@ method:: zeroConf
 A Boolean indication whether or not the server should publish its port using zero configuration networking, to facilitate network interaction. This is true by default; if you find unacceptable delays (beachballing) upon server boot, you can try setting this to false.
 
 method:: ugenPluginsPath
-A path or an Array of paths. If non-nil, the standard paths are NOT searched for plugins. This corresponds with the option "-U".
+A path or an Array of paths. This is used to provide additional UGen plugin search paths to the Server.
+note::Before SC 3.15, the search path was emphasis::exclusive::, i.e. all other search paths (including the built-in plugins) were excluded! Since SC 3.15 this option is strictly additive. If you want to exclude the default extenion dirs, you can now use the link::#-excludeExtensionDirs:: option.::
+
+method:: excludeExtensionDirs
+If code::true::, the Server does not search the default global and user extension directories. This can be useful for switching between different SC versions with incompatible extensions or for creating portable self-contained projects. Default is code::false::.
 
 method:: restrictedPath
 Allows you to restrict the system paths in which the server is allowed to read/write files during running. A nil value (the default) means no restriction. Otherwise, set it as a string representing a single path.
