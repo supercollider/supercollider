@@ -110,6 +110,7 @@ static Path& installRootDir() {
             throw std::runtime_error("cannot read /proc/self/exe: content truncated");
         }
         buffer[length] = 0;
+        // <prefix>/bin/scsynth -> <prefix>
         return Path(buffer.data()).parent_path().parent_path();
     }();
     return dir;

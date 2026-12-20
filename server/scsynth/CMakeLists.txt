@@ -229,7 +229,7 @@ else()
 endif()
 
 if(UNIX AND NOT APPLE)
-    target_compile_definitions(libscsynth PUBLIC SC_LIB_SUFFIX=${LIB_SUFFIX})
+    target_compile_definitions(libscsynth PUBLIC SC_LIB_SUFFIX=\"${LIB_SUFFIX}\")
 endif()
 
 if(STATIC_PLUGINS)

@@ -234,7 +234,7 @@ if(${JACK_USE_METADATA_API})
 endif()
 
 if(UNIX AND NOT APPLE)
-    target_compile_definitions(libsupernova PUBLIC SC_LIB_SUFFIX=${LIB_SUFFIX})
+    target_compile_definitions(libsupernova PUBLIC SC_LIB_SUFFIX=\"${LIB_SUFFIX}\")
 endif()
 
 set_property(TARGET libsupernova PROPERTY FOLDER Libs)
