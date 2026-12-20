@@ -264,6 +264,7 @@ LazyEnvir : EnvironmentRedirect {
 	copy {
 		var result = this.class.new;
 		dispatch !? { result.dispatch = dispatch };
+		proxyFunction !? { result.proxyFunction = proxyFunction };
 		envir.keysValuesDo { |key, val|
 			result.envir[key] = val.copy;
 		};
@@ -274,7 +275,7 @@ LazyEnvir : EnvironmentRedirect {
 		if (stream.atLimit) { ^this };
 		stream << this.class.name << ".newFrom([" ;
 		stream <<<* envir.getPairs.collect { |x, i| if(i.even) { x } { x.source } };
-		stream << "])" ;
+		stream << "])";
 	}
 
 }
