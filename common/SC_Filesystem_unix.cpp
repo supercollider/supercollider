@@ -29,12 +29,21 @@
 
 #    include "SC_Filesystem.hpp"
 
+#    include <array>
+#    include <cstring>
+
 // system
 #    include <glob.h> // ::glob, glob_t
+#    include <limits.h>
+#    include <unistd.h>
 
 // workaround for musl not yet supporting GLOB_TILDE
 #    ifndef GLOB_TILDE
 #        define GLOB_TILDE 0
+#    endif
+
+#    ifndef SC_LIB_SUFFIX
+#        define SC_LIB_SUFFIX ""
 #    endif
 
 using Path = SC_Filesystem::Path;
@@ -45,6 +54,7 @@ using DirMap = SC_Filesystem::DirMap;
 const char* SHARE_DIR_NAME = "share";
 const char* USER_DIR_NAME = "usr";
 const char* LOCAL_DIR_NAME = "local";
+const char* LIB_DIR_NAME = "lib" SC_LIB_SUFFIX;
 const char* DOT_LOCAL = ".local";
 const char* DOT_CONFIG = ".config";
 const Path ROOT_PATH = Path("/");
@@ -89,6 +99,23 @@ Path SC_Filesystem::globNext(Glob* glob) {
 
 //============= PRIVATE METHODS ==============//
 
+static Path& installRootDir() {
+    static Path dir = []() {
+        std::array<char, MAXPATHLEN> buffer;
+        ssize_t length = readlink("/proc/self/exe", buffer.data(), buffer.size());
+        if (length < 0) {
+            throw std::runtime_error("cannot read /proc/self/exe: " + std::string(strerror(errno)));
+        }
+        if (length >= buffer.size()) {
+            throw std::runtime_error("cannot read /proc/self/exe: content truncated");
+        }
+        buffer[length] = 0;
+        // <prefix>/bin/scsynth -> <prefix>
+        return Path(buffer.data()).parent_path().parent_path();
+    }();
+    return dir;
+}
+
 #    ifndef __EMSCRIPTEN__
 bool SC_Filesystem::isNonHostPlatformDirectoryName(const std::string& s) {
     return s == "osx" || s == "windows" || s == "iphone" || s == "wasm";
@@ -103,7 +130,7 @@ Path SC_Filesystem::defaultSystemAppSupportDirectory() {
 #    ifdef SC_DATA_DIR
     return Path(SC_DATA_DIR);
 #    else
-    return ROOT_PATH / LOCAL_DIR_NAME / SHARE_DIR_NAME / SC_FOLDERNAME_APPLICATION_NAME;
+    return installRootDir() / SHARE_DIR_NAME / SC_FOLDERNAME_APPLICATION_NAME;
 #    endif
 }
 
@@ -117,7 +144,7 @@ Path SC_Filesystem::defaultUserAppSupportDirectory() {
     if (xdg_data_home)
         return Path(xdg_data_home) / SC_FOLDERNAME_APPLICATION_NAME;
 
-    const Path& p = defaultUserHomeDirectory();
+    auto p = defaultUserHomeDirectory();
     return p.empty() ? p : p / DOT_LOCAL / SHARE_DIR_NAME / SC_FOLDERNAME_APPLICATION_NAME;
 }
 
@@ -126,7 +153,7 @@ Path SC_Filesystem::defaultUserConfigDirectory() {
     if (xdg_config_home)
         return Path(xdg_config_home) / SC_FOLDERNAME_APPLICATION_NAME;
 
-    const Path& p = defaultUserHomeDirectory();
+    auto p = defaultUserHomeDirectory();
     return p.empty() ? p : p / DOT_CONFIG / SC_FOLDERNAME_APPLICATION_NAME;
 }
 
@@ -134,8 +161,12 @@ Path SC_Filesystem::defaultResourceDirectory() {
 #    ifdef SC_DATA_DIR
     return Path(SC_DATA_DIR);
 #    else
-    return ROOT_PATH / USER_DIR_NAME / SHARE_DIR_NAME / SC_FOLDERNAME_APPLICATION_NAME;
+    return installRootDir() / SHARE_DIR_NAME / SC_FOLDERNAME_APPLICATION_NAME;
 #    endif
+}
+
+Path SC_Filesystem::defaultPluginsDirectory() {
+    return installRootDir() / LIB_DIR_NAME / SC_FOLDERNAME_APPLICATION_NAME / SC_PLUGIN_DIR_NAME;
 }
 
 #endif // defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__)

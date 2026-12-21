@@ -382,6 +382,7 @@ cmake -D SC_COMPILER_ARCH_FLAGS="-march=armv8-a" .. # default on arm64
 #### Install location
 
 By default, SuperCollider installs in `/usr/local`, a system-wide install.
+
 Maybe you can't or don't want to use superuser privileges, or just want to install for a single user.
 To do so, set `CMAKE_INSTALL_PREFIX` to the desired installation directory.
 One good place to put it would be `$HOME/usr/local`:
@@ -392,6 +393,19 @@ cmake -DCMAKE_INSTALL_PREFIX=~/usr/local ..
 
 Make sure `~/usr/local/bin` is in your `PATH` if you do this.
 You can do that by adding a line such as `PATH=$PATH:$HOME/usr/local/bin` to `~/.profile`.
+
+Similarly, if you build a development version of SuperCollider for testing purposes, you probably do not want to install it globally or user-wide.
+To separate it from the stable/global SuperCollider build, you could set `CMAKE_INSTALL_PREFIX` to some folder in your home directory, e.g.:
+
+```shell
+cmake -DCMAKE_INSTALL_PREFIX=~/sc-3.15-dev ..
+```
+
+You can then simply run it like this:
+```shell
+~/sc-3.15-dev/bin/scide
+```
+
 
 #### Speeding up repeated builds
 
@@ -435,7 +449,7 @@ And to install, run
 sudo make install
 ```
 
-You will need to use `make install` if you are doing a user-wide installation, which is not the default.
+You will need to use `make install` if you are doing a user-wide or local installation, which is not the default.
 
 After installing for the first time, please run
 
@@ -443,13 +457,15 @@ After installing for the first time, please run
 sudo ldconfig
 ```
 
+to update the shared library cache and create/update the SONAME symlinks.
+
 To uninstall:
 
 ```shell
 sudo make uninstall
 ```
 
-(or `make uninstall` if you did user-wide installation).
+(or `make uninstall` if you did user-wide or local installation).
 
 ### Building a Debian package
 
