@@ -394,8 +394,8 @@ cmake -DCMAKE_INSTALL_PREFIX=~/usr/local ..
 Make sure `~/usr/local/bin` is in your `PATH` if you do this.
 You can do that by adding a line such as `PATH=$PATH:$HOME/usr/local/bin` to `~/.profile`.
 
-If you build a develop version of SuperCollider for testing purposes, you probably do not want to install it globally or user-wide.
-Instead you would set `CMAKE_INSTALL_PREFIX` to some folder in your home directory, e.g.:
+Similarly, if you build a development version of SuperCollider for testing purposes, you probably do not want to install it globally or user-wide.
+To separate it from the stable/global SuperCollider build, you could set `CMAKE_INSTALL_PREFIX` to some folder in your home directory, e.g.:
 
 ```shell
 cmake -DCMAKE_INSTALL_PREFIX=~/sc-3.15-dev ..
