@@ -135,7 +135,7 @@ static bool FFTBase_Ctor(FFTBase* unit, int frmsizinput) {
 
     unit->m_pos = 0;
 
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 
     return true;
 }
@@ -216,15 +216,15 @@ void FFT_next(FFT* unit, int wrongNumSamples) {
         || unit->m_fftsndbuf->samples != unit->m_fullbufsize) {
         if (unit->m_pos == unit->m_hopsize)
             unit->m_pos = 0;
-        ZOUT0(0) = -1.f;
+        OUT0(0) = -1.f;
     } else {
         unit->m_pos = 0;
         if (gate) {
             scfft_dofft(unit->m_scfft);
             unit->m_fftsndbuf->coord = coord_Complex;
-            ZOUT0(0) = unit->m_fftbufnum;
+            OUT0(0) = unit->m_fftbufnum;
         } else {
-            ZOUT0(0) = -1;
+            OUT0(0) = -1;
         }
         // Shunt input buf down
         memmove(unit->m_inbuf, unit->m_inbuf + unit->m_hopsize, unit->m_shuntsize * sizeof(float));
@@ -380,10 +380,10 @@ void FFTTrigger_Ctor(FFTTrigger* unit) {
 
 void FFTTrigger_next(FFTTrigger* unit, int inNumSamples) {
     if (unit->m_periodsRemain > 0) {
-        ZOUT0(0) = -1.f;
+        OUT0(0) = -1.f;
         unit->m_periodsRemain--;
     } else {
-        ZOUT0(0) = unit->m_fftbufnum;
+        OUT0(0) = unit->m_fftbufnum;
         unit->m_pos = 0;
         unit->m_periodsRemain = unit->m_numPeriods;
     }

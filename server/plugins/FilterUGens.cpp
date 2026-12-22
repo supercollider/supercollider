@@ -518,7 +518,7 @@ void Ramp_Ctor(Ramp* unit) {
     unit->m_counter = 1;
     unit->m_level = IN0(0);
     unit->m_slope = 0.f;
-    ZOUT0(0) = unit->m_level;
+    OUT0(0) = unit->m_level;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -659,7 +659,7 @@ static void Lag2_next_1_i(Lag2* unit, int inNumSamples) {
     float y0a = IN0(0);
     y1a = y0a + b1 * (y1a - y0a);
     y1b = y1a + b1 * (y1b - y1a);
-    ZOUT0(0) = y1b;
+    OUT0(0) = y1b;
 
     unit->m_y1a = zapgremlins(y1a);
     unit->m_y1b = zapgremlins(y1b);
@@ -943,7 +943,7 @@ void VarLag_Ctor(VarLag* unit) {
     unit->m_slope = (in - unit->m_level) / counter;
     unit->m_in = in;
     unit->m_lagTime = lagTime;
-    ZOUT0(0) = unit->m_level;
+    OUT0(0) = unit->m_level;
 }
 
 
@@ -1051,7 +1051,7 @@ void Integrator_Ctor(Integrator* unit) {
         SETCALC(Integrator_next);
     unit->m_b1 = IN0(1);
     unit->m_y1 = 0.f;
-    ZOUT0(0) = IN0(0); // out = in + (coef * out[-1]); out[-1] = 0
+    OUT0(0) = IN0(0); // out = in + (coef * out[-1]); out[-1] = 0
 }
 
 void Integrator_next_i(Integrator* unit, int inNumSamples) {
@@ -1247,7 +1247,7 @@ void LeakDC_next_1(LeakDC* unit, int inNumSamples) {
     double x1 = unit->m_x1;
 
     double x0 = IN0(0);
-    ZOUT0(0) = y1 = x0 - x1 + b1 * y1;
+    OUT0(0) = y1 = x0 - x1 + b1 * y1;
     x1 = x0;
 
     unit->m_x1 = x1;
@@ -1551,7 +1551,7 @@ void Delay1_Ctor(Delay1* unit) {
     SETCALC(Delay1_next);
     float x1 = IN0(1);
     unit->m_x1 = x1;
-    ZOUT0(0) = x1;
+    OUT0(0) = x1;
 }
 
 
@@ -1577,7 +1577,7 @@ void Flip_Ctor(Flip* unit) {
         Flip_next_odd(unit, 1);
     } else {
         SETCALC(Flip_next_even);
-        ZOUT0(0) = IN0(0);
+        OUT0(0) = IN0(0);
     }
 }
 
@@ -1610,7 +1610,7 @@ void Delay2_Ctor(Delay2* unit) {
     float x2 = IN0(2);
     unit->m_x1 = x1;
     unit->m_x2 = x2;
-    ZOUT0(0) = x2;
+    OUT0(0) = x2;
 }
 
 
@@ -1904,7 +1904,7 @@ void RLPF_next_1(RLPF* unit, int inNumSamples) {
         a0 = (1.0 + C - b1) * .25;
 
         y0 = a0 * in + b1 * y1 + b2 * y2;
-        ZOUT0(0) = y0 + 2.0 * y1 + y2;
+        OUT0(0) = y0 + 2.0 * y1 + y2;
         y2 = y1;
         y1 = y0;
 
@@ -1915,7 +1915,7 @@ void RLPF_next_1(RLPF* unit, int inNumSamples) {
         unit->m_b2 = b2;
     } else {
         y0 = a0 * in + b1 * y1 + b2 * y2;
-        ZOUT0(0) = y0 + 2.0 * y1 + y2;
+        OUT0(0) = y0 + 2.0 * y1 + y2;
         y2 = y1;
         y1 = y0;
     }
@@ -2029,7 +2029,7 @@ void RHPF_next_1(RHPF* unit, int inNumSamples) {
         a0 = (1. + C + b1) * .25;
 
         double y0 = a0 * in + b1 * y1 + b2 * y2;
-        ZOUT0(0) = y0 - 2.0 * y1 + y2;
+        OUT0(0) = y0 - 2.0 * y1 + y2;
         y2 = y1;
         y1 = y0;
 
@@ -2040,7 +2040,7 @@ void RHPF_next_1(RHPF* unit, int inNumSamples) {
         unit->m_b2 = b2;
     } else {
         double y0 = a0 * in + b1 * y1 + b2 * y2;
-        ZOUT0(0) = y0 - 2.0 * y1 + y2;
+        OUT0(0) = y0 - 2.0 * y1 + y2;
         y2 = y1;
         y1 = y0;
     }
@@ -2148,7 +2148,7 @@ void LPF_next_1(LPF* unit, int inNumSamples) {
         b2 = -(1.f - sqrt2C + C2) * a0;
 
         y0 = in + b1 * y1 + b2 * y2;
-        ZOUT0(0) = a0 * (y0 + 2. * y1 + y2);
+        OUT0(0) = a0 * (y0 + 2. * y1 + y2);
         y2 = y1;
         y1 = y0;
 
@@ -2158,7 +2158,7 @@ void LPF_next_1(LPF* unit, int inNumSamples) {
         unit->m_b2 = b2;
     } else {
         y0 = in + b1 * y1 + b2 * y2;
-        ZOUT0(0) = a0 * (y0 + 2. * y1 + y2);
+        OUT0(0) = a0 * (y0 + 2. * y1 + y2);
         y2 = y1;
         y1 = y0;
     }
@@ -2264,7 +2264,7 @@ void HPF_next_1(HPF* unit, int inNumSamples) {
         b2 = -(1. - sqrt2C + C2) * a0;
 
         double y0 = in + b1 * y1 + b2 * y2;
-        ZOUT0(0) = a0 * (y0 - 2. * y1 + y2);
+        OUT0(0) = a0 * (y0 - 2. * y1 + y2);
         y2 = y1;
         y1 = y0;
 
@@ -2274,7 +2274,7 @@ void HPF_next_1(HPF* unit, int inNumSamples) {
         unit->m_b2 = b2;
     } else {
         double y0 = in + b1 * y1 + b2 * y2;
-        ZOUT0(0) = a0 * (y0 - 2. * y1 + y2);
+        OUT0(0) = a0 * (y0 - 2. * y1 + y2);
         y2 = y1;
         y1 = y0;
     }
@@ -2386,7 +2386,7 @@ void BPF_next_1(BPF* unit, int inNumSamples) {
         double b2 = (1.f - C) * a0;
 
         y0 = in + b1 * y1 + b2 * y2;
-        ZOUT0(0) = a0 * (y0 - y2);
+        OUT0(0) = a0 * (y0 - y2);
         y2 = y1;
         y1 = y0;
 
@@ -2397,7 +2397,7 @@ void BPF_next_1(BPF* unit, int inNumSamples) {
         unit->m_b2 = b2;
     } else {
         y0 = in + b1 * y1 + b2 * y2;
-        ZOUT0(0) = a0 * (y0 - y2);
+        OUT0(0) = a0 * (y0 - y2);
         y2 = y1;
         y1 = y0;
     }
@@ -2514,7 +2514,7 @@ void BRF_next_1(BRF* unit, int inNumSamples) {
 
         ay = a1 * y1;
         y0 = in - ay - b2 * y2;
-        ZOUT0(0) = a0 * (y0 + y2) + ay;
+        OUT0(0) = a0 * (y0 + y2) + ay;
         y2 = y1;
         y1 = y0;
 
@@ -2526,7 +2526,7 @@ void BRF_next_1(BRF* unit, int inNumSamples) {
     } else {
         ay = a1 * y1;
         y0 = in - ay - b2 * y2;
-        ZOUT0(0) = a0 * (y0 + y2) + ay;
+        OUT0(0) = a0 * (y0 + y2) + ay;
         y2 = y1;
         y1 = y0;
     }
@@ -2628,7 +2628,7 @@ void Median_Ctor(Median* unit) {
     // m_medianValue out of bounds; 1 is the documented minimum and is a no-op
     unit->m_medianSize = sc_clip((int)IN0(0), 1, kMAXMEDIANSIZE);
     Median_InitMedian(unit, unit->m_medianSize, in);
-    ZOUT0(0) = Median_InsertMedian(unit, in);
+    OUT0(0) = Median_InsertMedian(unit, in);
 }
 
 
@@ -2979,7 +2979,7 @@ void Formlet_next_1(Formlet* unit, int inNumSamples) {
         ain = in;
         y00 = ain + b01 * y01 + b02 * y02;
         y10 = ain + b11 * y11 + b12 * y12;
-        ZOUT0(0) = 0.25f * ((y00 - y02) - (y10 - y12));
+        OUT0(0) = 0.25f * ((y00 - y02) - (y10 - y12));
 
         y02 = y01;
         y01 = y00;
@@ -2997,7 +2997,7 @@ void Formlet_next_1(Formlet* unit, int inNumSamples) {
         ain = in;
         y00 = ain + b01 * y01 + b02 * y02;
         y10 = ain + b11 * y11 + b12 * y12;
-        ZOUT0(0) = 0.25f * ((y00 - y02) - (y10 - y12));
+        OUT0(0) = 0.25f * ((y00 - y02) - (y10 - y12));
 
         y02 = y01;
         y01 = y00;
@@ -3052,7 +3052,7 @@ void FOS_next_1(FOS* unit, int inNumSamples) {
     double y1 = unit->m_y1;
 
     double y0 = in + b1 * y1;
-    ZOUT0(0) = a0 * y0 + a1 * y1;
+    OUT0(0) = a0 * y0 + a1 * y1;
     y1 = y0;
 
     unit->m_y1 = zapgremlins(y1);
@@ -3217,7 +3217,7 @@ void SOS_next_1(SOS* unit, int inNumSamples) // optimized for SOS.kr
     double y2 = unit->m_y2;
 
     y0 = in + b1 * y1 + b2 * y2;
-    ZOUT0(0) = a0 * y0 + a1 * y1 + a2 * y2;
+    OUT0(0) = a0 * y0 + a1 * y1 + a2 * y2;
     y2 = y1;
     y1 = y0;
 
@@ -3533,7 +3533,7 @@ void Amplitude_next_atok(Amplitude* unit, int inNumSamples) {
         FULLBUFLENGTH, val = std::abs(ZXP(in)); if (val < previn) { val = val + (previn - val) * relaxcoef; } else {
             val = val + (previn - val) * clampcoef;
         } previn = val;);
-    ZOUT0(0) = val;
+    OUT0(0) = val;
 
     unit->m_previn = previn;
 }
@@ -3593,7 +3593,7 @@ void Amplitude_next_atok_kk(Amplitude* unit, int inNumSamples) {
         FULLBUFLENGTH, val = std::abs(ZXP(in)); if (val < previn) { val = val + (previn - val) * relaxcoef; } else {
             val = val + (previn - val) * clampcoef;
         } previn = val;);
-    ZOUT0(0) = val;
+    OUT0(0) = val;
 
     unit->m_previn = previn;
 }

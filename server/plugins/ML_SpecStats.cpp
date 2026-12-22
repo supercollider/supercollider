@@ -66,10 +66,10 @@ struct SpecCentroid : FFTAnalyser_Unit
 #define FFTAnalyser_GET_BUF                                                                                            \
     float fbufnum = IN0(0);                                                                                            \
     if (fbufnum < 0.f) {                                                                                               \
-        ZOUT0(0) = unit->outval;                                                                                       \
+        OUT0(0) = unit->outval;                                                                                        \
         return;                                                                                                        \
     }                                                                                                                  \
-    ZOUT0(0) = fbufnum;                                                                                                \
+    OUT0(0) = fbufnum;                                                                                                 \
     uint32 ibufnum = (uint32)fbufnum;                                                                                  \
     World* world = unit->mWorld;                                                                                       \
     SndBuf* buf;                                                                                                       \
@@ -153,7 +153,7 @@ void init_SCComplex(InterfaceTable *inTable);
 
 void SpecFlatness_Ctor(SpecFlatness* unit) {
     SETCALC(SpecFlatness_next);
-    ZOUT0(0) = unit->outval = 0.;
+    OUT0(0) = unit->outval = 0.;
     unit->m_oneovern = 0.;
 }
 
@@ -188,7 +188,7 @@ void SpecFlatness_next(SpecFlatness* unit, int inNumSamples) {
     // Note: for silence the value is undefined.
     // Here, for silence we instead output an empirical value based on very quiet white noise.
 
-    ZOUT0(0) = unit->outval;
+    OUT0(0) = unit->outval;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////
@@ -199,7 +199,7 @@ void SpecPcile_Ctor(SpecPcile* unit) {
     unit->m_interpolate = IN0(2) > 0.f;
     unit->m_binout = IN0(3) > 0.f;
 
-    ZOUT0(0) = unit->outval = 0.;
+    OUT0(0) = unit->outval = 0.;
     unit->m_tempbuf = nullptr;
 }
 
@@ -272,7 +272,7 @@ void SpecPcile_next(SpecPcile* unit, int inNumSamples) {
     // Store the val for output in future calls
     unit->outval = bestposition;
 
-    ZOUT0(0) = unit->outval;
+    OUT0(0) = unit->outval;
 }
 
 
@@ -285,7 +285,7 @@ void SpecPcile_Dtor(SpecPcile* unit) {
 
 void SpecCentroid_Ctor(SpecCentroid* unit) {
     SETCALC(SpecCentroid_next);
-    ZOUT0(0) = unit->outval = 0.;
+    OUT0(0) = unit->outval = 0.;
 
     unit->m_bintofreq = 0.f;
 }
@@ -306,7 +306,7 @@ void SpecCentroid_next(SpecCentroid* unit, int inNumSamples) {
         denom += sc_abs(p->bin[i].mag);
     }
 
-    ZOUT0(0) = unit->outval = denom == 0.0 ? 0.f : (float)(bintofreq * num / denom);
+    OUT0(0) = unit->outval = denom == 0.0 ? 0.f : (float)(bintofreq * num / denom);
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////

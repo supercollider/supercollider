@@ -91,7 +91,7 @@ void Unpack1FFT_Ctor(Unpack1FFT* unit) {
         }
     }
 
-    ZOUT0(0) = unit->outval;
+    OUT0(0) = unit->outval;
 }
 
 
@@ -101,7 +101,7 @@ void Unpack1FFT_Ctor(Unpack1FFT* unit) {
         if (unit->mWorld->mVerbosity > -1) {                                                                           \
             Print("Unpack1FFT_next: warning, fbufnum < 0\n");                                                          \
         }                                                                                                              \
-        ZOUT0(0) = unit->outval;                                                                                       \
+        OUT0(0) = unit->outval;                                                                                        \
         return;                                                                                                        \
     }                                                                                                                  \
     uint32 ibufnum = (uint32)fbufnum;                                                                                  \
@@ -139,7 +139,7 @@ void Unpack1FFT_next_mag(Unpack1FFT* unit, int inNumSamples) {
         // Print("Calculation previously done - skipping. unit->mWorld->mBufCounter = %i\n", unit->mWorld->mBufCounter);
     }
 
-    ZOUT0(0) = unit->outval;
+    OUT0(0) = unit->outval;
 }
 
 void Unpack1FFT_next_phase(Unpack1FFT* unit, int inNumSamples) {
@@ -155,7 +155,7 @@ void Unpack1FFT_next_phase(Unpack1FFT* unit, int inNumSamples) {
         // Print("Calculation previously done - skipping. unit->mWorld->mBufCounter = %i\n", unit->mWorld->mBufCounter);
     }
 
-    ZOUT0(0) = unit->outval;
+    OUT0(0) = unit->outval;
 }
 
 void Unpack1FFT_next_dc(Unpack1FFT* unit, int inNumSamples) {
@@ -171,7 +171,7 @@ void Unpack1FFT_next_dc(Unpack1FFT* unit, int inNumSamples) {
         // Print("Calculation previously done - skipping. unit->mWorld->mBufCounter = %i\n", unit->mWorld->mBufCounter);
     }
 
-    ZOUT0(0) = unit->outval;
+    OUT0(0) = unit->outval;
 }
 
 void Unpack1FFT_next_nyq(Unpack1FFT* unit, int inNumSamples) {
@@ -187,7 +187,7 @@ void Unpack1FFT_next_nyq(Unpack1FFT* unit, int inNumSamples) {
         // Print("Calculation previously done - skipping. unit->mWorld->mBufCounter = %i\n", unit->mWorld->mBufCounter);
     }
 
-    ZOUT0(0) = unit->outval;
+    OUT0(0) = unit->outval;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -203,7 +203,7 @@ void PackFFT_Ctor(PackFFT* unit) {
     unit->numinvals = (int)IN0(5);
 
     //	Print("PackFFT_Ctor: Passing chain through, val %g\n", IN0(0));
-    ZOUT0(0) = IN0(0); // Required: allows the buffer index to fall through nicely to the IFFT
+    OUT0(0) = IN0(0); // Required: allows the buffer index to fall through nicely to the IFFT
 }
 
 #define PACKFFT_INPUTSOFFSET 6
@@ -212,7 +212,7 @@ void PackFFT_next(PackFFT* unit, int inNumSamples) {
     /////////////////// cf PV_GET_BUF
     float fbufnum = IN0(0);
     if (fbufnum < 0.f) {
-        ZOUT0(0) = -1.f;
+        OUT0(0) = -1.f;
         return;
     }
     uint32 ibufnum = (uint32)fbufnum;
@@ -284,7 +284,7 @@ void PackFFT_next(PackFFT* unit, int inNumSamples) {
             p->bin[i].real = p->bin[i].imag = 0.f;
     }
 
-    ZOUT0(0) = fbufnum;
+    OUT0(0) = fbufnum;
     // Print("PackFFT: fbufnum=%g, ibufnum=%i, numinvals=%i, frombin=%i, tobin=%i, zeroothers=%i\n",
     //				fbufnum, ibufnum, numinvals, frombin, tobin, zeroothers);
     // Print("PackFFT: p->bin[4].real=%g, p->bin[4].imag=%g, p->bin[5].real=%g, p->bin[5].imag=%g\n",

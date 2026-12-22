@@ -32,7 +32,7 @@ void PV_ConformalMap_next(PV_Unit* unit, int inNumSamples);
 
 void PV_ConformalMap_Ctor(PV_Unit* unit) {
     SETCALC(PV_ConformalMap_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 

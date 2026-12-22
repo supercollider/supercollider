@@ -188,10 +188,10 @@ void BeatTrack_Ctor(BeatTrack* unit) {
     unit->mCalcFunc = (UnitCalcFunc)&BeatTrack_next;
 
     // initialize outputs
-    ZOUT0(0) = 0.0;
-    ZOUT0(1) = 0.0;
-    ZOUT0(2) = 0.0;
-    ZOUT0(3) = unit->m_outputtempo;
+    OUT0(0) = 0.0;
+    OUT0(1) = 0.0;
+    OUT0(2) = 0.0;
+    OUT0(3) = unit->m_outputtempo;
 }
 
 
@@ -387,37 +387,37 @@ void BeatTrack_next(BeatTrack* unit, int wrongNumSamples) {
 
     // 0 is beat, 1 is quaver, 2 is semiquaver, 3 is actual current tempo in bps
     // so no audio accuracy with beats, just asap, may as well be control rate
-    ZOUT0(0) = 0.0;
-    ZOUT0(1) = 0.0;
-    ZOUT0(2) = 0.0;
-    ZOUT0(3) = unit->m_outputtempo; //*0.016666667;
+    OUT0(0) = 0.0;
+    OUT0(1) = 0.0;
+    OUT0(2) = 0.0;
+    OUT0(3) = unit->m_outputtempo; //*0.016666667;
 
     // output beat
     if (unit->m_outputphase >= 1.f) {
         // printf("beat \n");
 
         unit->m_outputphase -= 1.f;
-        ZOUT0(0) = 1.0;
-        ZOUT0(1) = 1.0;
-        ZOUT0(2) = 1.0;
+        OUT0(0) = 1.0;
+        OUT0(1) = 1.0;
+        OUT0(2) = 1.0;
         unit->halftrig = 0;
         unit->q1trig = 0;
         unit->q2trig = 0;
     }
 
     if (unit->m_outputphase >= 0.5f && unit->halftrig == 0) {
-        ZOUT0(1) = 1.0;
-        ZOUT0(2) = 1.0;
+        OUT0(1) = 1.0;
+        OUT0(2) = 1.0;
         unit->halftrig = 1;
     }
 
     if (unit->m_outputphase >= 0.25f && unit->q1trig == 0) {
-        ZOUT0(2) = 1.0;
+        OUT0(2) = 1.0;
         unit->q1trig = 1;
     }
 
     if (unit->m_outputphase >= 0.75f && unit->q2trig == 0) {
-        ZOUT0(2) = 1.0;
+        OUT0(2) = 1.0;
         unit->q2trig = 1;
     }
 }

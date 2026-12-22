@@ -151,7 +151,7 @@ void KeyState_next(KeyState* unit, int inNumSamples) {
         unit->m_lag = lag;
     }
     float y0 = val ? maxval : minval;
-    ZOUT0(0) = y1 = y0 + b1 * (y1 - y0);
+    OUT0(0) = y1 = y0 + b1 * (y1 - y0);
     unit->m_y1 = zapgremlins(y1);
 }
 
@@ -185,7 +185,7 @@ void MouseX_next(MouseInputUGen* unit, int inNumSamples) {
     } else {
         y0 = pow(maxval / minval, y0) * minval;
     }
-    ZOUT0(0) = y1 = y0 + b1 * (y1 - y0);
+    OUT0(0) = y1 = y0 + b1 * (y1 - y0);
     unit->m_y1 = zapgremlins(y1);
 }
 
@@ -218,7 +218,7 @@ void MouseY_next(MouseInputUGen* unit, int inNumSamples) {
     } else {
         y0 = pow(maxval / minval, y0) * minval;
     }
-    ZOUT0(0) = y1 = y0 + b1 * (y1 - y0);
+    OUT0(0) = y1 = y0 + b1 * (y1 - y0);
     unit->m_y1 = zapgremlins(y1);
 }
 
@@ -245,7 +245,7 @@ void MouseButton_next(MouseInputUGen* unit, int inNumSamples) {
         unit->m_lag = lag;
     }
     float y0 = gMouseUGenGlobals.mouseButton ? maxval : minval;
-    ZOUT0(0) = y1 = y0 + b1 * (y1 - y0);
+    OUT0(0) = y1 = y0 + b1 * (y1 - y0);
     unit->m_y1 = zapgremlins(y1);
 }
 

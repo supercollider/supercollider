@@ -37,10 +37,10 @@
 #define Onsets_GET_BUF                                                                                                 \
     float fbufnum = IN0(0);                                                                                            \
     if (fbufnum < 0.f) {                                                                                               \
-        ZOUT0(0) = unit->outval;                                                                                       \
+        OUT0(0) = unit->outval;                                                                                        \
         return;                                                                                                        \
     }                                                                                                                  \
-    ZOUT0(0) = fbufnum;                                                                                                \
+    OUT0(0) = fbufnum;                                                                                                 \
     uint32 ibufnum = (uint32)fbufnum;                                                                                  \
     World* world = unit->mWorld;                                                                                       \
     SndBuf* buf;                                                                                                       \
@@ -74,7 +74,7 @@ void Onsets_Ctor(Onsets* unit) {
     unit->m_odsdata = nullptr;
     ClearUnitIfMemFailed(unit->m_ods);
 
-    ZOUT0(0) = unit->outval = 0.f;
+    OUT0(0) = unit->outval = 0.f;
 }
 
 void Onsets_next(Onsets* unit, int inNumSamples) {
@@ -111,7 +111,7 @@ void Onsets_next(Onsets* unit, int inNumSamples) {
     // Now to process
     unit->outval = onsetsds_process(ods, (float*)p);
 
-    ZOUT0(0) = unit->outval;
+    OUT0(0) = unit->outval;
 }
 
 void Onsets_next_rawodf(Onsets* unit, int inNumSamples) {
@@ -151,7 +151,7 @@ void Onsets_next_rawodf(Onsets* unit, int inNumSamples) {
     // unit->outval = ods->odfvalpost;
     unit->outval = ods->odfvals[0];
 
-    ZOUT0(0) = unit->outval;
+    OUT0(0) = unit->outval;
 }
 
 void Onsets_Dtor(Onsets* unit) {

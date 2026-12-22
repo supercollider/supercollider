@@ -113,7 +113,7 @@ void Loudness_next(Loudness* unit, int wrongNumSamples) {
     // printf("sones %f phontotal %f \n",outval, unit->m_phontotal);
 
     // control rate output
-    ZOUT0(0) = unit->m_sones;
+    OUT0(0) = unit->m_sones;
 }
 
 // temporal masking over ERB bands: peaks take a while to decay

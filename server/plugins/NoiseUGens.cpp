@@ -296,7 +296,7 @@ void BrownNoise_Ctor(BrownNoise* unit) {
 
     unit->mLevel = unit->mParent->mRGen->frand2();
 
-    ZOUT0(0) = unit->mLevel;
+    OUT0(0) = unit->mLevel;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -443,7 +443,7 @@ void Rand_Ctor(Rand* unit) {
     float hi = IN0(1);
     float range = hi - lo;
     RGen& rgen = *unit->mParent->mRGen;
-    ZOUT0(0) = rgen.frand() * range + lo;
+    OUT0(0) = rgen.frand() * range + lo;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -455,9 +455,9 @@ void TRand_next_k(TRand* unit, int inNumSamples) {
         float hi = IN0(1);
         float range = hi - lo;
         RGen& rgen = *unit->mParent->mRGen;
-        ZOUT0(0) = unit->m_value = rgen.frand() * range + lo;
+        OUT0(0) = unit->m_value = rgen.frand() * range + lo;
     } else {
-        ZOUT0(0) = unit->m_value;
+        OUT0(0) = unit->m_value;
     }
     unit->m_trig = trig;
 }
@@ -509,7 +509,7 @@ void TRand_Ctor(TRand* unit) {
     float hi = IN0(1);
     float range = hi - lo;
     RGen& rgen = *unit->mParent->mRGen;
-    ZOUT0(0) = unit->m_value = rgen.frand() * range + lo;
+    OUT0(0) = unit->m_value = rgen.frand() * range + lo;
     if (unit->mCalcRate == calc_FullRate) {
         if (INRATE(0) == calc_FullRate) {
             SETCALC(TRand_next_aa);
@@ -532,9 +532,9 @@ void TExpRand_next_k(TExpRand* unit, int inNumSamples) {
         float hi = IN0(1);
         float ratio = hi / lo;
         RGen& rgen = *unit->mParent->mRGen;
-        ZOUT0(0) = unit->m_value = pow(ratio, rgen.frand()) * lo;
+        OUT0(0) = unit->m_value = pow(ratio, rgen.frand()) * lo;
     } else {
-        ZOUT0(0) = unit->m_value;
+        OUT0(0) = unit->m_value;
     }
     unit->m_trig = trig;
 }
@@ -585,7 +585,7 @@ void TExpRand_Ctor(TExpRand* unit) {
     float ratio = hi / lo;
     RGen& rgen = *unit->mParent->mRGen;
 
-    ZOUT0(0) = unit->m_value = pow(ratio, rgen.frand()) * lo;
+    OUT0(0) = unit->m_value = pow(ratio, rgen.frand()) * lo;
     if (unit->mCalcRate == calc_FullRate) {
         if (INRATE(0) == calc_FullRate) {
             SETCALC(TExpRand_next_aa);
@@ -606,7 +606,7 @@ void IRand_Ctor(IRand* unit) {
     int hi = (int)IN0(1);
     int range = hi - lo + 1;
     RGen& rgen = *unit->mParent->mRGen;
-    ZOUT0(0) = (float)(rgen.irand(range) + lo);
+    OUT0(0) = (float)(rgen.irand(range) + lo);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -618,9 +618,9 @@ void TIRand_next_k(TIRand* unit, int inNumSamples) {
         int hi = (int)IN0(1);
         int range = hi - lo + 1;
         RGen& rgen = *unit->mParent->mRGen;
-        ZOUT0(0) = unit->m_value = (float)(rgen.irand(range) + lo);
+        OUT0(0) = unit->m_value = (float)(rgen.irand(range) + lo);
     } else {
-        ZOUT0(0) = unit->m_value;
+        OUT0(0) = unit->m_value;
     }
     unit->m_trig = trig;
 }
@@ -672,7 +672,7 @@ void TIRand_Ctor(TIRand* unit) {
     int hi = (int)IN0(1);
     int range = hi - lo + 1;
     RGen& rgen = *unit->mParent->mRGen;
-    ZOUT0(0) = unit->m_value = (float)(rgen.irand(range) + lo);
+    OUT0(0) = unit->m_value = (float)(rgen.irand(range) + lo);
     if (unit->mCalcRate == calc_FullRate) {
         if (INRATE(0) == calc_FullRate) {
             SETCALC(TIRand_next_aa);
@@ -708,7 +708,7 @@ void CoinGate_next_k(CoinGate* unit, int inNumSamples) {
         }
     }
 
-    ZOUT0(0) = level;
+    OUT0(0) = level;
     unit->m_trig = trig;
 }
 
@@ -752,7 +752,7 @@ void RandSeed_next_k(RandSeed* unit, int inNumSamples) {
         rgen.init(seed);
     }
     unit->m_trig = trig;
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 void RandSeed_next(RandSeed* unit, int inNumSamples) {
@@ -791,7 +791,7 @@ void RandID_next(RandID* unit, int inNumSamples) {
     if (iid < unit->mWorld->mNumRGens) {
         unit->mParent->mRGen = unit->mWorld->mRGen + iid;
     }
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -807,9 +807,9 @@ void LinRand_Ctor(LinRand* unit) {
     a = rgen.frand();
     b = rgen.frand();
     if (n <= 0) {
-        ZOUT0(0) = sc_min(a, b) * range + lo;
+        OUT0(0) = sc_min(a, b) * range + lo;
     } else {
-        ZOUT0(0) = sc_max(a, b) * range + lo;
+        OUT0(0) = sc_max(a, b) * range + lo;
     }
 }
 
@@ -826,7 +826,7 @@ void NRand_Ctor(NRand* unit) {
     for (int i = 0; i < n; ++i) {
         sum += rgen.frand();
     }
-    ZOUT0(0) = (sum / n) * range + lo;
+    OUT0(0) = (sum / n) * range + lo;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -836,7 +836,7 @@ void ExpRand_Ctor(ExpRand* unit) {
     float hi = IN0(1);
     float ratio = hi / lo;
 
-    ZOUT0(0) = pow(ratio, unit->mParent->mRGen->frand()) * lo;
+    OUT0(0) = pow(ratio, unit->mParent->mRGen->frand()) * lo;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -950,7 +950,7 @@ void LFNoise0_next_1(LFNoise0* unit, int inNumSamples) {
         unit->mLevel = level;
         RPUT
     }
-    ZOUT0(0) = level;
+    OUT0(0) = level;
     counter -= 1;
     unit->mCounter = counter;
 }

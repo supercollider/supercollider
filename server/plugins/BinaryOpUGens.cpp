@@ -1165,272 +1165,272 @@ void exprand_d(BinaryOpUGen* unit, int inNumSamples) {
 }
 
 
-void zero_1(BinaryOpUGen* unit, int inNumSamples) { ZOUT0(0) = 0.f; }
+void zero_1(BinaryOpUGen* unit, int inNumSamples) { OUT0(0) = 0.f; }
 
-void firstarg_1(BinaryOpUGen* unit, int inNumSamples) { ZOUT0(0) = IN0(0); }
+void firstarg_1(BinaryOpUGen* unit, int inNumSamples) { OUT0(0) = IN0(0); }
 
-void secondarg_1(BinaryOpUGen* unit, int inNumSamples) { ZOUT0(0) = IN0(1); }
+void secondarg_1(BinaryOpUGen* unit, int inNumSamples) { OUT0(0) = IN0(1); }
 
-void add_1(BinaryOpUGen* unit, int inNumSamples) { ZOUT0(0) = IN0(0) + IN0(1); }
+void add_1(BinaryOpUGen* unit, int inNumSamples) { OUT0(0) = IN0(0) + IN0(1); }
 
-void sub_1(BinaryOpUGen* unit, int inNumSamples) { ZOUT0(0) = IN0(0) - IN0(1); }
+void sub_1(BinaryOpUGen* unit, int inNumSamples) { OUT0(0) = IN0(0) - IN0(1); }
 
-void mul_1(BinaryOpUGen* unit, int inNumSamples) { ZOUT0(0) = IN0(0) * IN0(1); }
+void mul_1(BinaryOpUGen* unit, int inNumSamples) { OUT0(0) = IN0(0) * IN0(1); }
 
-void div_1(BinaryOpUGen* unit, int inNumSamples) { ZOUT0(0) = IN0(0) / IN0(1); }
+void div_1(BinaryOpUGen* unit, int inNumSamples) { OUT0(0) = IN0(0) / IN0(1); }
 
-void idiv_1(BinaryOpUGen* unit, int inNumSamples) { ZOUT0(0) = floor(IN0(0) / IN0(1)); }
+void idiv_1(BinaryOpUGen* unit, int inNumSamples) { OUT0(0) = floor(IN0(0) / IN0(1)); }
 
 void mod_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_mod(xa, xb);
+    OUT0(0) = sc_mod(xa, xb);
 }
 
 void max_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_max(xa, xb);
+    OUT0(0) = sc_max(xa, xb);
 }
 
 void min_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_min(xa, xb);
+    OUT0(0) = sc_min(xa, xb);
 }
 
 void and_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_andt(xa, xb);
+    OUT0(0) = sc_andt(xa, xb);
 }
 
 void or_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_ort(xa, xb);
+    OUT0(0) = sc_ort(xa, xb);
 }
 
 void xor_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_xort(xa, xb);
+    OUT0(0) = sc_xort(xa, xb);
 }
 
 void rightShift_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_rst(xa, xb);
+    OUT0(0) = sc_rst(xa, xb);
 }
 
 void leftShift_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_lst(xa, xb);
+    OUT0(0) = sc_lst(xa, xb);
 }
 
 void lcm_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_lcm(xa, xb);
+    OUT0(0) = sc_lcm(xa, xb);
 }
 
 void gcd_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_gcd(xa, xb);
+    OUT0(0) = sc_gcd(xa, xb);
 }
 
 void amclip_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_amclip(xa, xb);
+    OUT0(0) = sc_amclip(xa, xb);
 }
 
 void scaleneg_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa >= 0.f ? xa : xa * xb;
+    OUT0(0) = xa >= 0.f ? xa : xa * xb;
 }
 
 void pow_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa >= 0.f ? pow(xa, xb) : -pow(-xa, xb);
+    OUT0(0) = xa >= 0.f ? pow(xa, xb) : -pow(-xa, xb);
 }
 
 
 void ring1_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa * xb + xa;
+    OUT0(0) = xa * xb + xa;
 }
 
 void ring2_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa * xb + xa + xb;
+    OUT0(0) = xa * xb + xa + xb;
 }
 
 void ring3_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa * xa * xb;
+    OUT0(0) = xa * xa * xb;
 }
 
 void ring4_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa * xa * xb - xa * xb * xb;
+    OUT0(0) = xa * xa * xb - xa * xb * xb;
 }
 
 void thresh_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa < xb ? 0.f : xa;
+    OUT0(0) = xa < xb ? 0.f : xa;
 }
 
 void clip2_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa > xb ? xb : (xa < -xb ? -xb : xa);
+    OUT0(0) = xa > xb ? xb : (xa < -xb ? -xb : xa);
 }
 
 void excess_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa > xb ? xa - xb : (xa < -xb ? xa + xb : 0.f);
+    OUT0(0) = xa > xb ? xa - xb : (xa < -xb ? xa + xb : 0.f);
 }
 
 void lt_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa < xb ? 1.f : 0.f;
+    OUT0(0) = xa < xb ? 1.f : 0.f;
 }
 
 void le_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa <= xb ? 1.f : 0.f;
+    OUT0(0) = xa <= xb ? 1.f : 0.f;
 }
 
 void gt_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa > xb ? 1.f : 0.f;
+    OUT0(0) = xa > xb ? 1.f : 0.f;
 }
 
 void ge_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa >= xb ? 1.f : 0.f;
+    OUT0(0) = xa >= xb ? 1.f : 0.f;
 }
 
 void eq_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa == xb ? 1.f : 0.f;
+    OUT0(0) = xa == xb ? 1.f : 0.f;
 }
 
 void neq_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa != xb ? 1.f : 0.f;
+    OUT0(0) = xa != xb ? 1.f : 0.f;
 }
 
 
 void sumsqr_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa * xa + xb * xb;
+    OUT0(0) = xa * xa + xb * xb;
 }
 
 void difsqr_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = xa * xa - xb * xb;
+    OUT0(0) = xa * xa - xb * xb;
 }
 
 void sqrsum_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
     float sum = xa + xb;
-    ZOUT0(0) = sum * sum;
+    OUT0(0) = sum * sum;
 }
 
 void sqrdif_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
     float dif = xa - xb;
-    ZOUT0(0) = dif * dif;
+    OUT0(0) = dif * dif;
 }
 
 void absdif_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = fabs(xa - xb);
+    OUT0(0) = fabs(xa - xb);
 }
 
 void round_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_round(xa, xb);
+    OUT0(0) = sc_round(xa, xb);
 }
 
 void roundUp_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_roundUp(xa, xb);
+    OUT0(0) = sc_roundUp(xa, xb);
 }
 
 void trunc_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_trunc(xa, xb);
+    OUT0(0) = sc_trunc(xa, xb);
 }
 
 void fold2_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_fold(xa, -xb, xb);
+    OUT0(0) = sc_fold(xa, -xb, xb);
 }
 
 void wrap2_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_wrap(xa, -xb, xb);
+    OUT0(0) = sc_wrap(xa, -xb, xb);
 }
 
 void atan2_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = atan2(xa, xb);
+    OUT0(0) = atan2(xa, xb);
 }
 
 void hypot_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = hypot(xa, xb);
+    OUT0(0) = hypot(xa, xb);
 }
 
 void hypotx_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
-    ZOUT0(0) = sc_hypotx(xa, xb);
+    OUT0(0) = sc_hypotx(xa, xb);
 }
 
 void rrand_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
     RGen& rgen = *unit->mParent->mRGen;
-    ZOUT0(0) = xb > xa ? xa + rgen.frand() * (xb - xa) : (xb + rgen.frand() * (xa - xb));
+    OUT0(0) = xb > xa ? xa + rgen.frand() * (xb - xa) : (xb + rgen.frand() * (xa - xb));
 }
 
 void exprand_1(BinaryOpUGen* unit, int inNumSamples) {
     float xa = IN0(0);
     float xb = IN0(1);
     RGen& rgen = *unit->mParent->mRGen;
-    ZOUT0(0) = xb > xa ? rgen.exprandrng(xa, xb) : rgen.exprandrng(xb, xa);
+    OUT0(0) = xb > xa ? rgen.exprandrng(xa, xb) : rgen.exprandrng(xb, xa);
 }
 
 void zero_aa(BinaryOpUGen* unit, int inNumSamples) {

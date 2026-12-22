@@ -412,7 +412,7 @@ void DegreeToKey_next_1(DegreeToKey* unit, int inNumSamples) {
         unit->mPrevIndex = index;
         val = unit->mPrevKey = table[index];
     }
-    ZOUT0(0) = val;
+    OUT0(0) = val;
 }
 
 void DegreeToKey_next_k(DegreeToKey* unit, int inNumSamples) {
@@ -499,7 +499,7 @@ void Select_next_1(Select* unit, int inNumSamples) {
     int32 maxindex = unit->mNumInputs - 1;
     int32 index = (int32)IN0(0) + 1;
     index = sc_clip(index, 1, maxindex);
-    ZOUT0(0) = IN0(index);
+    OUT0(0) = IN0(index);
 }
 
 void Select_next_k(Select* unit, int inNumSamples) {
@@ -627,7 +627,7 @@ void Index_next_1(Index* unit, int inNumSamples) {
 
     int32 index = (int32)IN0(1);
     index = sc_clip(index, 0, maxindex);
-    ZOUT0(0) = table[index];
+    OUT0(0) = table[index];
 }
 
 void Index_next_k(Index* unit, int inNumSamples) {
@@ -687,7 +687,7 @@ void IndexL_next_1(IndexL* unit, int inNumSamples) {
 
     float a = table[index];
     float b = table[sc_clip(index + 1, 0, maxindex)];
-    ZOUT0(0) = lininterp(frac, a, b);
+    OUT0(0) = lininterp(frac, a, b);
 }
 
 void IndexL_next_k(IndexL* unit, int inNumSamples) {
@@ -751,7 +751,7 @@ void FoldIndex_next_1(FoldIndex* unit, int inNumSamples) {
 
     int32 index = (int32)IN0(1);
     index = sc_fold(index, 0, maxindex);
-    ZOUT0(0) = table[index];
+    OUT0(0) = table[index];
 }
 
 void FoldIndex_next_k(FoldIndex* unit, int inNumSamples) {
@@ -804,7 +804,7 @@ void WrapIndex_next_1(WrapIndex* unit, int inNumSamples) {
 
     int32 index = (int32)floor(IN0(1));
     index = sc_wrap(index, 0, maxindex);
-    ZOUT0(0) = table[index];
+    OUT0(0) = table[index];
 }
 
 void WrapIndex_next_k(WrapIndex* unit, int inNumSamples) {
@@ -868,7 +868,7 @@ void IndexInBetween_next_1(IndexInBetween* unit, int inNumSamples) {
     int32 maxindex = tableSize - 1;
 
     float in = IN0(1);
-    ZOUT0(0) = IndexInBetween_FindIndex(table, in, maxindex);
+    OUT0(0) = IndexInBetween_FindIndex(table, in, maxindex);
 }
 
 void IndexInBetween_next_k(IndexInBetween* unit, int inNumSamples) {
@@ -940,7 +940,7 @@ void DetectIndex_next_1(DetectIndex* unit, int inNumSamples) {
         unit->mPrev = index;
         unit->mPrevIn = in;
     }
-    ZOUT0(0) = (float)index;
+    OUT0(0) = (float)index;
 }
 
 void DetectIndex_next_k(DetectIndex* unit, int inNumSamples) {
@@ -1022,7 +1022,7 @@ void Shaper_next_1(Shaper* unit, int inNumSamples) {
     float fmaxindex = (float)(tableSize >> 1) - 0.001;
     float offset = tableSize * 0.25;
 
-    ZOUT0(0) = ShaperPerform(table0, table1, IN0(1), offset, fmaxindex);
+    OUT0(0) = ShaperPerform(table0, table1, IN0(1), offset, fmaxindex);
 }
 
 void Shaper_next_k(Shaper* unit, int inNumSamples) {
@@ -1075,7 +1075,7 @@ void FSinOsc_Ctor(FSinOsc* unit) {
     unit->m_y1 = y1 = sin(iphase - w);
     unit->m_y2 = y2 = sin(iphase - 2 * w);
 
-    ZOUT0(0) = b1 * y1 - y2;
+    OUT0(0) = b1 * y1 - y2;
 }
 
 void FSinOsc_next(FSinOsc* unit, int inNumSamples) {
@@ -1138,7 +1138,7 @@ void PSinGrain_Ctor(PSinGrain* unit) {
     unit->m_y1 = y1 = -sin(w) * amp;
     unit->m_y2 = y2 = -sin(w + w) * amp;
 
-    ZOUT0(0) = b1 * y1 - y2;
+    OUT0(0) = b1 * y1 - y2;
 }
 
 
@@ -2513,7 +2513,7 @@ void Pulse_Ctor(Pulse* unit) {
     unit->m_phase = 0;
     unit->m_phaseoff = 0;
     unit->m_y1 = 0.f;
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 void Pulse_next(Pulse* unit, int inNumSamples) {
@@ -2753,7 +2753,7 @@ void Klang_Ctor(Klang* unit) {
     int numcoefs = unit->m_numpartials * 3;
     unit->m_coefs = (float*)RTAlloc(unit->mWorld, numcoefs * sizeof(float));
     ClearUnitIfMemFailed(unit->m_coefs);
-    ZOUT0(0) = Klang_SetCoefs(unit);
+    OUT0(0) = Klang_SetCoefs(unit);
 }
 
 void Klang_Dtor(Klang* unit) { RTFree(unit->mWorld, unit->m_coefs); }

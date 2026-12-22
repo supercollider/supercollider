@@ -1062,7 +1062,7 @@ void KeyTrack_next(KeyTrack* unit, int wrongNumSamples) {
     float outval = unit->m_currentKey;
 
     // control rate output
-    ZOUT0(0) = outval;
+    OUT0(0) = outval;
 }
 
 

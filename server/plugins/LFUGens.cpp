@@ -1229,7 +1229,7 @@ struct K2A : SIMD_Unit {
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
 void A2K_next(A2K* unit, int inNumSamples) {
-    ZOUT0(0) = IN0(0); // return first sample in block
+    OUT0(0) = IN0(0); // return first sample in block
 }
 
 void A2K_Ctor(A2K* unit) {
@@ -1244,12 +1244,12 @@ void T2K_next(T2K* unit, int inNumSamples) {
     float* in = ZIN(0);
     int n = FULLBUFLENGTH;
     LOOP1(n, val = ZXP(in); if (val > out) out = val;);
-    ZOUT0(0) = out;
+    OUT0(0) = out;
 }
 
 void T2K_Ctor(T2K* unit) {
     SETCALC(T2K_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1436,7 +1436,7 @@ void Line_Ctor(Line* unit) {
         unit->mSlope = (end - start) / unit->mCounter;
     }
     unit->mEndLevel = end;
-    ZOUT0(0) = unit->mLevel;
+    OUT0(0) = unit->mLevel;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1534,12 +1534,12 @@ void XLine_Ctor(XLine* unit) {
     unit->mEndLevel = end;
 
     if (counter == 0) {
-        ZOUT0(0) = end;
+        OUT0(0) = end;
         unit->mLevel = end;
         unit->mCounter = 0;
         unit->mGrowth = 0;
     } else {
-        ZOUT0(0) = start;
+        OUT0(0) = start;
         unit->mCounter = counter;
         unit->mGrowth = pow(end / start, 1.0 / counter);
         unit->mLevel = start;

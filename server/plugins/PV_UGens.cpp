@@ -243,7 +243,7 @@ void PV_MagAbove_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_MagAbove_Ctor(PV_Unit* unit) {
     SETCALC(PV_MagAbove_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_MagBelow_next(PV_Unit* unit, int inNumSamples) {
@@ -266,7 +266,7 @@ void PV_MagBelow_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_MagBelow_Ctor(PV_Unit* unit) {
     SETCALC(PV_MagBelow_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_MagClip_next(PV_Unit* unit, int inNumSamples) {
@@ -289,7 +289,7 @@ void PV_MagClip_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_MagClip_Ctor(PV_Unit* unit) {
     SETCALC(PV_MagClip_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_LocalMax_next(PV_Unit* unit, int inNumSamples) {
@@ -327,7 +327,7 @@ void PV_LocalMax_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_LocalMax_Ctor(PV_Unit* unit) {
     SETCALC(PV_LocalMax_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_MagSmear_next(PV_MagSmear* unit, int inNumSamples) {
@@ -359,7 +359,7 @@ void PV_MagSmear_next(PV_MagSmear* unit, int inNumSamples) {
 
 void PV_MagSmear_Ctor(PV_MagSmear* unit) {
     SETCALC(PV_MagSmear_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
     unit->m_tempbuf = nullptr;
 }
 
@@ -412,7 +412,7 @@ void PV_BinShift_next(PV_BinShift* unit, int inNumSamples) {
 
 void PV_BinShift_Ctor(PV_BinShift* unit) {
     SETCALC(PV_BinShift_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
     unit->m_tempbuf = nullptr;
 }
 
@@ -450,7 +450,7 @@ void PV_MagShift_next(PV_MagShift* unit, int inNumSamples) {
 
 void PV_MagShift_Ctor(PV_MagShift* unit) {
     SETCALC(PV_MagShift_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
     unit->m_tempbuf = nullptr;
 }
 
@@ -483,7 +483,7 @@ void PV_MagNoise_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_MagNoise_Ctor(PV_Unit* unit) {
     SETCALC(PV_MagNoise_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_PhaseShift_next(PV_PhaseShift* unit, int inNumSamples) {
@@ -508,7 +508,7 @@ void PV_PhaseShift_next(PV_PhaseShift* unit, int inNumSamples) {
 
 void PV_PhaseShift_Ctor(PV_PhaseShift* unit) {
     SETCALC(PV_PhaseShift_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
     unit->m_phase_integral = 0;
 }
 
@@ -526,7 +526,7 @@ void PV_PhaseShift90_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_PhaseShift90_Ctor(PV_Unit* unit) {
     SETCALC(PV_PhaseShift90_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_PhaseShift270_next(PV_Unit* unit, int inNumSamples) {
@@ -543,7 +543,7 @@ void PV_PhaseShift270_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_PhaseShift270_Ctor(PV_Unit* unit) {
     SETCALC(PV_PhaseShift270_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_MagSquared_next(PV_Unit* unit, int inNumSamples) {
@@ -561,7 +561,7 @@ void PV_MagSquared_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_MagSquared_Ctor(PV_Unit* unit) {
     SETCALC(PV_MagSquared_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_BrickWall_next(PV_Unit* unit, int inNumSamples) {
@@ -591,7 +591,7 @@ void PV_BrickWall_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_BrickWall_Ctor(PV_Unit* unit) {
     SETCALC(PV_BrickWall_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_BinWipe_next(PV_Unit* unit, int inNumSamples) {
@@ -622,7 +622,7 @@ void PV_BinWipe_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_BinWipe_Ctor(PV_Unit* unit) {
     SETCALC(PV_BinWipe_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_MagMul_next(PV_Unit* unit, int inNumSamples) {
@@ -640,7 +640,7 @@ void PV_MagMul_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_MagMul_Ctor(PV_Unit* unit) {
     SETCALC(PV_MagMul_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_MagDiv_next(PV_Unit* unit, int inNumSamples) {
@@ -660,17 +660,17 @@ void PV_MagDiv_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_MagDiv_Ctor(PV_Unit* unit) {
     SETCALC(PV_MagDiv_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_Copy_next(PV_Unit* unit, int inNumSamples) {
     float fbufnum1 = IN0(0);
     float fbufnum2 = IN0(1);
     if (fbufnum1 < 0.f || fbufnum2 < 0.f) {
-        ZOUT0(0) = -1.f;
+        OUT0(0) = -1.f;
         return;
     }
-    ZOUT0(0) = fbufnum2;
+    OUT0(0) = fbufnum2;
     uint32 ibufnum1 = (int)fbufnum1;
     uint32 ibufnum2 = (int)fbufnum2;
     World* world = unit->mWorld;
@@ -710,7 +710,7 @@ void PV_Copy_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_Copy_Ctor(PV_Unit* unit) {
     SETCALC(PV_Copy_next);
-    ZOUT0(0) = IN0(1);
+    OUT0(0) = IN0(1);
 }
 
 void PV_CopyPhase_next(PV_Unit* unit, int inNumSamples) {
@@ -730,7 +730,7 @@ void PV_CopyPhase_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_CopyPhase_Ctor(PV_Unit* unit) {
     SETCALC(PV_CopyPhase_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_Mul_next(PV_Unit* unit, int inNumSamples) {
@@ -756,7 +756,7 @@ void PV_Mul_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_Mul_Ctor(PV_Unit* unit) {
     SETCALC(PV_Mul_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_Div_next(PV_Unit* unit, int inNumSamples) {
@@ -781,7 +781,7 @@ void PV_Div_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_Div_Ctor(PV_Unit* unit) {
     SETCALC(PV_Div_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_Add_next(PV_Unit* unit, int inNumSamples) {
@@ -800,7 +800,7 @@ void PV_Add_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_Add_Ctor(PV_Unit* unit) {
     SETCALC(PV_Add_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_Max_next(PV_Unit* unit, int inNumSamples) {
@@ -822,7 +822,7 @@ void PV_Max_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_Max_Ctor(PV_Unit* unit) {
     SETCALC(PV_Max_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_Min_next(PV_Unit* unit, int inNumSamples) {
@@ -844,7 +844,7 @@ void PV_Min_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_Min_Ctor(PV_Unit* unit) {
     SETCALC(PV_Min_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_RectComb_next(PV_Unit* unit, int inNumSamples) {
@@ -881,7 +881,7 @@ void PV_RectComb_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_RectComb_Ctor(PV_Unit* unit) {
     SETCALC(PV_RectComb_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_RectComb2_next(PV_Unit* unit, int inNumSamples) {
@@ -919,7 +919,7 @@ void PV_RectComb2_next(PV_Unit* unit, int inNumSamples) {
 
 void PV_RectComb2_Ctor(PV_Unit* unit) {
     SETCALC(PV_RectComb2_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 
@@ -979,7 +979,7 @@ void PV_RandComb_next(PV_RandComb* unit, int inNumSamples) {
 
 void PV_RandComb_Ctor(PV_RandComb* unit) {
     SETCALC(PV_RandComb_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
     unit->m_ordering = nullptr;
     unit->m_prevtrig = 0.f;
     unit->m_triggered = false;
@@ -1040,7 +1040,7 @@ void PV_RandWipe_next(PV_RandWipe* unit, int inNumSamples) {
 
 void PV_RandWipe_Ctor(PV_RandWipe* unit) {
     SETCALC(PV_RandWipe_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
     unit->m_ordering = nullptr;
     unit->m_prevtrig = 0.f;
     unit->m_triggered = false;
@@ -1091,7 +1091,7 @@ void PV_Diffuser_next(PV_Diffuser* unit, int inNumSamples) {
 
 void PV_Diffuser_Ctor(PV_Diffuser* unit) {
     SETCALC(PV_Diffuser_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
     unit->m_shift = nullptr;
     unit->m_prevtrig = 0.f;
     unit->m_triggered = false;
@@ -1138,7 +1138,7 @@ void PV_MagFreeze_next(PV_MagFreeze* unit, int inNumSamples) {
 
 void PV_MagFreeze_Ctor(PV_MagFreeze* unit) {
     SETCALC(PV_MagFreeze_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
     unit->m_mags = nullptr;
 }
 
@@ -1219,7 +1219,7 @@ void PV_BinScramble_next(PV_BinScramble* unit, int inNumSamples) {
 
 void PV_BinScramble_Ctor(PV_BinScramble* unit) {
     SETCALC(PV_BinScramble_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
     unit->m_to = nullptr;
     unit->m_prevtrig = 0.f;
     unit->m_triggered = false;
@@ -1234,7 +1234,7 @@ void PV_BinScramble_Dtor(PV_BinScramble* unit) {
 
 void PV_Conj_Ctor(PV_Unit* unit) {
     SETCALC(PV_Conj_next);
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 void PV_Conj_next(PV_Unit* unit, int inNumSamples) {

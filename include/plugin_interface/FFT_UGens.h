@@ -90,10 +90,10 @@ SC_INLINE void FFT_ClearUnitOutputs(Unit* unit, int wrongNumSamples) { OUT0(0) =
 #    define PV_GET_BUF                                                                                                 \
         float fbufnum = IN0(0);                                                                                        \
         if (fbufnum < 0.f) {                                                                                           \
-            ZOUT0(0) = -1.f;                                                                                           \
+            OUT0(0) = -1.f;                                                                                            \
             return;                                                                                                    \
         }                                                                                                              \
-        ZOUT0(0) = fbufnum;                                                                                            \
+        OUT0(0) = fbufnum;                                                                                             \
         uint32 ibufnum = (uint32)fbufnum;                                                                              \
         World* world = unit->mWorld;                                                                                   \
         SndBuf* buf;                                                                                                   \
@@ -117,10 +117,10 @@ SC_INLINE void FFT_ClearUnitOutputs(Unit* unit, int wrongNumSamples) { OUT0(0) =
         float fbufnum1 = IN0(0);                                                                                       \
         float fbufnum2 = IN0(1);                                                                                       \
         if (fbufnum1 < 0.f || fbufnum2 < 0.f) {                                                                        \
-            ZOUT0(0) = -1.f;                                                                                           \
+            OUT0(0) = -1.f;                                                                                            \
             return;                                                                                                    \
         }                                                                                                              \
-        ZOUT0(0) = fbufnum1;                                                                                           \
+        OUT0(0) = fbufnum1;                                                                                            \
         uint32 ibufnum1 = (int)fbufnum1;                                                                               \
         uint32 ibufnum2 = (int)fbufnum2;                                                                               \
         World* world = unit->mWorld;                                                                                   \

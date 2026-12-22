@@ -317,12 +317,12 @@ void BeatTrack2_Ctor(BeatTrack2* unit) {
     unit->mCalcFunc = (UnitCalcFunc)&BeatTrack2_next;
 
     // initialize outputs
-    ZOUT0(0) = 0.0;
-    ZOUT0(1) = 0.0;
-    ZOUT0(2) = 0.0;
-    ZOUT0(3) = unit->m_outputtempo;
-    ZOUT0(4) = unit->m_outputphase;
-    ZOUT0(5) = unit->m_outputgroove;
+    OUT0(0) = 0.0;
+    OUT0(1) = 0.0;
+    OUT0(2) = 0.0;
+    OUT0(3) = unit->m_outputtempo;
+    OUT0(4) = unit->m_outputphase;
+    OUT0(5) = unit->m_outputgroove;
 }
 
 
@@ -669,41 +669,41 @@ void BeatTrack2_next(BeatTrack2* unit, int wrongNumSamples) {
 
     // 0 is beat, 1 is quaver, 2 is semiquaver, 3 is actual current tempo in bps
     // so no audio accuracy with beats, just asap, may as well be control rate
-    ZOUT0(0) = 0.0;
-    ZOUT0(1) = 0.0;
-    ZOUT0(2) = 0.0;
-    ZOUT0(3) = unit->m_outputtempo; //*0.016666667;
-    ZOUT0(4) = unit->m_outputphase;
-    ZOUT0(5) = unit->m_outputgroove;
+    OUT0(0) = 0.0;
+    OUT0(1) = 0.0;
+    OUT0(2) = 0.0;
+    OUT0(3) = unit->m_outputtempo; //*0.016666667;
+    OUT0(4) = unit->m_outputphase;
+    OUT0(5) = unit->m_outputgroove;
 
     // output beat
     if (unit->m_outputphase >= 1.f) {
         // printf("beat \n");
 
         unit->m_outputphase -= 1.f;
-        ZOUT0(0) = 1.0;
-        ZOUT0(1) = 1.0;
-        ZOUT0(2) = 1.0;
+        OUT0(0) = 1.0;
+        OUT0(1) = 1.0;
+        OUT0(2) = 1.0;
         unit->halftrig = 0;
         unit->q1trig = 0;
         unit->q2trig = 0;
     }
 
     if (unit->m_outputphase >= 0.5 && unit->halftrig == 0) {
-        ZOUT0(1) = 1.0;
-        ZOUT0(2) = 1.0;
+        OUT0(1) = 1.0;
+        OUT0(2) = 1.0;
         unit->halftrig = 1;
     }
 
     float groove = unit->m_outputgroove * 0.07;
 
     if (unit->m_outputphase >= (0.25 + groove) && unit->q1trig == 0) {
-        ZOUT0(2) = 1.0;
+        OUT0(2) = 1.0;
         unit->q1trig = 1;
     }
 
     if (unit->m_outputphase >= (0.75 + groove) && unit->q2trig == 0) {
-        ZOUT0(2) = 1.0;
+        OUT0(2) = 1.0;
         unit->q2trig = 1;
     }
 }

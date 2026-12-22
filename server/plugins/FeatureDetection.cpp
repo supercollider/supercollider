@@ -239,7 +239,7 @@ void PV_JensenAndersen_next(PV_JensenAndersen* unit, int inNumSamples) {
             q[i] = p->bin[i].mag;
     }
 
-    Fill(inNumSamples, &ZOUT0(0), outval);
+    Fill(inNumSamples, &OUT0(0), outval);
 }
 
 
@@ -339,7 +339,7 @@ void PV_HainsworthFoote_next(PV_HainsworthFoote* unit, int inNumSamples) {
             q[i] = p->bin[i].mag;
     }
 
-    Fill(inNumSamples, &ZOUT0(0), outval);
+    Fill(inNumSamples, &OUT0(0), outval);
 }
 
 

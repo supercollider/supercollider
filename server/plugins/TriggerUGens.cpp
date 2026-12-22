@@ -1386,7 +1386,7 @@ void ZeroCrossing_Ctor(ZeroCrossing* unit) {
 
     unit->m_prevfrac = 0.f;
     unit->m_previn = IN0(0);
-    ZOUT0(0) = unit->mLevel = 0.f;
+    OUT0(0) = unit->mLevel = 0.f;
     unit->mCounter = 0;
 }
 
@@ -1908,7 +1908,7 @@ void RunningMin_Ctor(RunningMin* unit) {
         SETCALC(RunningMin_next_ak);
     }
     unit->m_prevtrig = 0.f;
-    ZOUT0(0) = unit->mLevel = IN0(0);
+    OUT0(0) = unit->mLevel = IN0(0);
 }
 
 void RunningMin_next_ak(RunningMin* unit, int inNumSamples) {
@@ -1957,7 +1957,7 @@ void RunningMax_Ctor(RunningMax* unit) {
         SETCALC(RunningMax_next_ak);
     }
     unit->m_prevtrig = 0.f;
-    ZOUT0(0) = unit->mLevel = IN0(0);
+    OUT0(0) = unit->mLevel = IN0(0);
 }
 
 void RunningMax_next_ak(RunningMax* unit, int inNumSamples) {
@@ -2363,7 +2363,7 @@ void Pause_Ctor(Pause* unit) {
 
     unit->m_state = 1;
 
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 
@@ -2378,7 +2378,7 @@ void Pause_next(Pause* unit, int inNumSamples) {
             NodeRun(node, state);
         }
     }
-    ZOUT0(0) = in;
+    OUT0(0) = in;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -2388,7 +2388,7 @@ void Free_Ctor(Free* unit) {
 
     unit->m_prevtrig = 0.f;
 
-    ZOUT0(0) = IN0(0);
+    OUT0(0) = IN0(0);
 }
 
 
@@ -2402,7 +2402,7 @@ void Free_next(Free* unit, int inNumSamples) {
         }
     }
     unit->m_prevtrig = trig;
-    ZOUT0(0) = trig;
+    OUT0(0) = trig;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////

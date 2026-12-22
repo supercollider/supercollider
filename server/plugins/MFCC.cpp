@@ -3337,7 +3337,7 @@ void MFCC_Ctor(MFCC* unit) {
     Clear(unit->m_numbands, unit->m_bands);
     Clear(unit->m_numcoefficients, unit->m_mfcc);
     for (int j = 0; j < unit->m_numcoefficients; ++j)
-        ZOUT0(j) = 0.f;
+        OUT0(j) = 0.f;
 
     unit->mCalcFunc = (UnitCalcFunc)&MFCC_next;
 }
@@ -3366,10 +3366,10 @@ void MFCC_next(MFCC* unit, int wrongNumSamples) {
 
     // number of outputs depends on numcoefficients
     // control rate output
-    // ZOUT0(0)=unit->m_sones;
+    // OUT0(0)=unit->m_sones;
 
     for (int k = 0; k < unit->m_numcoefficients; ++k)
-        ZOUT0(k) = unit->m_mfcc[k];
+        OUT0(k) = unit->m_mfcc[k];
 }
 
 

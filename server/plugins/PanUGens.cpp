@@ -865,10 +865,10 @@ void Pan4_Ctor(Pan4* unit) {
     unit->m_RB_amp = rightamp * backamp;
 
     float z = IN0(0);
-    ZOUT0(0) = z * unit->m_LF_amp;
-    ZOUT0(1) = z * unit->m_RF_amp;
-    ZOUT0(2) = z * unit->m_LB_amp;
-    ZOUT0(3) = z * unit->m_RB_amp;
+    OUT0(0) = z * unit->m_LF_amp;
+    OUT0(1) = z * unit->m_RF_amp;
+    OUT0(2) = z * unit->m_LB_amp;
+    OUT0(3) = z * unit->m_RB_amp;
 }
 
 void Pan4_next(Pan4* unit, int inNumSamples) {
@@ -1273,7 +1273,7 @@ void PanAz_Ctor(PanAz* unit) {
     } else {
         int numOutputs = unit->mNumOutputs;
         for (int i = 0; i < numOutputs; ++i)
-            ZOUT0(i) = 0.f;
+            OUT0(i) = 0.f;
 
         unit->m_chanamp = (float*)RTAlloc(unit->mWorld, numOutputs * sizeof(float));
         ClearUnitIfMemFailed(unit->m_chanamp);

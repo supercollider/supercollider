@@ -429,32 +429,32 @@ void DelTapRd_next4_k(DelTapRd* unit, int inNumSamples);
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
-void SampleRate_Ctor(Unit* unit) { ZOUT0(0) = FULLRATE; }
+void SampleRate_Ctor(Unit* unit) { OUT0(0) = FULLRATE; }
 
-void ControlRate_Ctor(Unit* unit) { ZOUT0(0) = BUFRATE; }
+void ControlRate_Ctor(Unit* unit) { OUT0(0) = BUFRATE; }
 
-void SampleDur_Ctor(Unit* unit) { ZOUT0(0) = FULLSAMPLEDUR; }
+void SampleDur_Ctor(Unit* unit) { OUT0(0) = FULLSAMPLEDUR; }
 
-void ControlDur_Ctor(Unit* unit) { ZOUT0(0) = BUFDUR; }
+void ControlDur_Ctor(Unit* unit) { OUT0(0) = BUFDUR; }
 
-void RadiansPerSample_Ctor(Unit* unit) { ZOUT0(0) = unit->mWorld->mFullRate.mRadiansPerSample; }
+void RadiansPerSample_Ctor(Unit* unit) { OUT0(0) = unit->mWorld->mFullRate.mRadiansPerSample; }
 
-void BlockSize_Ctor(Unit* unit) { ZOUT0(0) = FULLBUFLENGTH; }
+void BlockSize_Ctor(Unit* unit) { OUT0(0) = FULLBUFLENGTH; }
 
-void SubsampleOffset_Ctor(Unit* unit) { ZOUT0(0) = unit->mParent->mSubsampleOffset; }
+void SubsampleOffset_Ctor(Unit* unit) { OUT0(0) = unit->mParent->mSubsampleOffset; }
 
 
-void NumInputBuses_Ctor(Unit* unit) { ZOUT0(0) = unit->mWorld->mNumInputs; }
+void NumInputBuses_Ctor(Unit* unit) { OUT0(0) = unit->mWorld->mNumInputs; }
 
-void NumOutputBuses_Ctor(Unit* unit) { ZOUT0(0) = unit->mWorld->mNumOutputs; }
+void NumOutputBuses_Ctor(Unit* unit) { OUT0(0) = unit->mWorld->mNumOutputs; }
 
-void NumAudioBuses_Ctor(Unit* unit) { ZOUT0(0) = unit->mWorld->mNumAudioBusChannels; }
+void NumAudioBuses_Ctor(Unit* unit) { OUT0(0) = unit->mWorld->mNumAudioBusChannels; }
 
-void NumControlBuses_Ctor(Unit* unit) { ZOUT0(0) = unit->mWorld->mNumControlBusChannels; }
+void NumControlBuses_Ctor(Unit* unit) { OUT0(0) = unit->mWorld->mNumControlBusChannels; }
 
-void NumBuffers_Ctor(Unit* unit) { ZOUT0(0) = unit->mWorld->mNumSndBufs; }
+void NumBuffers_Ctor(Unit* unit) { OUT0(0) = unit->mWorld->mNumSndBufs; }
 
-void NodeID_Ctor(Unit* unit) { ZOUT0(0) = (float)unit->mParent->mNode.mID; }
+void NodeID_Ctor(Unit* unit) { OUT0(0) = (float)unit->mParent->mNode.mID; }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -462,10 +462,10 @@ void NumRunningSynths_Ctor(Unit* unit) {
     if (INRATE(0) != calc_ScalarRate) {
         SETCALC(NumRunningSynths_next);
     }
-    ZOUT0(0) = unit->mWorld->mNumGraphs;
+    OUT0(0) = unit->mWorld->mNumGraphs;
 }
 
-void NumRunningSynths_next(Unit* unit, int inNumSamples) { ZOUT0(0) = unit->mWorld->mNumGraphs; }
+void NumRunningSynths_next(Unit* unit, int inNumSamples) { OUT0(0) = unit->mWorld->mNumGraphs; }
 
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -492,7 +492,7 @@ void NumRunningSynths_next(Unit* unit, int inNumSamples) { ZOUT0(0) = unit->mWor
 
 void BufSampleRate_next(BufInfoUnit* unit, int inNumSamples) {
     SIMPLE_GET_BUF_SHARED
-    ZOUT0(0) = buf->samplerate;
+    OUT0(0) = buf->samplerate;
 }
 
 void BufSampleRate_Ctor(BufInfoUnit* unit) {
@@ -500,13 +500,13 @@ void BufSampleRate_Ctor(BufInfoUnit* unit) {
     CTOR_GET_BUF
     unit->m_fbufnum = fbufnum;
     unit->m_buf = buf;
-    ZOUT0(0) = buf->samplerate;
+    OUT0(0) = buf->samplerate;
 }
 
 
 void BufFrames_next(BufInfoUnit* unit, int inNumSamples) {
     SIMPLE_GET_BUF_SHARED
-    ZOUT0(0) = buf->frames;
+    OUT0(0) = buf->frames;
 }
 
 void BufFrames_Ctor(BufInfoUnit* unit) {
@@ -514,13 +514,13 @@ void BufFrames_Ctor(BufInfoUnit* unit) {
     CTOR_GET_BUF
     unit->m_fbufnum = fbufnum;
     unit->m_buf = buf;
-    ZOUT0(0) = buf->frames;
+    OUT0(0) = buf->frames;
 }
 
 
 void BufDur_next(BufInfoUnit* unit, int inNumSamples) {
     SIMPLE_GET_BUF_SHARED
-    ZOUT0(0) = buf->frames * buf->sampledur;
+    OUT0(0) = buf->frames * buf->sampledur;
 }
 
 void BufDur_Ctor(BufInfoUnit* unit) {
@@ -528,13 +528,13 @@ void BufDur_Ctor(BufInfoUnit* unit) {
     CTOR_GET_BUF
     unit->m_fbufnum = fbufnum;
     unit->m_buf = buf;
-    ZOUT0(0) = buf->frames * buf->sampledur;
+    OUT0(0) = buf->frames * buf->sampledur;
 }
 
 
 void BufChannels_next(BufInfoUnit* unit, int inNumSamples) {
     SIMPLE_GET_BUF_SHARED
-    ZOUT0(0) = buf->channels;
+    OUT0(0) = buf->channels;
 }
 
 void BufChannels_Ctor(BufInfoUnit* unit) {
@@ -542,13 +542,13 @@ void BufChannels_Ctor(BufInfoUnit* unit) {
     CTOR_GET_BUF
     unit->m_fbufnum = fbufnum;
     unit->m_buf = buf;
-    ZOUT0(0) = buf->channels;
+    OUT0(0) = buf->channels;
 }
 
 
 void BufSamples_next(BufInfoUnit* unit, int inNumSamples) {
     SIMPLE_GET_BUF_SHARED
-    ZOUT0(0) = buf->samples;
+    OUT0(0) = buf->samples;
 }
 
 void BufSamples_Ctor(BufInfoUnit* unit) {
@@ -556,13 +556,13 @@ void BufSamples_Ctor(BufInfoUnit* unit) {
     CTOR_GET_BUF
     unit->m_fbufnum = fbufnum;
     unit->m_buf = buf;
-    ZOUT0(0) = buf->samples;
+    OUT0(0) = buf->samples;
 }
 
 
 void BufRateScale_next(BufInfoUnit* unit, int inNumSamples) {
     SIMPLE_GET_BUF_SHARED
-    ZOUT0(0) = buf->samplerate * FULLSAMPLEDUR;
+    OUT0(0) = buf->samplerate * FULLSAMPLEDUR;
 }
 
 void BufRateScale_Ctor(BufInfoUnit* unit) {
@@ -570,7 +570,7 @@ void BufRateScale_Ctor(BufInfoUnit* unit) {
     CTOR_GET_BUF
     unit->m_fbufnum = fbufnum;
     unit->m_buf = buf;
-    ZOUT0(0) = buf->samplerate * FULLSAMPLEDUR;
+    OUT0(0) = buf->samplerate * FULLSAMPLEDUR;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1719,8 +1719,8 @@ void Pitch_Ctor(Pitch* unit) {
 
     unit->m_getClarity = IN0(kPitchGetClarity) > 0.f;
 
-    ZOUT0(0) = 0.f;
-    ZOUT0(1) = 0.f;
+    OUT0(0) = 0.f;
+    OUT0(1) = 0.f;
 }
 
 void Pitch_Dtor(Pitch* unit) { RTFree(unit->mWorld, unit->m_buffer); }
@@ -1915,8 +1915,8 @@ void Pitch_next_a(Pitch* unit, int inNumSamples) {
         }
     } while (readp < ksamps);
 
-    ZOUT0(0) = freq;
-    ZOUT0(1) = hasfreq;
+    OUT0(0) = freq;
+    OUT0(1) = hasfreq;
     unit->m_readp = readp - ksamps;
     unit->m_index = index;
     unit->m_freq = freq;
@@ -2121,8 +2121,8 @@ void Pitch_next_k(Pitch* unit, int inNumSamples) {
     }
     // while (readp < ksamps);
 
-    ZOUT0(0) = freq;
-    ZOUT0(1) = hasfreq;
+    OUT0(0) = freq;
+    OUT0(1) = hasfreq;
     // 	unit->m_readp = readp - ksamps;
     unit->m_readp = readp;
     unit->m_index = index;
@@ -2774,7 +2774,7 @@ void BufDelayN_Ctor(BufDelayN* unit) {
     else
         SETCALC(BufDelayN_next_z);
     BufDelayUnit_Reset(unit);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 void BufDelayN_next(BufDelayN* unit, int inNumSamples) {
@@ -2849,7 +2849,7 @@ void BufDelayL_Ctor(BufDelayL* unit) {
         SETCALC(BufDelayL_next_a_z);
     else
         SETCALC(BufDelayL_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 
@@ -2877,7 +2877,7 @@ void BufDelayC_Ctor(BufDelayC* unit) {
         SETCALC(BufDelayC_next_a_z);
     else
         SETCALC(BufDelayC_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 template <bool checked> inline void BufDelayC_perform(BufDelayC* unit, int inNumSamples) {
@@ -2976,7 +2976,7 @@ void BufCombN_Ctor(BufCombN* unit) {
         SETCALC(BufCombN_next_a_z);
     else
         SETCALC(BufCombN_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 void BufCombN_next(BufCombN* unit, int inNumSamples) {
@@ -3152,7 +3152,7 @@ void BufCombL_Ctor(BufCombL* unit) {
         SETCALC(BufCombL_next_a_z);
     else
         SETCALC(BufCombL_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 template <bool checked> inline void BufCombL_perform(BufCombL* unit, int inNumSamples) {
@@ -3180,7 +3180,7 @@ void BufCombC_Ctor(BufCombC* unit) {
         SETCALC(BufCombC_next_a_z);
     else
         SETCALC(BufCombC_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 
@@ -3210,7 +3210,7 @@ void BufAllpassN_Ctor(BufAllpassN* unit) {
         SETCALC(BufAllpassN_next_a_z);
     else
         SETCALC(BufAllpassN_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 void BufAllpassN_next(BufAllpassN* unit, int inNumSamples) {
@@ -3392,7 +3392,7 @@ void BufAllpassL_Ctor(BufAllpassL* unit) {
         SETCALC(BufAllpassL_next_a_z);
     else
         SETCALC(BufAllpassL_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 template <bool checked> inline void BufAllpassL_perform(BufAllpassL* unit, int inNumSamples) {
@@ -3421,7 +3421,7 @@ void BufAllpassC_Ctor(BufAllpassC* unit) {
         SETCALC(BufAllpassC_next_a_z);
     else
         SETCALC(BufAllpassC_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 template <bool checked> inline void BufAllpassC_perform(BufAllpassC* unit, int inNumSamples) {
@@ -3588,7 +3588,7 @@ static bool DelayUnit_init_0(DelayUnit* unit) {
         else
             SETCALC(Delay_next_0);
 
-        ZOUT0(0) = IN0(0);
+        OUT0(0) = IN0(0);
         return true;
     } else
         return false;
@@ -3621,7 +3621,7 @@ void DelayN_Ctor(DelayN* unit) {
         SETCALC(DelayN_next_a_z);
     else
         SETCALC(DelayN_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 void DelayN_next(DelayN* unit, int inNumSamples) {
@@ -3703,7 +3703,7 @@ void DelayL_Ctor(DelayL* unit) {
         SETCALC(DelayL_next_a_z);
     else
         SETCALC(DelayL_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 template <bool checked> inline void DelayL_perform(DelayL* unit, int inNumSamples) {
@@ -3737,7 +3737,7 @@ void DelayC_Ctor(DelayC* unit) {
         SETCALC(DelayC_next_a_z);
     else
         SETCALC(DelayC_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 template <bool checked> inline void DelayC_perform(DelayC* unit, int inNumSamples) {
@@ -3838,7 +3838,7 @@ void CombN_Ctor(CombN* unit) {
         SETCALC(CombN_next_a_z);
     else
         SETCALC(CombN_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 void CombN_next(CombN* unit, int inNumSamples) {
@@ -4018,7 +4018,7 @@ void CombL_Ctor(CombL* unit) {
         SETCALC(CombL_next_a_z);
     else
         SETCALC(CombL_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 template <bool checked> inline void CombL_perform(CombL* unit, int inNumSamples) {
@@ -4047,7 +4047,7 @@ void CombC_Ctor(CombC* unit) {
         SETCALC(CombC_next_a_z);
     else
         SETCALC(CombC_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 template <bool checked> inline void CombC_perform(CombC* unit, int inNumSamples) {
@@ -4078,7 +4078,7 @@ void AllpassN_Ctor(AllpassN* unit) {
         SETCALC(AllpassN_next_a_z);
     else
         SETCALC(AllpassN_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 void AllpassN_next(AllpassN* unit, int inNumSamples) {
@@ -4262,7 +4262,7 @@ void AllpassL_Ctor(AllpassL* unit) {
         SETCALC(AllpassL_next_a_z);
     else
         SETCALC(AllpassL_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 template <bool checked> inline void AllpassL_perform(AllpassL* unit, int inNumSamples) {
@@ -4292,7 +4292,7 @@ void AllpassC_Ctor(AllpassC* unit) {
         SETCALC(AllpassC_next_a_z);
     else
         SETCALC(AllpassC_next_z);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 template <bool checked> inline void AllpassC_perform(AllpassC* unit, int inNumSamples) {
@@ -5007,7 +5007,7 @@ void PitchShift_Ctor(PitchShift* unit) {
     SETCALC(PitchShift_next_z);
 
     *dlybuf = IN0(0);
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 
     unit->dlybuf = dlybuf;
     unit->idelaylen = delaybufsize;
@@ -5262,7 +5262,7 @@ void GrainTap_Ctor(GrainTap* unit) {
 
     SETCALC(GrainTap_next);
 
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 
     unit->bufsize = bufSamples;
     unit->fdelaylen = fdelaylen;
