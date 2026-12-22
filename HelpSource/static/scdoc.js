@@ -269,6 +269,16 @@ const themeNames = [
 ];
 
 function buildThemeSwitcher() {
+    // if ide theme is set, and it matches a stock theme, we lock to this theme and
+    // do not let the user switch it
+    if(themeNames.includes(window.scIdeDocsTheme)) {
+        create_menubar_item("Theme \u25bc", "#", function(a, li) {
+            a.attr("title", "Theme is managed by IDE");
+            a.attr("aria-disabled", "true");
+            a.on("click", (e) => e.preventDefault());
+        });
+        return;
+    }
     create_menubar_item("Theme \u25bc", "#", function (a, li) {
         const themesMenu = $("<div>", { class: "submenu" }).hide()
             .appendTo(li);
@@ -325,7 +335,8 @@ function setTheme(themeName) {
 
 function applyTheme(theme=null) {
     // scIdeDocsTheme may be set from the IDE to sync doc and ide theme
-    let themeName = theme ?? window.scIdeDocsTheme ?? localStorage.getItem(scDocsThemeStorageKey) ?? "default";
+    const ideTheme = themeNames.includes(window.scIdeDocsTheme) ? window.scIdeDocsTheme : null;
+    let themeName = theme ?? ideTheme ?? localStorage.getItem(scDocsThemeStorageKey) ?? "default";
 
     if(!themeNames.includes(themeName)) {
         console.warn(`Unknown theme ${themeName}, falling back to default`);

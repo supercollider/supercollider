@@ -291,7 +291,8 @@ void HelpBrowser::clearDocThemeSync() {
 #    endif
         scripts.remove(script);
 
-    mWebView->page()->runJavaScript("delete window.scIdeDocsTheme;");
+    mWebView->page()->runJavaScript("delete window.scIdeDocsTheme;"
+                                    "if(typeof applyTheme === 'function') applyTheme();");
 }
 
 void HelpBrowser::goHome() {
