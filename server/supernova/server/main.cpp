@@ -57,11 +57,6 @@
 #endif
 
 #include "SC_Filesystem.hpp"
-#ifdef _WIN32
-const char pathSeparator[] = ";";
-#else
-const char pathSeparator[] = ":";
-#endif
 
 using DirName = SC_Filesystem::DirName;
 
@@ -226,7 +221,7 @@ void load_synthdefs(nova_server& server, ServerProgramOptions const& args) {
         const char* env_synthdef_path = getenv("SC_SYNTHDEF_PATH");
         std::vector<fs::path> directories;
         if (env_synthdef_path) {
-            boost::split(directories, env_synthdef_path, boost::is_any_of(pathSeparator));
+            boost::split(directories, env_synthdef_path, boost::is_any_of(kPathListSeparator));
         } else {
             auto synthdef_path = SC_Filesystem::instance().getDirectory(DirName::UserAppSupport);
             directories.push_back(synthdef_path / "synthdefs");

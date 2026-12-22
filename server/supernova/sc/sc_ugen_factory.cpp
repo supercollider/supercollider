@@ -24,11 +24,6 @@
 #endif // STATIC_PLUGINS
 
 #include "SC_Filesystem.hpp"
-#ifdef _WIN32
-const char pathSeparator[] = ";";
-#else
-const char pathSeparator[] = ":";
-#endif
 
 using DirName = SC_Filesystem::DirName;
 
@@ -248,7 +243,7 @@ void sc_ugen_factory::load_plugins(ServerProgramOptions const& args) {
 
     if (args.mUGensPluginPath != nullptr) {
         std::vector<std::string> directories;
-        boost::split(directories, args.mUGensPluginPath, boost::is_any_of(pathSeparator));
+        boost::split(directories, args.mUGensPluginPath, boost::is_any_of(kPathListSeparator));
         for (auto const& path : directories) {
             load_plugin_folder(path);
         }
@@ -262,7 +257,7 @@ void sc_ugen_factory::load_plugins(ServerProgramOptions const& args) {
         const char* env_plugin_path = getenv("SC_PLUGIN_PATH");
         if (env_plugin_path) {
             std::vector<std::string> directories;
-            boost::split(directories, env_plugin_path, boost::is_any_of(pathSeparator));
+            boost::split(directories, env_plugin_path, boost::is_any_of(kPathListSeparator));
             for (auto const& path : directories) {
                 load_plugin_folder(path);
             }
