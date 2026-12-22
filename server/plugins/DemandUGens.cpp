@@ -458,14 +458,14 @@ void Duty_next_da(Duty* unit, int inNumSamples) {
         if (count <= 0.f) {
             count = DEMANDINPUT_A(duty_dur, i + 1) * sr + count;
             if (sc_isnan(count)) {
-                int doneAction = (int)ZIN0(duty_doneAction);
+                int doneAction = (int)IN0(duty_doneAction);
                 DoneAction(doneAction, unit);
             }
             float x = DEMANDINPUT_A(duty_level, i + 1);
             // printf("in  %d\n", count);
             if (sc_isnan(x)) {
                 x = prevout;
-                int doneAction = (int)ZIN0(duty_doneAction);
+                int doneAction = (int)IN0(duty_doneAction);
                 DoneAction(doneAction, unit);
             } else {
                 prevout = x;
@@ -485,7 +485,7 @@ void Duty_next_da(Duty* unit, int inNumSamples) {
 }
 
 void Duty_next_dk(Duty* unit, int inNumSamples) {
-    float zreset = ZIN0(duty_reset);
+    float zreset = IN0(duty_reset);
 
     float* out = OUT(0);
     float prevout = unit->m_prevout;
@@ -502,14 +502,14 @@ void Duty_next_dk(Duty* unit, int inNumSamples) {
         if (count <= 0.f) {
             count = DEMANDINPUT_A(duty_dur, i + 1) * sr + count;
             if (sc_isnan(count)) {
-                int doneAction = (int)ZIN0(duty_doneAction);
+                int doneAction = (int)IN0(duty_doneAction);
                 DoneAction(doneAction, unit);
             }
 
             float x = DEMANDINPUT_A(duty_level, i + 1);
             if (sc_isnan(x)) {
                 x = prevout;
-                int doneAction = (int)ZIN0(duty_doneAction);
+                int doneAction = (int)IN0(duty_doneAction);
                 DoneAction(doneAction, unit);
             } else {
                 prevout = x;
@@ -549,14 +549,14 @@ void Duty_next_dd(Duty* unit, int inNumSamples) {
         if (count <= 0.f) {
             count = DEMANDINPUT_A(duty_dur, i + 1) * sr + count;
             if (sc_isnan(count)) {
-                int doneAction = (int)ZIN0(duty_doneAction);
+                int doneAction = (int)IN0(duty_doneAction);
                 DoneAction(doneAction, unit);
             }
             float x = DEMANDINPUT_A(duty_level, i + 1);
             // printf("in  %d %g\n", k, x);
             if (sc_isnan(x)) {
                 x = prevout;
-                int doneAction = (int)ZIN0(duty_doneAction);
+                int doneAction = (int)IN0(duty_doneAction);
                 DoneAction(doneAction, unit);
             } else {
                 prevout = x;
@@ -626,7 +626,7 @@ enum {
 
 
 void DemandEnvGen_next_k(DemandEnvGen* unit, int inNumSamples) {
-    float zreset = ZIN0(d_env_reset);
+    float zreset = IN0(d_env_reset);
 
     float* out = ZOUT(0);
     double level = unit->m_level;
@@ -664,7 +664,7 @@ void DemandEnvGen_next_k(DemandEnvGen* unit, int inNumSamples) {
                 running = false;
                 release = false;
                 // printf("release: %f %f \n", phase, level);
-                int doneAction = (int)ZIN0(d_env_doneAction);
+                int doneAction = (int)IN0(d_env_doneAction);
                 DoneAction(doneAction, unit);
 
             } else {
@@ -677,7 +677,7 @@ void DemandEnvGen_next_k(DemandEnvGen* unit, int inNumSamples) {
                     running = false;
                     phase = numeric_limits<float>::max();
                 } else {
-                    phase = dur * ZIN0(d_env_timeScale) * SAMPLERATE + phase;
+                    phase = dur * IN0(d_env_timeScale) * SAMPLERATE + phase;
                 }
 
 
@@ -715,7 +715,7 @@ void DemandEnvGen_next_k(DemandEnvGen* unit, int inNumSamples) {
                     phase = 0.f;
                     shape = 0;
                 } else {
-                    endLevel = endLevel * ZIN0(d_env_levelScale) + ZIN0(d_env_levelBias);
+                    endLevel = endLevel * IN0(d_env_levelScale) + IN0(d_env_levelBias);
                     unit->m_endLevel = endLevel;
                 }
 
@@ -852,7 +852,7 @@ void DemandEnvGen_next_k(DemandEnvGen* unit, int inNumSamples) {
 
         ZXP(out) = level;
     }
-    float zgate = ZIN0(d_env_gate);
+    float zgate = IN0(d_env_gate);
     if (zgate >= 1.f) {
         unit->m_running = true;
     } else if (zgate > 0.f) {
@@ -917,7 +917,7 @@ void DemandEnvGen_next_a(DemandEnvGen* unit, int inNumSamples) {
                 running = false;
                 release = false;
                 // printf("release: %f %f \n", phase, level);
-                int doneAction = (int)ZIN0(d_env_doneAction);
+                int doneAction = (int)IN0(d_env_doneAction);
                 DoneAction(doneAction, unit);
 
             } else {
@@ -930,7 +930,7 @@ void DemandEnvGen_next_a(DemandEnvGen* unit, int inNumSamples) {
                     running = false;
                     phase = numeric_limits<float>::max();
                 } else {
-                    phase = dur * ZIN0(d_env_timeScale) * SAMPLERATE + phase;
+                    phase = dur * IN0(d_env_timeScale) * SAMPLERATE + phase;
                 }
 
                 // new shape
@@ -967,7 +967,7 @@ void DemandEnvGen_next_a(DemandEnvGen* unit, int inNumSamples) {
                     phase = 0.f;
                     shape = 0;
                 } else {
-                    endLevel = endLevel * ZIN0(d_env_levelScale) + ZIN0(d_env_levelBias);
+                    endLevel = endLevel * IN0(d_env_levelScale) + IN0(d_env_levelBias);
                     unit->m_endLevel = endLevel;
                 }
 
@@ -1134,7 +1134,7 @@ void DemandEnvGen_Ctor(DemandEnvGen* unit) {
     unit->m_release = false;
     unit->m_prevreset = 0.f;
     unit->m_phase = 0.f;
-    unit->m_running = ZIN0(d_env_gate) > 0.f;
+    unit->m_running = IN0(d_env_gate) > 0.f;
 
     if (INRATE(d_env_gate) == calc_FullRate) {
         SETCALC(DemandEnvGen_next_a);
@@ -1166,7 +1166,7 @@ void TDuty_next_da(TDuty* unit, int inNumSamples) {
         if (count <= 0.f) {
             count = DEMANDINPUT_A(duty_dur, i + 1) * sr + count;
             if (sc_isnan(count)) {
-                int doneAction = (int)ZIN0(2);
+                int doneAction = (int)IN0(2);
                 DoneAction(doneAction, unit);
             }
             float x = DEMANDINPUT_A(duty_level, i + 1);
@@ -1186,7 +1186,7 @@ void TDuty_next_da(TDuty* unit, int inNumSamples) {
 }
 
 void TDuty_next_dk(TDuty* unit, int inNumSamples) {
-    float zreset = ZIN0(duty_reset);
+    float zreset = IN0(duty_reset);
 
     float* out = OUT(0);
     float count = unit->m_count;
@@ -1202,7 +1202,7 @@ void TDuty_next_dk(TDuty* unit, int inNumSamples) {
         if (count <= 0.f) {
             count = DEMANDINPUT_A(duty_dur, i + 1) * sr + count;
             if (sc_isnan(count)) {
-                int doneAction = (int)ZIN0(2);
+                int doneAction = (int)IN0(2);
                 DoneAction(doneAction, unit);
             }
             float x = DEMANDINPUT_A(duty_level, i + 1);
@@ -1240,7 +1240,7 @@ void TDuty_next_dd(TDuty* unit, int inNumSamples) {
         if (count <= 0.f) {
             count = DEMANDINPUT_A(duty_dur, i + 1) * sr + count;
             if (sc_isnan(count)) {
-                int doneAction = (int)ZIN0(2);
+                int doneAction = (int)IN0(2);
                 DoneAction(doneAction, unit);
             }
             float x = DEMANDINPUT_A(duty_level, i + 1);

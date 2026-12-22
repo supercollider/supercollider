@@ -62,8 +62,8 @@ void CheckBadValues_Ctor(CheckBadValues* unit) {
 void CheckBadValues_next(CheckBadValues* unit, int inNumSamples) {
     float* in = ZIN(0);
     float* out = ZOUT(0);
-    float id = ZIN0(1);
-    int post = (int)ZIN0(2);
+    float id = IN0(1);
+    int post = (int)IN0(2);
 
     float samp;
     int classification;

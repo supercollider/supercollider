@@ -3320,7 +3320,7 @@ void MFCC_Ctor(MFCC* unit) {
     // fixed for now
     unit->m_numbands = 42;
 
-    unit->m_numcoefficients = (int)ZIN0(1);
+    unit->m_numcoefficients = (int)IN0(1);
 
     // range checks
     if (unit->m_numcoefficients < 1) {
@@ -3352,7 +3352,7 @@ void MFCC_Dtor(MFCC* unit) {
 
 
 void MFCC_next(MFCC* unit, int wrongNumSamples) {
-    float fbufnum = ZIN0(0);
+    float fbufnum = IN0(0);
 
     // next FFT bufffer ready, update
     // assuming at this point that buffer precalculated for any resampling

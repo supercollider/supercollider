@@ -472,7 +472,7 @@ void NumRunningSynths_next(Unit* unit, int inNumSamples) { ZOUT0(0) = unit->mWor
 
 
 #define CTOR_GET_BUF                                                                                                   \
-    float fbufnum = ZIN0(0);                                                                                           \
+    float fbufnum = IN0(0);                                                                                            \
     fbufnum = sc_max(0.f, fbufnum);                                                                                    \
     uint32 bufnum = (int)fbufnum;                                                                                      \
     World* world = unit->mWorld;                                                                                       \
@@ -957,7 +957,7 @@ void PlayBuf_Ctor(PlayBuf* unit) {
     unit->m_fbufnum = -1e9f;
     unit->m_failedBufNum = -1e9f;
     unit->m_prevtrig = 0.;
-    unit->m_phase = ZIN0(3);
+    unit->m_phase = IN0(3);
 
     ClearUnitOutputs(unit, 1);
 }
@@ -966,9 +966,9 @@ void PlayBuf_Ctor(PlayBuf* unit) {
 void PlayBuf_next_aa(PlayBuf* unit, int inNumSamples) {
     float* ratein = ZIN(1);
     float* trigin = ZIN(2);
-    int32 loop = (int32)ZIN0(4);
+    int32 loop = (int32)IN0(4);
 
-    float fbufnum = ZIN0(0);
+    float fbufnum = IN0(0);
     if (fbufnum != unit->m_fbufnum) {
         uint32 bufnum = (int)fbufnum;
         World* world = unit->mWorld;
@@ -998,7 +998,7 @@ void PlayBuf_next_aa(PlayBuf* unit, int inNumSamples) {
         float trig = ZXP(trigin);
         if (trig > 0.f && prevtrig <= 0.f) {
             unit->mDone = false;
-            phase = ZIN0(3);
+            phase = IN0(3);
         }
         prevtrig = trig;
 
@@ -1009,17 +1009,17 @@ void PlayBuf_next_aa(PlayBuf* unit, int inNumSamples) {
     RELEASE_SNDBUF_SHARED(buf);
 
     if (unit->mDone)
-        DoneAction((int)ZIN0(5), unit);
+        DoneAction((int)IN0(5), unit);
     unit->m_phase = phase;
     unit->m_prevtrig = prevtrig;
 }
 
 void PlayBuf_next_ak(PlayBuf* unit, int inNumSamples) {
     float* ratein = ZIN(1);
-    float trig = ZIN0(2);
-    int32 loop = (int32)ZIN0(4);
+    float trig = IN0(2);
+    int32 loop = (int32)IN0(4);
 
-    float fbufnum = ZIN0(0);
+    float fbufnum = IN0(0);
     if (fbufnum != unit->m_fbufnum) {
         uint32 bufnum = (int)fbufnum;
         World* world = unit->mWorld;
@@ -1047,7 +1047,7 @@ void PlayBuf_next_ak(PlayBuf* unit, int inNumSamples) {
         phase = bufFrames;
     if (trig > 0.f && unit->m_prevtrig <= 0.f) {
         unit->mDone = false;
-        phase = ZIN0(3);
+        phase = IN0(3);
     }
     unit->m_prevtrig = trig;
     for (int i = 0; i < inNumSamples; ++i) {
@@ -1057,14 +1057,14 @@ void PlayBuf_next_ak(PlayBuf* unit, int inNumSamples) {
     }
     RELEASE_SNDBUF_SHARED(buf);
     if (unit->mDone)
-        DoneAction((int)ZIN0(5), unit);
+        DoneAction((int)IN0(5), unit);
     unit->m_phase = phase;
 }
 
 void PlayBuf_next_kk(PlayBuf* unit, int inNumSamples) {
-    float rate = ZIN0(1);
-    float trig = ZIN0(2);
-    int32 loop = (int32)ZIN0(4);
+    float rate = IN0(1);
+    float trig = IN0(2);
+    int32 loop = (int32)IN0(4);
 
     GET_BUF_SHARED
     int numOutputs = unit->mNumOutputs;
@@ -1075,7 +1075,7 @@ void PlayBuf_next_kk(PlayBuf* unit, int inNumSamples) {
     double phase = unit->m_phase;
     if (trig > 0.f && unit->m_prevtrig <= 0.f) {
         unit->mDone = false;
-        phase = ZIN0(3);
+        phase = IN0(3);
     }
     unit->m_prevtrig = trig;
     for (int i = 0; i < inNumSamples; ++i) {
@@ -1084,14 +1084,14 @@ void PlayBuf_next_kk(PlayBuf* unit, int inNumSamples) {
         phase += rate;
     }
     if (unit->mDone)
-        DoneAction((int)ZIN0(5), unit);
+        DoneAction((int)IN0(5), unit);
     unit->m_phase = phase;
 }
 
 void PlayBuf_next_ka(PlayBuf* unit, int inNumSamples) {
-    float rate = ZIN0(1);
+    float rate = IN0(1);
     float* trigin = ZIN(2);
-    int32 loop = (int32)ZIN0(4);
+    int32 loop = (int32)IN0(4);
 
     GET_BUF_SHARED
     int numOutputs = unit->mNumOutputs;
@@ -1108,7 +1108,7 @@ void PlayBuf_next_ka(PlayBuf* unit, int inNumSamples) {
             if (INRATE(3) == calc_FullRate)
                 phase = IN(3)[i];
             else
-                phase = ZIN0(3);
+                phase = IN0(3);
         }
         prevtrig = trig;
 
@@ -1117,7 +1117,7 @@ void PlayBuf_next_ka(PlayBuf* unit, int inNumSamples) {
         phase += rate;
     }
     if (unit->mDone)
-        DoneAction((int)ZIN0(5), unit);
+        DoneAction((int)IN0(5), unit);
     unit->m_phase = phase;
     unit->m_prevtrig = prevtrig;
 }
@@ -1126,7 +1126,7 @@ void PlayBuf_next_ka(PlayBuf* unit, int inNumSamples) {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void BufRd_Ctor(BufRd* unit) {
-    int interp = (int)ZIN0(3);
+    int interp = (int)IN0(3);
     switch (interp) {
     case 1:
         SETCALC(BufRd_next_1);
@@ -1147,7 +1147,7 @@ void BufRd_Ctor(BufRd* unit) {
 
 void BufRd_next_4(BufRd* unit, int inNumSamples) {
     float* phasein = ZIN(1);
-    int32 loop = (int32)ZIN0(2);
+    int32 loop = (int32)IN0(2);
 
     GET_BUF_SHARED
     uint32 numOutputs = unit->mNumOutputs;
@@ -1164,7 +1164,7 @@ void BufRd_next_4(BufRd* unit, int inNumSamples) {
 
 void BufRd_next_2(BufRd* unit, int inNumSamples) {
     float* phasein = ZIN(1);
-    int32 loop = (int32)ZIN0(2);
+    int32 loop = (int32)IN0(2);
 
     GET_BUF_SHARED
     uint32 numOutputs = unit->mNumOutputs;
@@ -1181,7 +1181,7 @@ void BufRd_next_2(BufRd* unit, int inNumSamples) {
 
 void BufRd_next_1(BufRd* unit, int inNumSamples) {
     float* phasein = ZIN(1);
-    int32 loop = (int32)ZIN0(2);
+    int32 loop = (int32)IN0(2);
 
     GET_BUF_SHARED
     uint32 numOutputs = unit->mNumOutputs;
@@ -1208,7 +1208,7 @@ void BufWr_Ctor(BufWr* unit) {
 
 void BufWr_next(BufWr* unit, int inNumSamples) {
     float* phasein = ZIN(1);
-    int32 loop = (int32)ZIN0(2);
+    int32 loop = (int32)IN0(2);
 
     GET_BUF
     uint32 numInputChannels = unit->mNumInputs - 3;
@@ -1234,9 +1234,9 @@ void RecordBuf_Ctor(RecordBuf* unit) {
     uint32 numInputs = unit->mNumInputs - 8;
     unit->m_fbufnum = -1e9f;
     unit->mIn = nullptr;
-    unit->m_writepos = (int32)ZIN0(1) * numInputs;
-    unit->m_recLevel = ZIN0(2);
-    unit->m_preLevel = ZIN0(3);
+    unit->m_writepos = (int32)IN0(1) * numInputs;
+    unit->m_recLevel = IN0(2);
+    unit->m_preLevel = IN0(3);
     unit->m_prevtrig = 0.f;
 
     if (INRATE(2) == calc_ScalarRate && INRATE(3) == calc_ScalarRate && unit->m_recLevel == 1.0
@@ -1257,11 +1257,11 @@ void RecordBuf_next(RecordBuf* unit, int inNumSamples) {
     CHECK_BUF
     SETUP_IN(8)
 
-    float recLevel = ZIN0(2);
-    float preLevel = ZIN0(3);
-    float run = ZIN0(4);
-    int32 loop = (int32)ZIN0(5);
-    float trig = ZIN0(6);
+    float recLevel = IN0(2);
+    float preLevel = IN0(3);
+    float run = IN0(4);
+    int32 loop = (int32)IN0(5);
+    float trig = IN0(6);
     // printf("loop %d  run %g\n", loop, run);
 
     int32 writepos = unit->m_writepos;
@@ -1276,7 +1276,7 @@ void RecordBuf_next(RecordBuf* unit, int inNumSamples) {
     if (loop) {
         if (trig > 0.f && unit->m_prevtrig <= 0.f) {
             unit->mDone = false;
-            writepos = (int32)ZIN0(1) * bufChannels;
+            writepos = (int32)IN0(1) * bufChannels;
         }
         if (writepos < 0)
             writepos = bufSamples - bufChannels;
@@ -1364,7 +1364,7 @@ void RecordBuf_next(RecordBuf* unit, int inNumSamples) {
     } else {
         if (trig > 0.f && unit->m_prevtrig <= 0.f) {
             unit->mDone = false;
-            writepos = (int32)ZIN0(1) * bufChannels;
+            writepos = (int32)IN0(1) * bufChannels;
         }
         if (run > 0.f) {
             int nsmps = bufSamples - writepos;
@@ -1458,9 +1458,9 @@ void RecordBuf_next_10(RecordBuf* unit, int inNumSamples) {
     CHECK_BUF
     SETUP_IN(8)
 
-    float run = ZIN0(4);
-    int32 loop = (int32)ZIN0(5);
-    float trig = ZIN0(6);
+    float run = IN0(4);
+    int32 loop = (int32)IN0(5);
+    float trig = IN0(6);
     // printf("loop %d  run %g\n", loop, run);
 
     int32 writepos = unit->m_writepos;
@@ -1468,7 +1468,7 @@ void RecordBuf_next_10(RecordBuf* unit, int inNumSamples) {
     if (loop) {
         if (trig > 0.f && unit->m_prevtrig <= 0.f) {
             unit->mDone = false;
-            writepos = (int32)ZIN0(1) * bufChannels;
+            writepos = (int32)IN0(1) * bufChannels;
         }
         if (writepos < 0)
             writepos = bufSamples - bufChannels;
@@ -1538,7 +1538,7 @@ void RecordBuf_next_10(RecordBuf* unit, int inNumSamples) {
     } else {
         if (trig > 0.f && unit->m_prevtrig <= 0.f) {
             unit->mDone = false;
-            writepos = (int32)ZIN0(1) * bufChannels;
+            writepos = (int32)IN0(1) * bufChannels;
         }
         if (run > 0.f) {
             int nsmps = bufSamples - writepos;
@@ -1674,21 +1674,21 @@ enum {
 };
 
 void Pitch_Ctor(Pitch* unit) {
-    unit->m_freq = ZIN0(kPitchInitFreq);
-    unit->m_minfreq = ZIN0(kPitchMinFreq);
-    unit->m_maxfreq = ZIN0(kPitchMaxFreq);
+    unit->m_freq = IN0(kPitchInitFreq);
+    unit->m_minfreq = IN0(kPitchMinFreq);
+    unit->m_maxfreq = IN0(kPitchMaxFreq);
 
-    float execfreq = ZIN0(kPitchExecFreq);
+    float execfreq = IN0(kPitchExecFreq);
     execfreq = sc_clip(execfreq, unit->m_minfreq, unit->m_maxfreq);
 
-    int maxbins = (int)ZIN0(kPitchMaxBins);
+    int maxbins = (int)IN0(kPitchMaxBins);
     unit->m_maxlog2bins = LOG2CEIL(maxbins);
 
-    unit->m_medianSize = sc_clip((int)ZIN0(kPitchMedian), 0, kMAXMEDIANSIZE);
-    unit->m_ampthresh = ZIN0(kPitchAmpThreshold);
-    unit->m_peakthresh = ZIN0(kPitchPeakThreshold);
+    unit->m_medianSize = sc_clip((int)IN0(kPitchMedian), 0, kMAXMEDIANSIZE);
+    unit->m_ampthresh = IN0(kPitchAmpThreshold);
+    unit->m_peakthresh = IN0(kPitchPeakThreshold);
 
-    int downsamp = (int)ZIN0(kPitchDownsamp);
+    int downsamp = (int)IN0(kPitchDownsamp);
 
     if (INRATE(kPitchIn) == calc_FullRate) {
         SETCALC(Pitch_next_a);
@@ -1717,7 +1717,7 @@ void Pitch_Ctor(Pitch* unit) {
 
     initMedian(unit->m_values, unit->m_ages, unit->m_medianSize, unit->m_freq);
 
-    unit->m_getClarity = ZIN0(kPitchGetClarity) > 0.f;
+    unit->m_getClarity = IN0(kPitchGetClarity) > 0.f;
 
     ZOUT0(0) = 0.f;
     ZOUT0(1) = 0.f;
@@ -1928,7 +1928,7 @@ void Pitch_next_a(Pitch* unit, int inNumSamples) {
 void Pitch_next_k(Pitch* unit, int inNumSamples) {
     bool foundPeak;
 
-    float in = ZIN0(kPitchIn); // one sample, current input
+    float in = IN0(kPitchIn); // one sample, current input
     uint32 size = unit->m_size;
     uint32 index = unit->m_index;
     int downsamp = unit->m_downsamp;
@@ -2158,8 +2158,8 @@ template <typename Unit> static float BufCalcDelay(const Unit* unit, int bufSamp
 
 template <typename Unit> static void BufDelayUnit_Reset(Unit* unit) {
     // Print("->DelayUnit_Reset\n");
-    // unit->m_maxdelaytime = ZIN0(1);
-    unit->m_delaytime = ZIN0(2);
+    // unit->m_maxdelaytime = IN0(1);
+    unit->m_delaytime = IN0(2);
     // Print("unit->m_delaytime %g\n", unit->m_delaytime);
     // unit->m_dlybuf = 0;
     unit->m_fbufnum = -1e9f;
@@ -2178,7 +2178,7 @@ template <typename Unit> static void BufDelayUnit_Reset(Unit* unit) {
 template <typename Unit> static void BufFeedbackDelay_Reset(Unit* unit) {
     BufDelayUnit_Reset(unit);
 
-    unit->m_decaytime = ZIN0(3);
+    unit->m_decaytime = IN0(3);
     unit->m_feedbk = sc_CalcFeedback(unit->m_delaytime, unit->m_decaytime);
 }
 
@@ -2711,7 +2711,7 @@ template <typename PerformClass, typename BufDelayX>
 inline void BufDelayX_perform(BufDelayX* unit, int inNumSamples, UnitCalcFunc resetFunc) {
     float* out = ZOUT(0);
     const float* in = ZIN(1);
-    float delaytime = ZIN0(2);
+    float delaytime = IN0(2);
 
     GET_BUF
     CHECK_BUF
@@ -2780,7 +2780,7 @@ void BufDelayN_Ctor(BufDelayN* unit) {
 void BufDelayN_next(BufDelayN* unit, int inNumSamples) {
     float* out = ZOUT(0);
     const float* in = ZIN(1);
-    float delaytime = ZIN0(2);
+    float delaytime = IN0(2);
 
     GET_BUF
     CHECK_BUF
@@ -2806,7 +2806,7 @@ void BufDelayN_next(BufDelayN* unit, int inNumSamples) {
 void BufDelayN_next_z(BufDelayN* unit, int inNumSamples) {
     float* out = ZOUT(0);
     const float* in = ZIN(1);
-    float delaytime = ZIN0(2);
+    float delaytime = IN0(2);
 
     GET_BUF
     CHECK_BUF
@@ -2903,8 +2903,8 @@ template <typename PerformClass, typename BufCombX>
 inline void BufFilterX_perform(BufCombX* unit, int inNumSamples, UnitCalcFunc resetFunc) {
     float* out = ZOUT(0);
     const float* in = ZIN(1);
-    float delaytime = ZIN0(2);
-    float decaytime = ZIN0(3);
+    float delaytime = IN0(2);
+    float decaytime = IN0(3);
 
     GET_BUF
     CHECK_BUF
@@ -2946,7 +2946,7 @@ inline void BufFilterX_perform_a(BufCombX* unit, int inNumSamples, UnitCalcFunc 
     float* out = ZOUT(0);
     const float* in = ZIN(1);
     float* delaytime = ZIN(2);
-    float decaytime = ZIN0(3);
+    float decaytime = IN0(3);
 
     GET_BUF
     CHECK_BUF
@@ -2982,8 +2982,8 @@ void BufCombN_Ctor(BufCombN* unit) {
 void BufCombN_next(BufCombN* unit, int inNumSamples) {
     float* out = ZOUT(0);
     const float* in = ZIN(1);
-    float delaytime = ZIN0(2);
-    float decaytime = ZIN0(3);
+    float delaytime = IN0(2);
+    float decaytime = IN0(3);
 
     GET_BUF
     CHECK_BUF
@@ -3054,8 +3054,8 @@ void BufCombN_next(BufCombN* unit, int inNumSamples) {
 void BufCombN_next_z(BufCombN* unit, int inNumSamples) {
     float* out = ZOUT(0);
     const float* in = ZIN(1);
-    float delaytime = ZIN0(2);
-    float decaytime = ZIN0(3);
+    float delaytime = IN0(2);
+    float decaytime = IN0(3);
 
     GET_BUF
     CHECK_BUF
@@ -3216,8 +3216,8 @@ void BufAllpassN_Ctor(BufAllpassN* unit) {
 void BufAllpassN_next(BufAllpassN* unit, int inNumSamples) {
     float* out = ZOUT(0);
     const float* in = ZIN(1);
-    float delaytime = ZIN0(2);
-    float decaytime = ZIN0(3);
+    float delaytime = IN0(2);
+    float decaytime = IN0(3);
 
     GET_BUF
     CHECK_BUF
@@ -3290,8 +3290,8 @@ void BufAllpassN_next(BufAllpassN* unit, int inNumSamples) {
 void BufAllpassN_next_z(BufAllpassN* unit, int inNumSamples) {
     float* out = ZOUT(0);
     const float* in = ZIN(1);
-    float delaytime = ZIN0(2);
-    float decaytime = ZIN0(3);
+    float delaytime = IN0(2);
+    float decaytime = IN0(3);
 
     GET_BUF
     CHECK_BUF
@@ -3470,8 +3470,8 @@ template <typename Unit> static float CalcDelay(Unit* unit, float delaytime) {
 }
 
 template <typename Unit> static bool DelayUnit_Reset(Unit* unit) {
-    unit->m_maxdelaytime = ZIN0(1);
-    unit->m_delaytime = ZIN0(2);
+    unit->m_maxdelaytime = IN0(1);
+    unit->m_delaytime = IN0(2);
     unit->m_dlybuf = nullptr;
 
     if (!DelayUnit_AllocDelayLine(unit))
@@ -3490,7 +3490,7 @@ void DelayUnit_Dtor(DelayUnit* unit) { RTFree(unit->mWorld, unit->m_dlybuf); }
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 template <typename Unit> static bool FeedbackDelay_Reset(Unit* unit) {
-    unit->m_decaytime = ZIN0(3);
+    unit->m_decaytime = IN0(3);
 
     bool allocationSucessful = DelayUnit_Reset(unit);
     if (!allocationSucessful)
@@ -3507,7 +3507,7 @@ template <typename PerformClass, typename DelayX>
 inline void DelayX_perform(DelayX* unit, int inNumSamples, UnitCalcFunc resetFunc) {
     float* out = ZOUT(0);
     const float* in = ZIN(0);
-    float delaytime = ZIN0(2);
+    float delaytime = IN0(2);
 
     float* dlybuf = unit->m_dlybuf;
     long iwrphase = unit->m_iwrphase;
@@ -3578,7 +3578,7 @@ void Delay_next_0_nova(DelayUnit* unit, int inNumSamples) { nova::copyvec_simd(O
 #endif
 
 static bool DelayUnit_init_0(DelayUnit* unit) {
-    if (INRATE(2) == calc_ScalarRate && ZIN0(2) == 0) {
+    if (INRATE(2) == calc_ScalarRate && IN0(2) == 0) {
         if (ZIN(0) == ZOUT(0))
             SETCALC(Delay_next_0_nop);
 #ifdef NOVA_SIMD
@@ -3588,7 +3588,7 @@ static bool DelayUnit_init_0(DelayUnit* unit) {
         else
             SETCALC(Delay_next_0);
 
-        ZOUT0(0) = ZIN0(0);
+        ZOUT0(0) = IN0(0);
         return true;
     } else
         return false;
@@ -3627,7 +3627,7 @@ void DelayN_Ctor(DelayN* unit) {
 void DelayN_next(DelayN* unit, int inNumSamples) {
     float* out = ZOUT(0);
     const float* in = ZIN(0);
-    float delaytime = ZIN0(2);
+    float delaytime = IN0(2);
 
     float* dlybuf = unit->m_dlybuf;
     long iwrphase = unit->m_iwrphase;
@@ -3654,7 +3654,7 @@ void DelayN_next(DelayN* unit, int inNumSamples) {
 void DelayN_next_z(DelayN* unit, int inNumSamples) {
     float* out = ZOUT(0);
     const float* in = ZIN(0);
-    float delaytime = ZIN0(2);
+    float delaytime = IN0(2);
 
     float* dlybuf = unit->m_dlybuf;
     long iwrphase = unit->m_iwrphase;
@@ -3764,8 +3764,8 @@ template <typename PerformClass, typename BufCombX>
 inline void FilterX_perform(BufCombX* unit, int inNumSamples, UnitCalcFunc resetFunc) {
     float* out = ZOUT(0);
     const float* in = ZIN(0);
-    float delaytime = ZIN0(2);
-    float decaytime = ZIN0(3);
+    float delaytime = IN0(2);
+    float decaytime = IN0(3);
 
     float* dlybuf = unit->m_dlybuf;
     long iwrphase = unit->m_iwrphase;
@@ -3807,7 +3807,7 @@ inline void FilterX_perform_a(CombX* unit, int inNumSamples, UnitCalcFunc resetF
     float* out = ZOUT(0);
     const float* in = ZIN(0);
     float* delaytime = ZIN(2);
-    float decaytime = ZIN0(3);
+    float decaytime = IN0(3);
 
     float* dlybuf = unit->m_dlybuf;
     long iwrphase = unit->m_iwrphase;
@@ -3844,8 +3844,8 @@ void CombN_Ctor(CombN* unit) {
 void CombN_next(CombN* unit, int inNumSamples) {
     float* out = ZOUT(0);
     const float* in = ZIN(0);
-    float delaytime = ZIN0(2);
-    float decaytime = ZIN0(3);
+    float delaytime = IN0(2);
+    float decaytime = IN0(3);
 
     float* dlybuf = unit->m_dlybuf;
     long iwrphase = unit->m_iwrphase;
@@ -3917,8 +3917,8 @@ void CombN_next(CombN* unit, int inNumSamples) {
 void CombN_next_z(CombN* unit, int inNumSamples) {
     float* out = ZOUT(0);
     const float* in = ZIN(0);
-    float delaytime = ZIN0(2);
-    float decaytime = ZIN0(3);
+    float delaytime = IN0(2);
+    float decaytime = IN0(3);
 
     float* dlybuf = unit->m_dlybuf;
     long iwrphase = unit->m_iwrphase;
@@ -4084,8 +4084,8 @@ void AllpassN_Ctor(AllpassN* unit) {
 void AllpassN_next(AllpassN* unit, int inNumSamples) {
     float* out = ZOUT(0);
     const float* in = ZIN(0);
-    float delaytime = ZIN0(2);
-    float decaytime = ZIN0(3);
+    float delaytime = IN0(2);
+    float decaytime = IN0(3);
 
     float* dlybuf = unit->m_dlybuf;
     long iwrphase = unit->m_iwrphase;
@@ -4158,8 +4158,8 @@ void AllpassN_next(AllpassN* unit, int inNumSamples) {
 void AllpassN_next_z(AllpassN* unit, int inNumSamples) {
     float* out = ZOUT(0);
     const float* in = ZIN(0);
-    float delaytime = ZIN0(2);
-    float decaytime = ZIN0(3);
+    float delaytime = IN0(2);
+    float decaytime = IN0(3);
 
     float* dlybuf = unit->m_dlybuf;
     long iwrphase = unit->m_iwrphase;
@@ -4334,9 +4334,9 @@ inline double sc_loop1(int32 in, int32 lo, int32 hi) {
 #if NOTYET
 
 void SimpleLoopBuf_next_kk(SimpleLoopBuf* unit, int inNumSamples) {
-    float trig = ZIN0(1);
-    double loopstart = (double)ZIN0(2);
-    double loopend = (double)ZIN0(3);
+    float trig = IN0(1);
+    double loopstart = (double)IN0(2);
+    double loopend = (double)IN0(3);
     GET_BUF
 
     int numOutputs = unit->mNumOutputs;
@@ -4348,7 +4348,7 @@ void SimpleLoopBuf_next_kk(SimpleLoopBuf* unit, int inNumSamples) {
     int32 phase = unit->m_phase;
     if (trig > 0.f && unit->m_prevtrig <= 0.f) {
         unit->mDone = false;
-        phase = (int32)ZIN0(2);
+        phase = (int32)IN0(2);
     }
     unit->m_prevtrig = trig;
     for (int i = 0; i < inNumSamples; ++i) {
@@ -4371,7 +4371,7 @@ void SimpleLoopBuf_Ctor(SimpleLoopBuf* unit) {
 
     unit->m_fbufnum = -1e9f;
     unit->m_prevtrig = 0.;
-    unit->m_phase = ZIN0(2);
+    unit->m_phase = IN0(2);
 
     ClearUnitOutputs(unit, 1);
 }
@@ -4383,7 +4383,7 @@ void SimpleLoopBuf_Ctor(SimpleLoopBuf* unit) {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define GET_SCOPEBUF                                                                                                   \
-    float fbufnum = ZIN0(0);                                                                                           \
+    float fbufnum = IN0(0);                                                                                            \
     if (fbufnum != unit->m_fbufnum) {                                                                                  \
         World* world = unit->mWorld;                                                                                   \
         if (!world->mNumSndBufs) {                                                                                     \
@@ -4512,7 +4512,7 @@ void ScopeOut2_next(ScopeOut2* unit, int inNumSamples) {
     const int inputOffset = 3;
     int numChannels = unit->mNumInputs - inputOffset;
 
-    uint32 period = (uint32)ZIN0(2);
+    uint32 period = (uint32)IN0(2);
     uint32 framepos = unit->m_phase;
 
     period = std::max((uint32)inNumSamples, std::min(unit->m_buffer.maxFrames, period));
@@ -4554,8 +4554,8 @@ void ScopeOut2_next(ScopeOut2* unit, int inNumSamples) {
 
 void ScopeOut2_Ctor(ScopeOut2* unit) {
     uint32 numChannels = unit->mNumInputs - 3;
-    uint32 scopeNum = (uint32)ZIN0(0);
-    uint32 maxFrames = (uint32)ZIN0(1);
+    uint32 scopeNum = (uint32)IN0(0);
+    uint32 maxFrames = (uint32)IN0(1);
 
     bool ok = (*ft->fGetScopeBuffer)(unit->mWorld, scopeNum, numChannels, maxFrames, &unit->m_buffer);
 
@@ -4606,10 +4606,10 @@ void PitchShift_next(PitchShift* unit, int inNumSamples) {
         out = ZOUT(0);
     in = ZIN(0);
 
-    pchratio = ZIN0(2);
-    winsize = ZIN0(1);
-    pchdisp = ZIN0(3);
-    timedisp = ZIN0(4);
+    pchratio = IN0(2);
+    winsize = IN0(1);
+    pchdisp = IN0(3);
+    timedisp = IN0(4);
     timedisp = sc_clip(timedisp, 0.f, winsize) * SAMPLERATE;
 
     dlybuf = unit->dlybuf;
@@ -4754,10 +4754,10 @@ void PitchShift_next_z(PitchShift* unit, int inNumSamples) {
 
         out = ZOUT(0);
     in = ZIN(0);
-    pchratio = ZIN0(2);
-    winsize = ZIN0(1);
-    pchdisp = ZIN0(3);
-    timedisp = ZIN0(4);
+    pchratio = IN0(2);
+    winsize = IN0(1);
+    pchdisp = IN0(3);
+    timedisp = IN0(4);
     timedisp = sc_clip(timedisp, 0.f, winsize) * SAMPLERATE;
 
     dlybuf = unit->dlybuf;
@@ -4983,8 +4983,8 @@ void PitchShift_Ctor(PitchShift* unit) {
 
     out = ZOUT(0);
     in = ZIN(0);
-    pchratio = ZIN0(2);
-    winsize = ZIN0(1);
+    pchratio = IN0(2);
+    winsize = IN0(1);
 
     // TODO: why does scsynth freeze if the window size is <= 2 samples?
 
@@ -5006,7 +5006,7 @@ void PitchShift_Ctor(PitchShift* unit) {
 
     SETCALC(PitchShift_next_z);
 
-    *dlybuf = ZIN0(0);
+    *dlybuf = IN0(0);
     ZOUT0(0) = 0.f;
 
     unit->dlybuf = dlybuf;
@@ -5091,7 +5091,7 @@ void GrainTap_next(GrainTap* unit, int inNumSamples) {
     // bufnum, grainDur, pchRatio, pchDisp, timeDisp, overlap
     // 0       1         2         3        4         5
 
-    density = ZIN0(5);
+    density = IN0(5);
     density = sc_max(0.0001, density);
 
     bufsize = unit->bufsize;
@@ -5150,7 +5150,7 @@ void GrainTap_next(GrainTap* unit, int inNumSamples) {
     remain = inNumSamples;
     while (unit->nextTime <= remain) {
         remain -= unit->nextTime;
-        sdur = ZIN0(1) * SAMPLERATE;
+        sdur = IN0(1) * SAMPLERATE;
         sdur = sc_max(sdur, 4.f);
 
         grain = unit->firstFree;
@@ -5164,11 +5164,11 @@ void GrainTap_next(GrainTap* unit, int inNumSamples) {
 
             grain->counter = (long)sdur;
 
-            timedisp = ZIN0(4);
+            timedisp = IN0(4);
             timedisp = sc_max(timedisp, 0.f);
             timedisp = frand(s1, s2, s3) * timedisp * SAMPLERATE;
 
-            pitch = ZIN0(2) + frand2(s1, s2, s3) * ZIN0(3);
+            pitch = IN0(2) + frand2(s1, s2, s3) * IN0(3);
             if (pitch >= 1.f) {
                 maxpitch = 1.f + (fdelaylen / sdur);
                 pitch = sc_min(pitch, maxpitch);
@@ -5305,7 +5305,7 @@ inline float IN_AT(Unit* unit, int index, int offset) {
         return IN(index)[offset];
     if (INRATE(index) == calc_DemandRate)
         return DEMANDINPUT_A(index, offset + 1);
-    return ZIN0(index);
+    return IN0(index);
 }
 
 inline double sc_gloop(double in, double hi) {

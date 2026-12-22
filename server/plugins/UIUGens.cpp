@@ -134,14 +134,14 @@ void gstate_update_func() {
 void KeyState_next(KeyState* unit, int inNumSamples) {
     // minval, maxval, warp, lag
     uint8* keys = (uint8*)gKeyStateGlobals.keys;
-    int keynum = (int)ZIN0(0);
+    int keynum = (int)IN0(0);
     int byte = (keynum >> 3) & 31;
     int bit = keynum & 7;
     int val = keys[byte] & (1 << bit);
 
-    float minval = ZIN0(1);
-    float maxval = ZIN0(2);
-    float lag = ZIN0(3);
+    float minval = IN0(1);
+    float maxval = IN0(2);
+    float lag = IN0(3);
 
     float y1 = unit->m_y1;
     float b1 = unit->m_b1;
@@ -167,10 +167,10 @@ void KeyState_Ctor(KeyState* unit) {
 void MouseX_next(MouseInputUGen* unit, int inNumSamples) {
     // minval, maxval, warp, lag
 
-    float minval = ZIN0(0);
-    float maxval = ZIN0(1);
-    float warp = ZIN0(2);
-    float lag = ZIN0(3);
+    float minval = IN0(0);
+    float maxval = IN0(1);
+    float warp = IN0(2);
+    float lag = IN0(3);
 
     float y1 = unit->m_y1;
     float b1 = unit->m_b1;
@@ -200,10 +200,10 @@ void MouseX_Ctor(MouseInputUGen* unit) {
 void MouseY_next(MouseInputUGen* unit, int inNumSamples) {
     // minval, maxval, warp, lag
 
-    float minval = ZIN0(0);
-    float maxval = ZIN0(1);
-    float warp = ZIN0(2);
-    float lag = ZIN0(3);
+    float minval = IN0(0);
+    float maxval = IN0(1);
+    float warp = IN0(2);
+    float lag = IN0(3);
 
     float y1 = unit->m_y1;
     float b1 = unit->m_b1;
@@ -233,9 +233,9 @@ void MouseY_Ctor(MouseInputUGen* unit) {
 void MouseButton_next(MouseInputUGen* unit, int inNumSamples) {
     // minval, maxval, warp, lag
 
-    float minval = ZIN0(0);
-    float maxval = ZIN0(1);
-    float lag = ZIN0(2);
+    float minval = IN0(0);
+    float maxval = IN0(1);
+    float lag = IN0(2);
 
     float y1 = unit->m_y1;
     float b1 = unit->m_b1;

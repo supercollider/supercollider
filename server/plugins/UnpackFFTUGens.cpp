@@ -63,15 +63,15 @@ InterfaceTable* ft;
 
 
 void Unpack1FFT_Ctor(Unpack1FFT* unit) {
-    unit->bufsize = (int)ZIN0(1);
+    unit->bufsize = (int)IN0(1);
     unit->latestMomentProcessed = -1;
     // unit->numOldSkipped = 0;
 
     unit->outval = 0.f;
 
-    unit->binindex = (int)ZIN0(2);
+    unit->binindex = (int)IN0(2);
 
-    if (ZIN0(3) == 0.f) {
+    if (IN0(3) == 0.f) {
         // Mags
         if (unit->binindex == 0) {
             SETCALC(Unpack1FFT_next_dc);
@@ -96,7 +96,7 @@ void Unpack1FFT_Ctor(Unpack1FFT* unit) {
 
 
 #define UNPACK1FFT_NEXT_COMMON                                                                                         \
-    float fbufnum = ZIN0(0);                                                                                           \
+    float fbufnum = IN0(0);                                                                                            \
     if (fbufnum < 0.f) {                                                                                               \
         if (unit->mWorld->mVerbosity > -1) {                                                                           \
             Print("Unpack1FFT_next: warning, fbufnum < 0\n");                                                          \
@@ -196,21 +196,21 @@ void Unpack1FFT_next_nyq(Unpack1FFT* unit, int inNumSamples) {
 void PackFFT_Ctor(PackFFT* unit) {
     SETCALC(PackFFT_next);
 
-    unit->bufsize = (int)ZIN0(1);
-    unit->frombin = (int)ZIN0(2);
-    unit->tobin = (int)ZIN0(3);
-    unit->zeroothers = ZIN0(4) > 0;
-    unit->numinvals = (int)ZIN0(5);
+    unit->bufsize = (int)IN0(1);
+    unit->frombin = (int)IN0(2);
+    unit->tobin = (int)IN0(3);
+    unit->zeroothers = IN0(4) > 0;
+    unit->numinvals = (int)IN0(5);
 
-    //	Print("PackFFT_Ctor: Passing chain through, val %g\n", ZIN0(0));
-    ZOUT0(0) = ZIN0(0); // Required: allows the buffer index to fall through nicely to the IFFT
+    //	Print("PackFFT_Ctor: Passing chain through, val %g\n", IN0(0));
+    ZOUT0(0) = IN0(0); // Required: allows the buffer index to fall through nicely to the IFFT
 }
 
 #define PACKFFT_INPUTSOFFSET 6
 
 void PackFFT_next(PackFFT* unit, int inNumSamples) {
     /////////////////// cf PV_GET_BUF
-    float fbufnum = ZIN0(0);
+    float fbufnum = IN0(0);
     if (fbufnum < 0.f) {
         ZOUT0(0) = -1.f;
         return;

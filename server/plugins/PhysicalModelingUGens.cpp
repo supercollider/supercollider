@@ -79,8 +79,8 @@ void Spring_next(Spring* unit, int inNumSamples) {
     float vel = unit->m_vel;
     float* out = ZOUT(0); // out force
     float* in = ZIN(0); // in force
-    float spring = ZIN0(1); // spring constant
-    float damping = 1.f - ZIN0(2); // damping
+    float spring = IN0(1); // spring constant
+    float damping = 1.f - IN0(2); // damping
     float c = SAMPLEDUR;
     float rc = SAMPLERATE;
     spring = spring * c;
@@ -96,8 +96,8 @@ void Spring_next(Spring* unit, int inNumSamples) {
 void Ball_Ctor(Ball* unit) {
     SETCALC(Ball_next);
     unit->m_vel = 0.f;
-    unit->m_pos = ZIN0(0);
-    unit->m_prev = ZIN0(0);
+    unit->m_pos = IN0(0);
+    unit->m_prev = IN0(0);
     Ball_next(unit, 1);
 }
 
@@ -105,9 +105,9 @@ void Ball_Ctor(Ball* unit) {
 void Ball_next(Ball* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0); // floor position
-    float g_in = ZIN0(1); // gravity
-    float damping = 1 - ZIN0(2); // damping
-    float k = ZIN0(3); // friction
+    float g_in = IN0(1); // gravity
+    float damping = 1 - IN0(2); // damping
+    float k = IN0(3); // friction
 
     float pos = unit->m_pos;
     float vel = unit->m_vel;
@@ -154,17 +154,17 @@ void Ball_next(Ball* unit, int inNumSamples) {
 void TBall_Ctor(TBall* unit) {
     SETCALC(TBall_next);
     unit->m_vel = 0.f;
-    unit->m_pos = ZIN0(0);
-    unit->m_prev = ZIN0(0);
+    unit->m_pos = IN0(0);
+    unit->m_prev = IN0(0);
     TBall_next(unit, 1);
 }
 
 void TBall_next(TBall* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0); // floor position
-    float g_in = ZIN0(1); // gravity
-    float damping = 1 - ZIN0(2); // damping
-    float k = ZIN0(3); // friction
+    float g_in = IN0(1); // gravity
+    float damping = 1 - IN0(2); // damping
+    float k = IN0(3); // friction
 
     double pos = unit->m_pos;
     float vel = unit->m_vel;

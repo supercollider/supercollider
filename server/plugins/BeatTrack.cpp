@@ -357,7 +357,7 @@ void BeatTrack_next(BeatTrack* unit, int wrongNumSamples) {
 
     // MUST CHECK IF INCIDENT FFT IS >1, if so update buffer with appropriate coefficients
 
-    float fbufnum = ZIN0(0);
+    float fbufnum = IN0(0);
 
     // next FFT bufffer ready, update
     // assuming at this point that buffer precalculated for any resampling
@@ -372,7 +372,7 @@ void BeatTrack_next(BeatTrack* unit, int wrongNumSamples) {
 
     // if not locked, update output phase from model phase, else keep a separate output phase
 
-    float lock = ZIN0(1);
+    float lock = IN0(1);
     // printf("lock %f \n",lock);
 
     if (lock < 0.5f) {

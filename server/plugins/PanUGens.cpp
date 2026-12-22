@@ -158,8 +158,8 @@ void LinPan2_Ctor(LinPan2* unit) {
             SETCALC(LinPan2_next_ak);
     }
     // Now we need to initialise some values, which on the first _next run will be "previous"
-    float pan = ZIN0(1) * 0.5f + 0.5f;
-    unit->m_level = ZIN0(2);
+    float pan = IN0(1) * 0.5f + 0.5f;
+    unit->m_level = IN0(2);
     unit->m_rightamp = unit->m_level * pan;
     unit->m_leftamp = unit->m_level - unit->m_rightamp;
 
@@ -170,8 +170,8 @@ void LinPan2_next_ak(LinPan2* unit, int inNumSamples) {
     float* leftout = ZOUT(0);
     float* rightout = ZOUT(1);
     float* in = ZIN(0);
-    float pos = ZIN0(1);
-    float level = ZIN0(2);
+    float pos = IN0(1);
+    float level = IN0(2);
     float leftamp = unit->m_leftamp;
     float rightamp = unit->m_rightamp;
 
@@ -197,8 +197,8 @@ void LinPan2_next_ak(LinPan2* unit, int inNumSamples) {
 
 #ifdef NOVA_SIMD
 void LinPan2_next_ak_nova(LinPan2* unit, int inNumSamples) {
-    float pos = ZIN0(1);
-    float level = ZIN0(2);
+    float pos = IN0(1);
+    float level = IN0(2);
     float leftamp = unit->m_leftamp;
     float rightamp = unit->m_rightamp;
 
@@ -221,8 +221,8 @@ void LinPan2_next_ak_nova(LinPan2* unit, int inNumSamples) {
 }
 
 void LinPan2_next_ak_nova_64(LinPan2* unit, int inNumSamples) {
-    float pos = ZIN0(1);
-    float level = ZIN0(2);
+    float pos = IN0(1);
+    float level = IN0(2);
     float leftamp = unit->m_leftamp;
     float rightamp = unit->m_rightamp;
 
@@ -250,7 +250,7 @@ void LinPan2_next_aa(LinPan2* unit, int inNumSamples) {
     float* rightout = ZOUT(1);
     float* in = ZIN(0);
     float* pos = ZIN(1);
-    float nextlevel = ZIN0(2);
+    float nextlevel = IN0(2);
     float level = unit->m_level;
     float levelSlope = (nextlevel - level) * unit->mRate->mSlopeFactor;
 
@@ -278,8 +278,8 @@ void Balance2_Ctor(Balance2* unit) {
         SETCALC(Balance2_next_ak);
 #endif
     }
-    unit->m_pos = ZIN0(2);
-    unit->m_level = ZIN0(3);
+    unit->m_pos = IN0(2);
+    unit->m_level = IN0(3);
     int32 ipos = (int32)(1024.f * unit->m_pos + 1024.f + 0.5f);
     ipos = sc_clip(ipos, 0, 2048);
 
@@ -293,8 +293,8 @@ void Balance2_next_ak(Balance2* unit, int inNumSamples) {
     float* rightout = ZOUT(1);
     float* leftin = ZIN(0);
     float* rightin = ZIN(1);
-    float pos = ZIN0(2);
-    float level = ZIN0(3);
+    float pos = IN0(2);
+    float level = IN0(3);
     float leftamp = unit->m_leftamp;
     float rightamp = unit->m_rightamp;
 
@@ -322,8 +322,8 @@ void Balance2_next_ak(Balance2* unit, int inNumSamples) {
 
 #ifdef NOVA_SIMD
 void Balance2_next_ak_nova(Balance2* unit, int inNumSamples) {
-    float pos = ZIN0(2);
-    float level = ZIN0(3);
+    float pos = IN0(2);
+    float level = IN0(3);
     float leftamp = unit->m_leftamp;
     float rightamp = unit->m_rightamp;
 
@@ -355,8 +355,8 @@ void Balance2_next_ak_nova(Balance2* unit, int inNumSamples) {
 }
 
 void Balance2_next_ak_nova_64(Balance2* unit, int inNumSamples) {
-    float pos = ZIN0(2);
-    float level = ZIN0(3);
+    float pos = IN0(2);
+    float level = IN0(3);
     float leftamp = unit->m_leftamp;
     float rightamp = unit->m_rightamp;
 
@@ -394,7 +394,7 @@ void Balance2_next_aa(Balance2* unit, int inNumSamples) {
     float* leftin = ZIN(0);
     float* rightin = ZIN(1);
     float* pos = ZIN(2);
-    float nextlevel = ZIN0(3);
+    float nextlevel = IN0(3);
     float level = unit->m_level;
 
     float* sineTable = ft->mSine;
@@ -433,8 +433,8 @@ void XFade2_Ctor(XFade2* unit) {
 #endif
             SETCALC(XFade2_next_ak);
     }
-    unit->m_pos = ZIN0(2);
-    unit->m_level = ZIN0(3);
+    unit->m_pos = IN0(2);
+    unit->m_level = IN0(3);
     int32 ipos = (int32)(1024.f * unit->m_pos + 1024.f + 0.5f);
     ipos = sc_clip(ipos, 0, 2048);
 
@@ -447,8 +447,8 @@ void XFade2_next_ak(XFade2* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* leftin = ZIN(0);
     float* rightin = ZIN(1);
-    float pos = ZIN0(2);
-    float level = ZIN0(3);
+    float pos = IN0(2);
+    float level = IN0(3);
     float leftamp = unit->m_leftamp;
     float rightamp = unit->m_rightamp;
 
@@ -476,8 +476,8 @@ void XFade2_next_ak(XFade2* unit, int inNumSamples) {
 
 #ifdef NOVA_SIMD
 void XFade2_next_ak_nova(XFade2* unit, int inNumSamples) {
-    float pos = ZIN0(2);
-    float level = ZIN0(3);
+    float pos = IN0(2);
+    float level = IN0(3);
     float leftamp = unit->m_leftamp;
     float rightamp = unit->m_rightamp;
 
@@ -504,8 +504,8 @@ void XFade2_next_ak_nova(XFade2* unit, int inNumSamples) {
 }
 
 void XFade2_next_ak_nova_64(XFade2* unit, int inNumSamples) {
-    float pos = ZIN0(2);
-    float level = ZIN0(3);
+    float pos = IN0(2);
+    float level = IN0(3);
     float leftamp = unit->m_leftamp;
     float rightamp = unit->m_rightamp;
 
@@ -538,7 +538,7 @@ void XFade2_next_aa(XFade2* unit, int inNumSamples) {
     float* leftin = ZIN(0);
     float* rightin = ZIN(1);
     float* pos = ZIN(2);
-    float nextlevel = ZIN0(3);
+    float nextlevel = IN0(3);
     float level = unit->m_level;
 
     float* sineTable = ft->mSine;
@@ -574,7 +574,7 @@ void LinXFade2_next_k(LinXFade2* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* leftin = ZIN(0);
     float* rightin = ZIN(1);
-    float pos = ZIN0(2);
+    float pos = IN0(2);
     float amp = unit->m_amp;
 
     if (pos != unit->m_pos) {
@@ -610,7 +610,7 @@ FLATTEN void LinXFade2_next_i_nova(LinXFade2* unit, int inNumSamples) {
 }
 
 FLATTEN void LinXFade2_next_k_nova(LinXFade2* unit, int inNumSamples) {
-    float pos = ZIN0(2);
+    float pos = IN0(2);
     float amp = unit->m_amp;
 
     if (pos != unit->m_pos) {
@@ -664,7 +664,7 @@ void LinXFade2_Ctor(LinXFade2* unit) {
         break;
     }
 
-    unit->m_pos = ZIN0(2);
+    unit->m_pos = IN0(2);
     unit->m_pos = sc_clip(unit->m_pos, -1.f, 1.f);
     unit->m_amp = unit->m_pos * 0.5f + 0.5f;
 
@@ -678,8 +678,8 @@ void Pan2_next_ak(Pan2* unit, int inNumSamples) {
     float* leftout = ZOUT(0);
     float* rightout = ZOUT(1);
     float* in = ZIN(0);
-    float pos = ZIN0(1);
-    float level = ZIN0(2);
+    float pos = IN0(1);
+    float level = IN0(2);
     float leftamp = unit->m_leftamp;
     float rightamp = unit->m_rightamp;
 
@@ -707,8 +707,8 @@ void Pan2_next_ak(Pan2* unit, int inNumSamples) {
 
 #ifdef NOVA_SIMD
 void Pan2_next_ak_nova(Pan2* unit, int inNumSamples) {
-    float pos = ZIN0(1);
-    float level = ZIN0(2);
+    float pos = IN0(1);
+    float level = IN0(2);
     float leftamp = unit->m_leftamp;
     float rightamp = unit->m_rightamp;
 
@@ -734,8 +734,8 @@ void Pan2_next_ak_nova(Pan2* unit, int inNumSamples) {
 }
 
 void Pan2_next_ak_nova_64(Pan2* unit, int inNumSamples) {
-    float pos = ZIN0(1);
-    float level = ZIN0(2);
+    float pos = IN0(1);
+    float level = IN0(2);
     float leftamp = unit->m_leftamp;
     float rightamp = unit->m_rightamp;
 
@@ -768,7 +768,7 @@ void Pan2_next_aa(Pan2* unit, int inNumSamples) {
     float* rightout = ZOUT(1);
     float* in = ZIN(0);
     float* pos = ZIN(1);
-    float nextlevel = ZIN0(2);
+    float nextlevel = IN0(2);
     float level = unit->m_level;
 
     if (level != nextlevel) {
@@ -803,8 +803,8 @@ void Pan2_Ctor(Pan2* unit) {
 #endif
     }
 
-    unit->m_pos = ZIN0(1);
-    unit->m_level = ZIN0(2);
+    unit->m_pos = IN0(1);
+    unit->m_level = IN0(2);
     int32 ipos = (int32)(1024.f * unit->m_pos + 1024.f + 0.5f);
     ipos = sc_clip(ipos, 0, 2048);
 
@@ -818,9 +818,9 @@ void Pan2_Ctor(Pan2* unit) {
 void Pan4_Ctor(Pan4* unit) {
     SETCALC(Pan4_next);
     // float *in = ZIN(0);
-    float xpos = ZIN0(1);
-    float ypos = ZIN0(2);
-    float level = ZIN0(3);
+    float xpos = IN0(1);
+    float ypos = IN0(2);
+    float level = IN0(3);
 
     unit->m_xpos = xpos;
     unit->m_ypos = ypos;
@@ -864,7 +864,7 @@ void Pan4_Ctor(Pan4* unit) {
     unit->m_LB_amp = leftamp * backamp;
     unit->m_RB_amp = rightamp * backamp;
 
-    float z = ZIN0(0);
+    float z = IN0(0);
     ZOUT0(0) = z * unit->m_LF_amp;
     ZOUT0(1) = z * unit->m_RF_amp;
     ZOUT0(2) = z * unit->m_LB_amp;
@@ -878,9 +878,9 @@ void Pan4_next(Pan4* unit, int inNumSamples) {
     float* RBout = ZOUT(3);
 
     float* in = ZIN(0);
-    float xpos = ZIN0(1);
-    float ypos = ZIN0(2);
-    float level = ZIN0(3);
+    float xpos = IN0(1);
+    float ypos = IN0(2);
+    float level = IN0(3);
 
     float LF_amp = unit->m_LF_amp;
     float RF_amp = unit->m_RF_amp;
@@ -952,9 +952,9 @@ void Pan4_next(Pan4* unit, int inNumSamples) {
 
 void PanB_Ctor(PanB* unit) {
     SETCALC(PanB_next);
-    float azimuth = unit->m_azimuth = ZIN0(1);
-    float elevation = unit->m_elevation = ZIN0(2);
-    float level = unit->m_level = ZIN0(3);
+    float azimuth = unit->m_azimuth = IN0(1);
+    float elevation = unit->m_elevation = IN0(2);
+    float level = unit->m_level = IN0(3);
 
     int kSineSize = ft->mSineSize;
     int kSineMask = kSineSize - 1;
@@ -984,9 +984,9 @@ void PanB_next(PanB* unit, int inNumSamples) {
     float* Zout = ZOUT(3);
 
     float* in = ZIN(0);
-    float azimuth = ZIN0(1);
-    float elevation = ZIN0(2);
-    float level = ZIN0(3);
+    float azimuth = IN0(1);
+    float elevation = IN0(2);
+    float level = IN0(3);
 
     float W_amp = unit->m_W_amp;
     float X_amp = unit->m_X_amp;
@@ -1040,8 +1040,8 @@ void PanB2_next(PanB2* unit, int inNumSamples) {
     float* Yout = ZOUT(2);
 
     float* in = ZIN(0);
-    float azimuth = ZIN0(1);
-    float level = ZIN0(2);
+    float azimuth = IN0(1);
+    float level = IN0(2);
 
     float W_amp = unit->m_W_amp;
     float X_amp = unit->m_X_amp;
@@ -1085,8 +1085,8 @@ FLATTEN void PanB2_next_nova(PanB2* unit, int inNumSamples) {
     float* Yout = OUT(2);
 
     float* in = IN(0);
-    float azimuth = ZIN0(1);
-    float level = ZIN0(2);
+    float azimuth = IN0(1);
+    float level = IN0(2);
 
     float W_amp = unit->m_W_amp;
     float X_amp = unit->m_X_amp;
@@ -1136,8 +1136,8 @@ void PanB2_Ctor(PanB2* unit) {
 #endif
         SETCALC(PanB2_next);
 
-    float azimuth = unit->m_azimuth = ZIN0(1);
-    float level = unit->m_level = ZIN0(2);
+    float azimuth = unit->m_azimuth = IN0(1);
+    float level = unit->m_level = IN0(2);
 
     int kSineSize = ft->mSineSize;
     int kSineMask = kSineSize - 1;
@@ -1164,8 +1164,8 @@ void BiPanB2_next(BiPanB2* unit, int inNumSamples) {
 
     float* inA = ZIN(0);
     float* inB = ZIN(1);
-    float azimuth = ZIN0(2);
-    float level = ZIN0(3);
+    float azimuth = IN0(2);
+    float level = IN0(3);
 
     float W_amp = unit->m_W_amp;
     float X_amp = unit->m_X_amp;
@@ -1212,8 +1212,8 @@ void BiPanB2_next(BiPanB2* unit, int inNumSamples) {
 void BiPanB2_Ctor(BiPanB2* unit) {
     SETCALC(BiPanB2_next);
 
-    float azimuth = unit->m_azimuth = ZIN0(2);
-    float level = unit->m_level = ZIN0(3);
+    float azimuth = unit->m_azimuth = IN0(2);
+    float level = unit->m_level = IN0(3);
 
     int kSineSize = ft->mSineSize;
     int kSineMask = kSineSize - 1;
@@ -1298,10 +1298,10 @@ void PanAz_Dtor(PanAz* unit) {
 }
 
 void PanAz_next_ak(PanAz* unit, int inNumSamples) {
-    float pos = ZIN0(1);
-    float level = ZIN0(2);
-    float width = std::abs(ZIN0(3));
-    float orientation = ZIN0(4);
+    float pos = IN0(1);
+    float level = IN0(2);
+    float width = std::abs(IN0(3));
+    float orientation = IN0(4);
 
     int numOutputs = unit->mNumOutputs;
     float rwidth = static_cast<float>(sc_reciprocal(static_cast<double>(width)));
@@ -1343,10 +1343,10 @@ void PanAz_next_ak(PanAz* unit, int inNumSamples) {
 
 #ifdef NOVA_SIMD
 FLATTEN void PanAz_next_ak_nova(PanAz* unit, int inNumSamples) {
-    float pos = ZIN0(1);
-    float level = ZIN0(2);
-    float width = std::abs(ZIN0(3));
-    float orientation = ZIN0(4);
+    float pos = IN0(1);
+    float level = IN0(2);
+    float width = std::abs(IN0(3));
+    float orientation = IN0(4);
 
     int numOutputs = unit->mNumOutputs;
     float rwidth = static_cast<float>(sc_reciprocal(static_cast<double>(width)));
@@ -1386,9 +1386,9 @@ FLATTEN void PanAz_next_ak_nova(PanAz* unit, int inNumSamples) {
 #endif
 
 void PanAz_next_aa(PanAz* unit, int inNumSamples) {
-    float level = ZIN0(2);
-    float width = std::abs(ZIN0(3));
-    float orientation = ZIN0(4);
+    float level = IN0(2);
+    float width = std::abs(IN0(3));
+    float orientation = IN0(4);
 
     int numOutputs = unit->mNumOutputs;
     float rwidth = static_cast<float>(sc_reciprocal(static_cast<double>(width)));
@@ -1432,7 +1432,7 @@ void Rotate2_next_ak(Rotate2* unit, int inNumSamples) {
     float* yout = ZOUT(1);
     float* xin = ZIN(0);
     float* yin = ZIN(1);
-    float pos = ZIN0(2);
+    float pos = IN0(2);
     float sint = unit->m_sint;
     float cost = unit->m_cost;
 
@@ -1462,7 +1462,7 @@ void Rotate2_next_ak(Rotate2* unit, int inNumSamples) {
 void Rotate2_Ctor(Rotate2* unit) {
     SETCALC(Rotate2_next_ak);
 
-    unit->m_pos = ZIN0(2);
+    unit->m_pos = IN0(2);
     int32 isinpos = 8191 & (int32)(4096.f * unit->m_pos);
     int32 icospos = 8191 & (2048 + isinpos);
 
@@ -1484,7 +1484,7 @@ void DecodeB2_Ctor(DecodeB2* unit) {
 
     DecodeB2_next(unit, 1);
 
-    float orientation = ZIN0(3);
+    float orientation = IN0(3);
 
     int numOutputs = unit->mNumOutputs;
     float angle = twopi_f / numOutputs;

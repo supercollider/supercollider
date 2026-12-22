@@ -1028,7 +1028,7 @@ void KeyTrack_Ctor(KeyTrack* unit) {
     //	}
 
     // triggers
-    // unit->m_triggerid=(int)ZIN0(1);
+    // unit->m_triggerid=(int)IN0(1);
 
     unit->m_currentKey = 0;
 
@@ -1048,11 +1048,11 @@ void KeyTrack_next(KeyTrack* unit, int wrongNumSamples) {
 
     // float *output = ZOUT(0);
 
-    float fbufnum = ZIN0(0) + 0.001;
+    float fbufnum = IN0(0) + 0.001;
 
     // next FFT bufffer ready, update
     // assuming at this point that buffer precalculated for any resampling
-    if (fbufnum > -0.01f) { // && ( ZIN0(3)<0.5)
+    if (fbufnum > -0.01f) { // && ( IN0(3)<0.5)
 
         // unit->m_frame= unit->m_frame+1;
         KeyTrack_calculatekey(unit, (uint32)fbufnum);
@@ -1118,7 +1118,7 @@ void KeyTrack_calculatekey(KeyTrack* unit, uint32 ibufnum) {
     float* weights = unit->m_weights;
     int* bins = unit->m_bins;
 
-    float chromaleak = ZIN0(2);
+    float chromaleak = IN0(2);
 
     // zero for new round (should add leaky integrator here!
     for (int i = 0; i < 12; ++i)
@@ -1208,7 +1208,7 @@ void KeyTrack_calculatekey(KeyTrack* unit, uint32 ibufnum) {
         key[12 + i] = sum;
     }
 
-    float keyleak = ZIN0(1); // fade parameter to 0.01 for histogram in seconds, convert to FFT frames
+    float keyleak = IN0(1); // fade parameter to 0.01 for histogram in seconds, convert to FFT frames
 
     // keyleak in seconds, convert to drop time in FFT hop frames (FRAMEPERIOD)
     keyleak = sc_max(0.001f, keyleak / unit->m_frameperiod); // FRAMEPERIOD;

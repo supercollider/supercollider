@@ -35,7 +35,7 @@
 // for operation on one buffer
 // almost like PV_GET_BUF except it outputs unit->outval rather than -1 when FFT not triggered
 #define Onsets_GET_BUF                                                                                                 \
-    float fbufnum = ZIN0(0);                                                                                           \
+    float fbufnum = IN0(0);                                                                                            \
     if (fbufnum < 0.f) {                                                                                               \
         ZOUT0(0) = unit->outval;                                                                                       \
         return;                                                                                                        \
@@ -64,7 +64,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void Onsets_Ctor(Onsets* unit) {
-    if (ZIN0(8) > 0)
+    if (IN0(8) > 0)
         SETCALC(Onsets_next_rawodf);
     else
         SETCALC(Onsets_next);
@@ -86,9 +86,9 @@ void Onsets_next(Onsets* unit, int inNumSamples) {
 
     OnsetsDS* ods = unit->m_ods;
 
-    int odftype = (int)ZIN0(2);
-    float relaxtime = ZIN0(3);
-    int medspan = (int)ZIN0(6);
+    int odftype = (int)IN0(2);
+    float relaxtime = IN0(3);
+    int medspan = (int)IN0(6);
 
     if (unit->m_needsinit) {
         // Init happens here because we need to be sure about FFT size.
@@ -103,10 +103,10 @@ void Onsets_next(Onsets* unit, int inNumSamples) {
 
     // Here is the best place to set parameters - after init is ensured
     // These are "painless" to set:
-    ods->thresh = ZIN0(1);
-    ods->floor = ZIN0(4);
-    ods->mingap = (int)ZIN0(5);
-    ods->whtype = (int)ZIN0(7);
+    ods->thresh = IN0(1);
+    ods->floor = IN0(4);
+    ods->mingap = (int)IN0(5);
+    ods->whtype = (int)IN0(7);
 
     // Now to process
     unit->outval = onsetsds_process(ods, (float*)p);
@@ -123,9 +123,9 @@ void Onsets_next_rawodf(Onsets* unit, int inNumSamples) {
 
     OnsetsDS* ods = unit->m_ods;
 
-    int odftype = (int)ZIN0(2);
-    float relaxtime = ZIN0(3);
-    int medspan = (int)ZIN0(6);
+    int odftype = (int)IN0(2);
+    float relaxtime = IN0(3);
+    int medspan = (int)IN0(6);
 
     if (unit->m_needsinit) {
         // Init happens here because we need to be sure about FFT size.
@@ -140,10 +140,10 @@ void Onsets_next_rawodf(Onsets* unit, int inNumSamples) {
 
     // Here is the best place to set parameters - after init is ensured
     // These are "painless" to set:
-    ods->thresh = ZIN0(1);
-    ods->floor = ZIN0(4);
-    ods->mingap = (int)ZIN0(5);
-    ods->whtype = (int)ZIN0(7);
+    ods->thresh = IN0(1);
+    ods->floor = IN0(4);
+    ods->mingap = (int)IN0(5);
+    ods->whtype = (int)IN0(7);
 
     // Now to process
     onsetsds_process(ods, (float*)p);

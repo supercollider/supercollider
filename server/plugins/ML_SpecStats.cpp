@@ -64,7 +64,7 @@ struct SpecCentroid : FFTAnalyser_Unit
 // for operation on one buffer
 // just like PV_GET_BUF except it outputs unit->outval rather than -1 when FFT not triggered
 #define FFTAnalyser_GET_BUF                                                                                            \
-    float fbufnum = ZIN0(0);                                                                                           \
+    float fbufnum = IN0(0);                                                                                            \
     if (fbufnum < 0.f) {                                                                                               \
         ZOUT0(0) = unit->outval;                                                                                       \
         return;                                                                                                        \
@@ -196,8 +196,8 @@ void SpecFlatness_next(SpecFlatness* unit, int inNumSamples) {
 void SpecPcile_Ctor(SpecPcile* unit) {
     SETCALC(SpecPcile_next);
 
-    unit->m_interpolate = ZIN0(2) > 0.f;
-    unit->m_binout = ZIN0(3) > 0.f;
+    unit->m_interpolate = IN0(2) > 0.f;
+    unit->m_binout = IN0(3) > 0.f;
 
     ZOUT0(0) = unit->outval = 0.;
     unit->m_tempbuf = nullptr;
@@ -219,7 +219,7 @@ void SpecPcile_next(SpecPcile* unit, int inNumSamples) {
     else if (numbins != unit->m_numbins) return;
 
     // Percentile value as a fraction. eg: 0.5 == 50-percentile (median).
-    float fraction = ZIN0(1);
+    float fraction = IN0(1);
     bool binout = unit->m_binout; // if true, output the bin number instead of freq
     bool interpolate = unit->m_interpolate;
 

@@ -109,7 +109,7 @@ void RunningSum_Dtor(RunningSum* unit);
 
 
 void PV_OnsetDetectionBase_Ctor(PV_OnsetDetectionBase* unit) {
-    float fbufnum = ZIN0(0);
+    float fbufnum = IN0(0);
     unit->m_prevframe = nullptr;
 
     PV_FEAT_GET_BUF_UNLOCKED
@@ -153,7 +153,7 @@ void PV_JensenAndersen_Dtor(PV_JensenAndersen* unit) { PV_OnsetDetectionBase_Dto
 
 void PV_JensenAndersen_next(PV_JensenAndersen* unit, int inNumSamples) {
     float outval = 0.0;
-    float fbufnum = ZIN0(0);
+    float fbufnum = IN0(0);
 
     if (unit->m_waiting == 1) {
         unit->m_waitSamp += inNumSamples;
@@ -221,16 +221,16 @@ void PV_JensenAndersen_next(PV_JensenAndersen* unit, int inNumSamples) {
         // does this trigger?
         // may need to take derivatives across previous frames by storing old values
 
-        float sum = (ZIN0(1) * scdiff) + (ZIN0(2) * hfediff) + (ZIN0(3) * hfcdiff) + (ZIN0(4) * sfdiff);
+        float sum = (IN0(1) * scdiff) + (IN0(2) * hfediff) + (IN0(3) * hfcdiff) + (IN0(4) * sfdiff);
 
-        // printf("sum %f thresh %f \n",sum, ZIN0(7));
+        // printf("sum %f thresh %f \n",sum, IN0(7));
 
         // if over threshold, may also impose a wait here
-        if (sum > ZIN0(5) && (unit->m_waiting == 0)) { // printf("bang! \n");
+        if (sum > IN0(5) && (unit->m_waiting == 0)) { // printf("bang! \n");
             outval = 1.0;
             unit->m_waiting = 1;
             unit->m_waitSamp = inNumSamples;
-            unit->m_waitLen = (int)(ZIN0(6) * (world->mSampleRate));
+            unit->m_waitLen = (int)(IN0(6) * (world->mSampleRate));
         }
 
         // take copy of this frame's magnitudes as prevframe
@@ -266,7 +266,7 @@ static const float lmult = 1.442695040889; // loge(2) reciprocal
 
 void PV_HainsworthFoote_next(PV_HainsworthFoote* unit, int inNumSamples) {
     float outval = 0.0;
-    float fbufnum = ZIN0(0);
+    float fbufnum = IN0(0);
 
     if (unit->m_waiting == 1) {
         unit->m_waitSamp += inNumSamples;
@@ -321,16 +321,16 @@ void PV_HainsworthFoote_next(PV_HainsworthFoote* unit, int inNumSamples) {
         // printf("mkl %f foote %f \n",mkl, foote);
 
         unit->m_prevNorm = norm;
-        float sum = (ZIN0(1) * mkl) + (ZIN0(2) * foote);
+        float sum = (IN0(1) * mkl) + (IN0(2) * foote);
 
-        // printf("sum %f thresh %f \n",sum, ZIN0(7));
+        // printf("sum %f thresh %f \n",sum, IN0(7));
 
         // if over threshold, may also impose a 50mS wait here
-        if (sum > ZIN0(3) && (unit->m_waiting == 0)) {
+        if (sum > IN0(3) && (unit->m_waiting == 0)) {
             outval = 1.0;
             unit->m_waiting = 1;
             unit->m_waitSamp = inNumSamples;
-            unit->m_waitLen = (int)(ZIN0(4) * FULLRATE);
+            unit->m_waitLen = (int)(IN0(4) * FULLRATE);
         }
 
         // take copy of this frame's magnitudes as prevframe
@@ -346,7 +346,7 @@ void PV_HainsworthFoote_next(PV_HainsworthFoote* unit, int inNumSamples) {
 void RunningSum_Ctor(RunningSum* unit) {
     SETCALC(RunningSum_next_k);
 
-    unit->msamp = (int)ZIN0(1);
+    unit->msamp = (int)IN0(1);
 
     // unit->mmeanmult= 1.0f/(unit->msamp);
     unit->msum = 0.0f;

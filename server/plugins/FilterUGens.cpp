@@ -471,7 +471,7 @@ void MoogFF_Ctor(MoogFF* unit);
 void Ramp_next(Ramp* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = IN(0);
-    float period = ZIN0(1);
+    float period = IN0(1);
 
     double slope = unit->m_slope;
     double level = unit->m_level;
@@ -500,8 +500,8 @@ void Ramp_next_1(Ramp* unit, int inNumSamples) {
     *out = unit->m_level;
     unit->m_level += unit->m_slope;
     if (--unit->m_counter <= 0) {
-        float in = ZIN0(0);
-        float period = ZIN0(1);
+        float in = IN0(0);
+        float period = IN0(1);
         int counter = (int)(period * SAMPLERATE);
         unit->m_counter = counter = sc_max(1, counter);
         unit->m_slope = (in - unit->m_level) / counter;
@@ -516,7 +516,7 @@ void Ramp_Ctor(Ramp* unit) {
     }
 
     unit->m_counter = 1;
-    unit->m_level = ZIN0(0);
+    unit->m_level = IN0(0);
     unit->m_slope = 0.f;
     ZOUT0(0) = unit->m_level;
 }
@@ -526,7 +526,7 @@ void Ramp_Ctor(Ramp* unit) {
 void Lag_next(Lag* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float lag = ZIN0(1);
+    float lag = IN0(1);
 
     double y1 = unit->m_y1;
     double b1 = unit->m_b1;
@@ -570,7 +570,7 @@ void Lag_Ctor(Lag* unit) {
 
     unit->m_lag = uninitializedControl;
     unit->m_b1 = 0.f;
-    unit->m_y1 = ZIN0(0);
+    unit->m_y1 = IN0(0);
     Lag_next(unit, 1);
 }
 
@@ -578,8 +578,8 @@ void Lag_Ctor(Lag* unit) {
 void LagUD_next(LagUD* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float lagu = ZIN0(1);
-    float lagd = ZIN0(2);
+    float lagu = IN0(1);
+    float lagd = IN0(2);
 
     double y1 = unit->m_y1;
     double b1u = unit->m_b1u;
@@ -608,7 +608,7 @@ void LagUD_Ctor(LagUD* unit) {
     unit->m_lagd = uninitializedControl;
     unit->m_b1u = 0.f;
     unit->m_b1d = 0.f;
-    unit->m_y1 = ZIN0(0);
+    unit->m_y1 = IN0(0);
     LagUD_next(unit, 1);
 }
 
@@ -617,7 +617,7 @@ void LagUD_Ctor(LagUD* unit) {
 static void Lag2_next_k(Lag2* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float lag = ZIN0(1);
+    float lag = IN0(1);
 
     double y1a = unit->m_y1a;
     double y1b = unit->m_y1b;
@@ -656,7 +656,7 @@ static void Lag2_next_1_i(Lag2* unit, int inNumSamples) {
     double y1b = unit->m_y1b;
     double b1 = unit->m_b1;
 
-    float y0a = ZIN0(0);
+    float y0a = IN0(0);
     y1a = y0a + b1 * (y1a - y0a);
     y1b = y1a + b1 * (y1b - y1a);
     ZOUT0(0) = y1b;
@@ -682,7 +682,7 @@ void Lag2_Ctor(Lag2* unit) {
 
     unit->m_lag = uninitializedControl;
     unit->m_b1 = 0.f;
-    unit->m_y1a = unit->m_y1b = ZIN0(0);
+    unit->m_y1a = unit->m_y1b = IN0(0);
     Lag2_next_k(unit, 1);
 }
 
@@ -691,8 +691,8 @@ void Lag2_Ctor(Lag2* unit) {
 void Lag2UD_next(Lag2UD* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float lagu = ZIN0(1);
-    float lagd = ZIN0(2);
+    float lagu = IN0(1);
+    float lagd = IN0(2);
 
     double y1a = unit->m_y1a;
     double y1b = unit->m_y1b;
@@ -729,7 +729,7 @@ void Lag2UD_Ctor(Lag2UD* unit) {
     unit->m_lagd = 0.f;
     unit->m_b1u = 0.f;
     unit->m_b1d = 0.f;
-    unit->m_y1a = unit->m_y1b = ZIN0(0);
+    unit->m_y1a = unit->m_y1b = IN0(0);
     Lag2UD_next(unit, 1);
 }
 
@@ -738,7 +738,7 @@ void Lag2UD_Ctor(Lag2UD* unit) {
 void Lag3_next(Lag3* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float lag = ZIN0(1);
+    float lag = IN0(1);
 
     double y1a = unit->m_y1a;
     double y1b = unit->m_y1b;
@@ -797,7 +797,7 @@ void Lag3_Ctor(Lag3* unit) {
 
     unit->m_lag = uninitializedControl;
     unit->m_b1 = 0.f;
-    unit->m_y1a = unit->m_y1b = unit->m_y1c = ZIN0(0);
+    unit->m_y1a = unit->m_y1b = unit->m_y1c = IN0(0);
     Lag3_next(unit, 1);
 }
 
@@ -806,8 +806,8 @@ void Lag3_Ctor(Lag3* unit) {
 void Lag3UD_next(Lag3UD* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float lagu = ZIN0(1);
-    float lagd = ZIN0(2);
+    float lagu = IN0(1);
+    float lagd = IN0(2);
 
     double y1a = unit->m_y1a;
     double y1b = unit->m_y1b;
@@ -850,7 +850,7 @@ void Lag3UD_Ctor(Lag3UD* unit) {
     unit->m_b1u = 0.f;
     unit->m_b1d = 0.f;
 
-    unit->m_y1a = unit->m_y1b = unit->m_y1c = ZIN0(0);
+    unit->m_y1a = unit->m_y1b = unit->m_y1c = IN0(0);
     Lag3UD_next(unit, 1);
 }
 
@@ -859,7 +859,7 @@ void Lag3UD_Ctor(Lag3UD* unit) {
 void VarLag_next(VarLag* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = IN(0);
-    float lagTime = ZIN0(1);
+    float lagTime = IN0(1);
     double slope = unit->m_slope;
     double level = unit->m_level;
     int counter = unit->m_counter;
@@ -899,7 +899,7 @@ void VarLag_next(VarLag* unit, int inNumSamples) {
 void VarLag_next_1(VarLag* unit, int inNumSamples) {
     float* out = OUT(0);
     float in = *IN(0);
-    float lagTime = ZIN0(1);
+    float lagTime = IN0(1);
     int counter = unit->m_counter;
     if (in != unit->m_in) {
         counter = (int)(lagTime * SAMPLERATE);
@@ -936,8 +936,8 @@ void VarLag_Ctor(VarLag* unit) {
         SETCALC(VarLag_next);
     }
     float in = *IN(0);
-    float lagTime = ZIN0(1);
-    unit->m_level = ZIN0(2);
+    float lagTime = IN0(1);
+    unit->m_level = IN0(2);
     int counter = (int)(lagTime * SAMPLERATE);
     unit->m_counter = counter = sc_max(1, counter);
     unit->m_slope = (in - unit->m_level) / counter;
@@ -968,7 +968,7 @@ void OnePole_next_k(OnePole* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
     double b1 = unit->m_b1;
-    unit->m_b1 = ZIN0(1);
+    unit->m_b1 = IN0(1);
 
     double y1 = unit->m_y1;
 
@@ -998,7 +998,7 @@ void OnePole_Ctor(OnePole* unit) {
     } else {
         SETCALC(OnePole_next_k);
     }
-    unit->m_b1 = ZIN0(1);
+    unit->m_b1 = IN0(1);
     unit->m_y1 = 0.f;
     OnePole_next_a(unit, 1);
 }
@@ -1007,8 +1007,8 @@ void OnePole_Ctor(OnePole* unit) {
 
 void OneZero_Ctor(OneZero* unit) {
     SETCALC(OneZero_next);
-    unit->m_b1 = ZIN0(1);
-    unit->m_x1 = ZIN0(0);
+    unit->m_b1 = IN0(1);
+    unit->m_x1 = IN0(0);
     OneZero_next(unit, 1);
 }
 
@@ -1019,7 +1019,7 @@ void OneZero_next(OneZero* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
     double b1 = unit->m_b1;
-    unit->m_b1 = ZIN0(1);
+    unit->m_b1 = IN0(1);
 
     double x1 = unit->m_x1;
     if (b1 == unit->m_b1) {
@@ -1049,9 +1049,9 @@ void Integrator_Ctor(Integrator* unit) {
         SETCALC(Integrator_next_i);
     else
         SETCALC(Integrator_next);
-    unit->m_b1 = ZIN0(1);
+    unit->m_b1 = IN0(1);
     unit->m_y1 = 0.f;
-    ZOUT0(0) = ZIN0(0); // out = in + (coef * out[-1]); out[-1] = 0
+    ZOUT0(0) = IN0(0); // out = in + (coef * out[-1]); out[-1] = 0
 }
 
 void Integrator_next_i(Integrator* unit, int inNumSamples) {
@@ -1074,7 +1074,7 @@ void Integrator_next_i(Integrator* unit, int inNumSamples) {
 void Integrator_next(Integrator* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    double newB1 = ZIN0(1);
+    double newB1 = IN0(1);
 
     double b1 = unit->m_b1;
     double y1 = unit->m_y1;
@@ -1113,7 +1113,7 @@ void Decay_Ctor(Decay* unit) {
 void Decay_next(Decay* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float decayTime = ZIN0(1);
+    float decayTime = IN0(1);
 
     double y1 = unit->m_y1;
     double b1 = unit->m_b1;
@@ -1139,8 +1139,8 @@ void Decay_next(Decay* unit, int inNumSamples) {
 void Decay2_Ctor(Decay2* unit) {
     SETCALC(Decay2_next);
 
-    float attackTime = ZIN0(1);
-    float decayTime = ZIN0(2);
+    float attackTime = IN0(1);
+    float decayTime = IN0(2);
     unit->m_b1a = decayTime == 0.f ? 0.f : exp(log001 / (decayTime * SAMPLERATE));
     unit->m_b1b = attackTime == 0.f ? 0.f : exp(log001 / (attackTime * SAMPLERATE));
     unit->m_decayTime = decayTime;
@@ -1157,8 +1157,8 @@ void Decay2_Ctor(Decay2* unit) {
 void Decay2_next(Decay2* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float attackTime = ZIN0(1);
-    float decayTime = ZIN0(2);
+    float attackTime = IN0(1);
+    float decayTime = IN0(2);
 
     double y1a = unit->m_y1a;
     double y1b = unit->m_y1b;
@@ -1218,7 +1218,7 @@ void LeakDC_next_i(LeakDC* unit, int inNumSamples) {
 }
 
 void LeakDC_next(LeakDC* unit, int inNumSamples) {
-    if (ZIN0(1) == unit->m_b1) {
+    if (IN0(1) == unit->m_b1) {
         if ((inNumSamples & 3) == 0)
             LeakDC_next_i_4(unit, inNumSamples);
         else
@@ -1227,7 +1227,7 @@ void LeakDC_next(LeakDC* unit, int inNumSamples) {
         float* out = ZOUT(0);
         float* in = ZIN(0);
         double b1 = unit->m_b1;
-        unit->m_b1 = ZIN0(1);
+        unit->m_b1 = IN0(1);
 
         double y1 = unit->m_y1;
         double x1 = unit->m_x1;
@@ -1241,12 +1241,12 @@ void LeakDC_next(LeakDC* unit, int inNumSamples) {
 
 
 void LeakDC_next_1(LeakDC* unit, int inNumSamples) {
-    double b1 = unit->m_b1 = ZIN0(1);
+    double b1 = unit->m_b1 = IN0(1);
 
     double y1 = unit->m_y1;
     double x1 = unit->m_x1;
 
-    double x0 = ZIN0(0);
+    double x0 = IN0(0);
     ZOUT0(0) = y1 = x0 - x1 + b1 * y1;
     x1 = x0;
 
@@ -1268,7 +1268,7 @@ void LeakDC_Ctor(LeakDC* unit) {
             SETCALC(LeakDC_next);
     }
     unit->m_b1 = 0.0;
-    unit->m_x1 = ZIN0(0);
+    unit->m_x1 = IN0(0);
     unit->m_y1 = 0.0;
     LeakDC_next_1(unit, 1);
 }
@@ -1296,8 +1296,8 @@ void TwoPole_next(TwoPole* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float freq = ZIN0(1);
-    float reson = ZIN0(2);
+    float freq = IN0(1);
+    float reson = IN0(2);
 
     double y0;
     double y1 = unit->m_y1;
@@ -1354,8 +1354,8 @@ void TwoZero_next(TwoZero* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float freq = ZIN0(1);
-    float reson = ZIN0(2);
+    float freq = IN0(1);
+    float reson = IN0(2);
 
     double x0;
     double x1 = unit->m_x1;
@@ -1415,8 +1415,8 @@ void APF_next(APF* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float freq = ZIN0(1);
-    float reson = ZIN0(2);
+    float freq = IN0(1);
+    float reson = IN0(2);
 
     double x0, y0;
     double y1 = unit->m_y1;
@@ -1465,7 +1465,7 @@ void APF_next(APF* unit, int inNumSamples) {
 void LPZ1_Ctor(LPZ1* unit) {
     // printf("LPZ1_Reset\n");
     SETCALC(LPZ1_next);
-    unit->m_x1 = ZIN0(0);
+    unit->m_x1 = IN0(0);
     LPZ1_next(unit, 1);
 }
 
@@ -1494,7 +1494,7 @@ void LPZ1_next(LPZ1* unit, int inNumSamples) {
 void HPZ1_Ctor(HPZ1* unit) {
     // printf("HPZ1_Reset\n");
     SETCALC(HPZ1_next);
-    unit->m_x1 = ZIN0(0);
+    unit->m_x1 = IN0(0);
     HPZ1_next(unit, 1);
 }
 
@@ -1525,7 +1525,7 @@ void HPZ1_next(HPZ1* unit, int inNumSamples) {
 void Slope_Ctor(Slope* unit) {
     // printf("Slope_Reset\n");
     SETCALC(Slope_next);
-    unit->m_x1 = ZIN0(0);
+    unit->m_x1 = IN0(0);
     // printf("Slope_Reset %g\n", unit->m_x1);
     Slope_next(unit, 1);
 }
@@ -1577,7 +1577,7 @@ void Flip_Ctor(Flip* unit) {
         Flip_next_odd(unit, 1);
     } else {
         SETCALC(Flip_next_even);
-        ZOUT0(0) = ZIN0(0);
+        ZOUT0(0) = IN0(0);
     }
 }
 
@@ -1636,7 +1636,7 @@ void Delay2_next(Delay2* unit, int inNumSamples) {
 void LPZ2_Ctor(LPZ2* unit) {
     // printf("LPZ2_Reset\n");
     SETCALC(LPZ2_next);
-    unit->m_x1 = unit->m_x2 = ZIN0(0);
+    unit->m_x1 = unit->m_x2 = IN0(0);
     PUSH_LOOPVALS
     LPZ2_next(unit, 1);
     POP_LOOPVALS
@@ -1668,7 +1668,7 @@ void LPZ2_next(LPZ2* unit, int inNumSamples) {
 void HPZ2_Ctor(HPZ2* unit) {
     // printf("HPZ2_Reset\n");
     SETCALC(HPZ2_next);
-    unit->m_x1 = unit->m_x2 = ZIN0(0);
+    unit->m_x1 = unit->m_x2 = IN0(0);
     PUSH_LOOPVALS
     HPZ2_next(unit, 1);
     POP_LOOPVALS
@@ -1699,7 +1699,7 @@ void HPZ2_next(HPZ2* unit, int inNumSamples) {
 void BPZ2_Ctor(BPZ2* unit) {
     // printf("BPZ2_Reset\n");
     SETCALC(BPZ2_next);
-    unit->m_x1 = unit->m_x2 = ZIN0(0);
+    unit->m_x1 = unit->m_x2 = IN0(0);
     PUSH_LOOPVALS
     BPZ2_next(unit, 1);
     POP_LOOPVALS
@@ -1729,7 +1729,7 @@ void BPZ2_next(BPZ2* unit, int inNumSamples) {
 void BRZ2_Ctor(BRZ2* unit) {
     // printf("BRZ2_Reset\n");
     SETCALC(BRZ2_next);
-    unit->m_x1 = unit->m_x2 = ZIN0(0);
+    unit->m_x1 = unit->m_x2 = IN0(0);
     PUSH_LOOPVALS
     BRZ2_next(unit, 1);
     POP_LOOPVALS
@@ -1759,7 +1759,7 @@ void BRZ2_next(BRZ2* unit, int inNumSamples) {
 void Slew_Ctor(Slew* unit) {
     // printf("Slew_Reset\n");
     SETCALC(Slew_next);
-    unit->mLevel = ZIN0(0);
+    unit->mLevel = IN0(0);
     Slew_next(unit, 1);
 }
 
@@ -1770,8 +1770,8 @@ void Slew_next(Slew* unit, int inNumSamples) {
     float sampleDur = unit->mRate->mSampleDur;
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float upf = ZIN0(1) * sampleDur;
-    float dnf = 0.f - ZIN0(2) * sampleDur;
+    float upf = IN0(1) * sampleDur;
+    float dnf = 0.f - IN0(2) * sampleDur;
     double level = unit->mLevel;
     LOOP1(inNumSamples, double slope = ZXP(in) - level; level += sc_clip(slope, dnf, upf); ZXP(out) = level;);
     unit->mLevel = level;
@@ -1782,9 +1782,9 @@ void Slew_next(Slew* unit, int inNumSamples) {
     //printf("Slew_next_a\n");
 
     float *out = ZOUT(0);
-    float in = ZIN0(0);
-    float upf = ZIN0(1);
-    float dnf = ZIN0(2);
+    float in = IN0(0);
+    float upf = IN0(1);
+    float dnf = IN0(2);
     float level = unit->mLevel;
     float slope = ZXP(in) - level;
     if (slope > upf) slope = upf;
@@ -1821,8 +1821,8 @@ void RLPF_next(RLPF* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float freq = ZIN0(1);
-    float reson = ZIN0(2);
+    float freq = IN0(1);
+    float reson = IN0(2);
 
     double y0;
     double y1 = unit->m_y1;
@@ -1880,9 +1880,9 @@ void RLPF_next(RLPF* unit, int inNumSamples) {
 void RLPF_next_1(RLPF* unit, int inNumSamples) {
     // printf("RLPF_next_1\n");
 
-    float in = ZIN0(0);
-    float freq = ZIN0(1);
-    float reson = ZIN0(2);
+    float in = IN0(0);
+    float freq = IN0(1);
+    float reson = IN0(2);
 
     double y0;
     double y1 = unit->m_y1;
@@ -1948,8 +1948,8 @@ void RHPF_next(RHPF* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float freq = ZIN0(1);
-    float reson = ZIN0(2);
+    float freq = IN0(1);
+    float reson = IN0(2);
 
     double y1 = unit->m_y1;
     double y2 = unit->m_y2;
@@ -2006,9 +2006,9 @@ void RHPF_next(RHPF* unit, int inNumSamples) {
 void RHPF_next_1(RHPF* unit, int inNumSamples) {
     // printf("RHPFs_next_1\n");
 
-    float in = ZIN0(0);
-    float freq = ZIN0(1);
-    float reson = ZIN0(2);
+    float in = IN0(0);
+    float freq = IN0(1);
+    float reson = IN0(2);
 
     double y1 = unit->m_y1;
     double y2 = unit->m_y2;
@@ -2072,7 +2072,7 @@ void LPF_next(LPF* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float freq = ZIN0(1);
+    float freq = IN0(1);
 
     double y0;
     double y1 = unit->m_y1;
@@ -2127,8 +2127,8 @@ void LPF_next(LPF* unit, int inNumSamples) {
 
 void LPF_next_1(LPF* unit, int inNumSamples) {
     // printf("LPF_next\n");
-    float in = ZIN0(0);
-    float freq = ZIN0(1);
+    float in = IN0(0);
+    float freq = IN0(1);
 
     double y0;
     double y1 = unit->m_y1;
@@ -2188,7 +2188,7 @@ void HPF_Ctor(HPF* unit) {
 void HPF_next(HPF* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float freq = ZIN0(1);
+    float freq = IN0(1);
 
     double y1 = unit->m_y1;
     double y2 = unit->m_y2;
@@ -2244,8 +2244,8 @@ void HPF_next(HPF* unit, int inNumSamples) {
 }
 
 void HPF_next_1(HPF* unit, int inNumSamples) {
-    double in = ZIN0(0);
-    double freq = ZIN0(1);
+    double in = IN0(0);
+    double freq = IN0(1);
 
     double y1 = unit->m_y1;
     double y2 = unit->m_y2;
@@ -2308,8 +2308,8 @@ void BPF_next(BPF* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float freq = ZIN0(1);
-    float bw = ZIN0(2);
+    float freq = IN0(1);
+    float bw = IN0(2);
 
     double y0;
     double y1 = unit->m_y1;
@@ -2363,9 +2363,9 @@ void BPF_next(BPF* unit, int inNumSamples) {
 void BPF_next_1(BPF* unit, int inNumSamples) {
     // printf("BPF_next_1\n");
 
-    float in = ZIN0(0);
-    float freq = ZIN0(1);
-    float bw = ZIN0(2);
+    float in = IN0(0);
+    float freq = IN0(1);
+    float bw = IN0(2);
 
     double y0;
     double y1 = unit->m_y1;
@@ -2431,8 +2431,8 @@ void BRF_next(BRF* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float freq = ZIN0(1);
-    float bw = ZIN0(2);
+    float freq = IN0(1);
+    float bw = IN0(2);
 
     double ay;
     double y0;
@@ -2489,9 +2489,9 @@ void BRF_next(BRF* unit, int inNumSamples) {
 void BRF_next_1(BRF* unit, int inNumSamples) {
     // printf("BRF_next_1\n");
 
-    float in = ZIN0(0);
-    float freq = ZIN0(1);
-    float bw = ZIN0(2);
+    float in = IN0(0);
+    float freq = IN0(1);
+    float bw = IN0(2);
 
     double ay;
     double y0;
@@ -2559,9 +2559,9 @@ void MidEQ_next(MidEQ* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float freq = ZIN0(1);
-    float bw = ZIN0(2);
-    float db = ZIN0(3);
+    float freq = IN0(1);
+    float bw = IN0(2);
+    float db = IN0(3);
 
     double y0;
     double y1 = unit->m_y1;
@@ -2623,10 +2623,10 @@ static float Median_InsertMedian(Median* unit, float value);
 void Median_Ctor(Median* unit) {
     // printf("Median_Reset\n");
     SETCALC(Median_next);
-    float in = ZIN0(1);
+    float in = IN0(1);
     // a length below 1 leaves pos at -1 in Median_InsertMedian, which then indexes
     // m_medianValue out of bounds; 1 is the documented minimum and is a no-op
-    unit->m_medianSize = sc_clip((int)ZIN0(0), 1, kMAXMEDIANSIZE);
+    unit->m_medianSize = sc_clip((int)IN0(0), 1, kMAXMEDIANSIZE);
     Median_InitMedian(unit, unit->m_medianSize, in);
     ZOUT0(0) = Median_InsertMedian(unit, in);
 }
@@ -2711,8 +2711,8 @@ void Resonz_next(Resonz* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float freq = ZIN0(1);
-    float rq = ZIN0(2);
+    float freq = IN0(1);
+    float rq = IN0(2);
 
     double y0;
     double y1 = unit->m_y1;
@@ -2785,8 +2785,8 @@ void Ringz_next(Ringz* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float freq = ZIN0(1);
-    float decayTime = ZIN0(2);
+    float freq = IN0(1);
+    float decayTime = IN0(2);
 
     double y0;
     double y1 = unit->m_y1;
@@ -2860,9 +2860,9 @@ void Formlet_next(Formlet* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float freq = ZIN0(1);
-    float attackTime = ZIN0(2);
-    float decayTime = ZIN0(3);
+    float freq = IN0(1);
+    float attackTime = IN0(2);
+    float decayTime = IN0(3);
 
     double y00;
     double y10;
@@ -2941,10 +2941,10 @@ void Formlet_next(Formlet* unit, int inNumSamples) {
 void Formlet_next_1(Formlet* unit, int inNumSamples) {
     // printf("Formlet_next\n");
 
-    float in = ZIN0(0);
-    float freq = ZIN0(1);
-    float attackTime = ZIN0(2);
-    float decayTime = ZIN0(3);
+    float in = IN0(0);
+    float freq = IN0(1);
+    float attackTime = IN0(2);
+    float decayTime = IN0(3);
 
     double y00;
     double y10;
@@ -3025,9 +3025,9 @@ void FOS_Ctor(FOS* unit) {
         }
     };
     unit->m_y1 = 0.f;
-    unit->m_a0 = ZIN0(1);
-    unit->m_a1 = ZIN0(2);
-    unit->m_b1 = ZIN0(3);
+    unit->m_a0 = IN0(1);
+    unit->m_a1 = IN0(2);
+    unit->m_b1 = IN0(3);
     FOS_next_1(unit, 1);
 }
 
@@ -3044,10 +3044,10 @@ void FOS_next_a(FOS* unit, int inNumSamples) {
 }
 
 void FOS_next_1(FOS* unit, int inNumSamples) {
-    float in = ZIN0(0);
-    float a0 = ZIN0(1);
-    float a1 = ZIN0(2);
-    float b1 = ZIN0(3);
+    float in = IN0(0);
+    float a0 = IN0(1);
+    float a1 = IN0(2);
+    float b1 = IN0(3);
 
     double y1 = unit->m_y1;
 
@@ -3062,9 +3062,9 @@ void FOS_next_1(FOS* unit, int inNumSamples) {
 void FOS_next_k(FOS* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float next_a0 = ZIN0(1);
-    float next_a1 = ZIN0(2);
-    float next_b1 = ZIN0(3);
+    float next_a0 = IN0(1);
+    float next_a1 = IN0(2);
+    float next_b1 = IN0(3);
 
     double y1 = unit->m_y1;
     double a0 = unit->m_a0;
@@ -3102,11 +3102,11 @@ void SOS_Ctor(SOS* unit) {
     }
     unit->m_y1 = 0.f;
     unit->m_y2 = 0.f;
-    unit->m_a0 = ZIN0(1);
-    unit->m_a1 = ZIN0(2);
-    unit->m_a2 = ZIN0(3);
-    unit->m_b1 = ZIN0(4);
-    unit->m_b2 = ZIN0(5);
+    unit->m_a0 = IN0(1);
+    unit->m_a1 = IN0(2);
+    unit->m_a2 = IN0(3);
+    unit->m_b1 = IN0(4);
+    unit->m_b2 = IN0(5);
     SOS_next_1(unit, 1);
 }
 
@@ -3138,11 +3138,11 @@ void SOS_next_a(SOS* unit, int inNumSamples) {
 void SOS_next_k(SOS* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float next_a0 = ZIN0(1);
-    float next_a1 = ZIN0(2);
-    float next_a2 = ZIN0(3);
-    float next_b1 = ZIN0(4);
-    float next_b2 = ZIN0(5);
+    float next_a0 = IN0(1);
+    float next_a1 = IN0(2);
+    float next_a2 = IN0(3);
+    float next_b1 = IN0(4);
+    float next_b2 = IN0(5);
 
     double y0;
     double y1 = unit->m_y1;
@@ -3205,12 +3205,12 @@ void SOS_next_i(SOS* unit, int inNumSamples) {
 
 void SOS_next_1(SOS* unit, int inNumSamples) // optimized for SOS.kr
 {
-    float in = ZIN0(0);
-    float a0 = ZIN0(1);
-    float a1 = ZIN0(2);
-    float a2 = ZIN0(3);
-    float b1 = ZIN0(4);
-    float b2 = ZIN0(5);
+    float in = IN0(0);
+    float a0 = IN0(1);
+    float a1 = IN0(2);
+    float a2 = IN0(3);
+    float b1 = IN0(4);
+    float b2 = IN0(5);
 
     double y0;
     double y1 = unit->m_y1;
@@ -3243,11 +3243,11 @@ void Compander_next(Compander* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
     float* control = ZIN(1);
-    float thresh = ZIN0(2);
-    float slope_below = ZIN0(3);
-    float slope_above = ZIN0(4);
-    float clamp = ZIN0(5);
-    float relax = ZIN0(6);
+    float thresh = IN0(2);
+    float slope_below = IN0(3);
+    float slope_above = IN0(4);
+    float clamp = IN0(5);
+    float relax = IN0(6);
 
     if (clamp != unit->m_clamp) {
         unit->m_clampcoef = clamp == 0.0 ? 0.0 : exp(log1 / (clamp * SAMPLERATE));
@@ -3306,7 +3306,7 @@ void Normalizer_Ctor(Normalizer* unit) {
     SETCALC(Normalizer_next);
     // printf("Normalizer_Reset\n");
 
-    float dur = ZIN0(2);
+    float dur = IN0(2);
     unit->m_bufsize = (long)(ceil(dur * SAMPLERATE));
     long allocsize = unit->m_bufsize * 3;
     // allocsize = NEXTPOWEROFTWO(allocsize);
@@ -3332,7 +3332,7 @@ void Normalizer_Ctor(Normalizer* unit) {
 void Normalizer_next(Normalizer* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float amp = ZIN0(1);
+    float amp = IN0(1);
 
     long pos = unit->m_pos;
     float slope = unit->m_slope;
@@ -3395,7 +3395,7 @@ void Limiter_Ctor(Limiter* unit) {
     // printf("Limiter_Reset\n");
     SETCALC(Limiter_next);
 
-    float dur = ZIN0(2);
+    float dur = IN0(2);
     unit->m_bufsize = (long)(ceil(dur * SAMPLERATE));
     long allocsize = unit->m_bufsize * 3;
     allocsize = NEXTPOWEROFTWO(allocsize);
@@ -3421,7 +3421,7 @@ void Limiter_Ctor(Limiter* unit) {
 void Limiter_next(Limiter* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float amp = ZIN0(1);
+    float amp = IN0(1);
 
     long pos = unit->m_pos;
     float slope = unit->m_slope;
@@ -3494,13 +3494,13 @@ void Amplitude_Ctor(Amplitude* unit) {
         }
     }
 
-    float clamp = ZIN0(1);
+    float clamp = IN0(1);
     unit->m_clampcoef = clamp == 0.0 ? 0.0 : exp(log1 / (clamp * SAMPLERATE));
 
-    float relax = ZIN0(2);
+    float relax = IN0(2);
     unit->m_relaxcoef = relax == 0.0 ? 0.0 : exp(log1 / (relax * SAMPLERATE));
 
-    unit->m_previn = std::abs(ZIN0(0));
+    unit->m_previn = std::abs(IN0(0));
     Amplitude_next(unit, 1);
 }
 
@@ -3543,16 +3543,16 @@ void Amplitude_next_kk(Amplitude* unit, int inNumSamples) {
     float* in = ZIN(0);
     float relaxcoef, clampcoef;
 
-    if (ZIN0(1) != unit->m_clamp_in) {
-        clampcoef = unit->m_clampcoef = exp(log1 / (ZIN0(1) * SAMPLERATE));
-        unit->m_clamp_in = ZIN0(1);
+    if (IN0(1) != unit->m_clamp_in) {
+        clampcoef = unit->m_clampcoef = exp(log1 / (IN0(1) * SAMPLERATE));
+        unit->m_clamp_in = IN0(1);
     } else {
         clampcoef = unit->m_clampcoef;
     }
 
-    if (ZIN0(2) != unit->m_relax_in) {
-        relaxcoef = unit->m_relaxcoef = exp(log1 / (ZIN0(2) * SAMPLERATE));
-        unit->m_relax_in = ZIN0(2);
+    if (IN0(2) != unit->m_relax_in) {
+        relaxcoef = unit->m_relaxcoef = exp(log1 / (IN0(2) * SAMPLERATE));
+        unit->m_relax_in = IN0(2);
     } else {
         relaxcoef = unit->m_relaxcoef;
     }
@@ -3572,16 +3572,16 @@ void Amplitude_next_atok_kk(Amplitude* unit, int inNumSamples) {
     float* in = ZIN(0);
     float relaxcoef, clampcoef;
 
-    if (ZIN0(1) != unit->m_clamp_in) {
-        clampcoef = unit->m_clampcoef = exp(log1 / (ZIN0(1) * SAMPLERATE));
-        unit->m_clamp_in = ZIN0(1);
+    if (IN0(1) != unit->m_clamp_in) {
+        clampcoef = unit->m_clampcoef = exp(log1 / (IN0(1) * SAMPLERATE));
+        unit->m_clamp_in = IN0(1);
     } else {
         clampcoef = unit->m_clampcoef;
     }
 
-    if (ZIN0(2) != unit->m_relax_in) {
-        relaxcoef = unit->m_relaxcoef = exp(log1 / (ZIN0(2) * SAMPLERATE));
-        unit->m_relax_in = ZIN0(2);
+    if (IN0(2) != unit->m_relax_in) {
+        relaxcoef = unit->m_relaxcoef = exp(log1 / (IN0(2) * SAMPLERATE));
+        unit->m_relax_in = IN0(2);
     } else {
         relaxcoef = unit->m_relaxcoef;
     }
@@ -3603,8 +3603,8 @@ void Amplitude_next_atok_kk(Amplitude* unit, int inNumSamples) {
 void DetectSilence_Ctor(DetectSilence* unit) {
     // printf("DetectSilence_Reset\n");
     if (INRATE(1) == calc_ScalarRate && INRATE(2) == calc_ScalarRate) {
-        unit->mThresh = ZIN0(1);
-        unit->mEndCounter = (int32)(SAMPLERATE * ZIN0(2));
+        unit->mThresh = IN0(1);
+        unit->mEndCounter = (int32)(SAMPLERATE * IN0(2));
         SETCALC(DetectSilence_next);
     } else {
         SETCALC(DetectSilence_next_k);
@@ -3628,7 +3628,7 @@ void DetectSilence_next(DetectSilence* unit, int inNumSamples) {
             *out++ = 0.f;
         } else if (counter >= 0) {
             if (++counter >= unit->mEndCounter) {
-                DoneAction((int)ZIN0(3), unit);
+                DoneAction((int)IN0(3), unit);
                 *out++ = 1.f;
             } else {
                 *out++ = 0.f;
@@ -3640,8 +3640,8 @@ void DetectSilence_next(DetectSilence* unit, int inNumSamples) {
 }
 
 void DetectSilence_next_k(DetectSilence* unit, int inNumSamples) {
-    float thresh = ZIN0(1);
-    int endCounter = (int32)(SAMPLERATE * ZIN0(2));
+    float thresh = IN0(1);
+    int endCounter = (int32)(SAMPLERATE * IN0(2));
     int counter = unit->mCounter;
     float val;
     float* in = IN(0);
@@ -3654,7 +3654,7 @@ void DetectSilence_next_k(DetectSilence* unit, int inNumSamples) {
             *out++ = 0.f;
         } else if (counter >= 0) {
             if (++counter >= endCounter) {
-                DoneAction((int)ZIN0(3), unit);
+                DoneAction((int)IN0(3), unit);
                 *out++ = 1.f;
             } else {
                 *out++ = 0.f;
@@ -3834,8 +3834,8 @@ void FreqShift_Ctor(FreqShift* unit) {
 void FreqShift_next_kk(FreqShift* unit, int inNumSamples) {
     float* in = ZIN(0);
     float* out = ZOUT(0);
-    float phasein = ZIN0(2);
-    float freqin = ZIN0(1);
+    float phasein = IN0(2);
+    float freqin = IN0(1);
     float outcos, outsin; // the sample by sample output of the Hilbert
     float outsinosc, outsinoscHalfPi; // the samples from the oscil.
     int32 halfPi = (int32)(unit->m_radtoinc * (0.5 * pi));
@@ -3934,7 +3934,7 @@ void FreqShift_next_aa(FreqShift* unit, int inNumSamples) {
 void FreqShift_next_ak(FreqShift* unit, int inNumSamples) {
     float* in = ZIN(0);
     float* out = ZOUT(0);
-    float phasein = ZIN0(2);
+    float phasein = IN0(2);
     float* freqin = ZIN(1);
     float outcos, outsin; // the sample by sample output of the Hilbert
     float outsinosc, outsinoscHalfPi; // the samples from the oscil.
@@ -3986,7 +3986,7 @@ void FreqShift_next_ka(FreqShift* unit, int inNumSamples) {
     float* in = ZIN(0);
     float* out = ZOUT(0);
     float* phasein = ZIN(2);
-    float freqin = ZIN0(1);
+    float freqin = IN0(1);
     float outcos, outsin; // the sample by sample output of the Hilbert
     float outsinosc, outsinoscHalfPi; // the samples from the oscil.
     int32 halfPi = (int32)(unit->m_radtoinc * (0.5 * pi));
@@ -4215,8 +4215,8 @@ void BLowPass_Ctor(BLowPass* unit) {
         else
             SETCALC(BLowPass_next_kk);
     }
-    float rq = unit->m_rq = ZIN0(2);
-    float freq = unit->m_freq = ZIN0(1);
+    float rq = unit->m_rq = IN0(2);
+    float freq = unit->m_freq = IN0(1);
     double w0 = twopi * (double)freq * SAMPLEDUR;
     double cosw0 = cos(w0);
     double i = 1. - cosw0;
@@ -4292,8 +4292,8 @@ void BLowPass_next_aa(BLowPass* unit, int inNumSamples) {
 void BLowPass_next_kk(BLowPass* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float nextfreq = ZIN0(1);
-    float nextrq = ZIN0(2);
+    float nextfreq = IN0(1);
+    float nextrq = IN0(2);
 
     double a0, a1, a2, b1, b2;
     double y1 = unit->m_y1;
@@ -4383,8 +4383,8 @@ void BHiPass_Ctor(BHiPass* unit) {
         else
             SETCALC(BHiPass_next_kk);
     }
-    float freq = unit->m_freq = ZIN0(1);
-    float rq = unit->m_rq = ZIN0(2);
+    float freq = unit->m_freq = IN0(1);
+    float rq = unit->m_rq = IN0(2);
     double w0 = twopi * (double)freq * SAMPLEDUR;
     double cosw0 = cos(w0);
     double i = 1. + cosw0;
@@ -4459,8 +4459,8 @@ void BHiPass_next_aa(BHiPass* unit, int inNumSamples) {
 void BHiPass_next_kk(BHiPass* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float nextfreq = ZIN0(1);
-    float nextrq = ZIN0(2);
+    float nextfreq = IN0(1);
+    float nextrq = IN0(2);
 
     double a0, a1, a2, b1, b2;
     double y1 = unit->m_y1;
@@ -4547,8 +4547,8 @@ void BBandPass_Ctor(BBandPass* unit) {
         SETCALC(BBandPass_next_aa);
     else
         SETCALC(BBandPass_next_kk);
-    float freq = unit->m_freq = ZIN0(1);
-    float bw = unit->m_bw = ZIN0(2);
+    float freq = unit->m_freq = IN0(1);
+    float bw = unit->m_bw = IN0(2);
 
     double w0 = twopi * (double)freq * SAMPLEDUR;
     double sinw0 = sin(w0);
@@ -4623,8 +4623,8 @@ void BBandPass_next_aa(BBandPass* unit, int inNumSamples) {
 void BBandPass_next_kk(BBandPass* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float nextfreq = ZIN0(1);
-    float nextbw = ZIN0(2);
+    float nextfreq = IN0(1);
+    float nextbw = IN0(2);
 
     double a0, a1, a2, b1, b2;
     double y1 = unit->m_y1;
@@ -4686,8 +4686,8 @@ void BBandStop_Ctor(BBandStop* unit) {
         SETCALC(BBandStop_next_aa);
     else
         SETCALC(BBandStop_next_kk);
-    float freq = unit->m_freq = ZIN0(1);
-    float bw = unit->m_bw = ZIN0(2);
+    float freq = unit->m_freq = IN0(1);
+    float bw = unit->m_bw = IN0(2);
 
     double w0 = twopi * (double)freq * SAMPLEDUR;
     double sinw0 = sin(w0);
@@ -4762,8 +4762,8 @@ void BBandStop_next_aa(BBandStop* unit, int inNumSamples) {
 void BBandStop_next_kk(BBandStop* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float nextfreq = ZIN0(1);
-    float nextbw = ZIN0(2);
+    float nextfreq = IN0(1);
+    float nextbw = IN0(2);
 
     double a0, a1, a2, b1, b2;
     double y1 = unit->m_y1;
@@ -4827,9 +4827,9 @@ void BPeakEQ_Ctor(BPeakEQ* unit) {
     else
         SETCALC(BPeakEQ_next_kkk);
 
-    float freq = unit->m_freq = ZIN0(1);
-    float rq = unit->m_rq = ZIN0(2);
-    float db = unit->m_db = ZIN0(3);
+    float freq = unit->m_freq = IN0(1);
+    float rq = unit->m_rq = IN0(2);
+    float db = unit->m_db = IN0(3);
     double a = pow(10., (double)db * 0.025);
     double w0 = twopi * (double)freq * SAMPLEDUR;
     double alpha = sin(w0) * 0.5 * (double)rq;
@@ -4905,9 +4905,9 @@ void BPeakEQ_next_aaa(BPeakEQ* unit, int inNumSamples) {
 void BPeakEQ_next_kkk(BPeakEQ* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float nextfreq = ZIN0(1);
-    float nextrq = ZIN0(2);
-    float nextdb = ZIN0(3);
+    float nextfreq = IN0(1);
+    float nextrq = IN0(2);
+    float nextdb = IN0(3);
 
     double a0, a1, a2, b1, b2, a, w0, alpha, b0rz;
     double y1, y2;
@@ -4975,8 +4975,8 @@ void BAllPass_Ctor(BAllPass* unit) {
     else
         SETCALC(BAllPass_next_kk);
 
-    float freq = unit->m_freq = ZIN0(1);
-    float rq = unit->m_rq = ZIN0(2);
+    float freq = unit->m_freq = IN0(1);
+    float rq = unit->m_rq = IN0(2);
 
     double w0 = twopi * (double)freq * SAMPLEDUR;
     double alpha = sin(w0) * 0.5 * (double)rq;
@@ -5049,8 +5049,8 @@ void BAllPass_next_aa(BAllPass* unit, int inNumSamples) {
 void BAllPass_next_kk(BAllPass* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float nextfreq = ZIN0(1);
-    float nextrq = ZIN0(2);
+    float nextfreq = IN0(1);
+    float nextrq = IN0(2);
 
     double a0, a1, a2, b1, b2;
     double y1 = unit->m_y1;
@@ -5115,9 +5115,9 @@ void BLowShelf_Ctor(BLowShelf* unit) {
     else
         SETCALC(BLowShelf_next_kkk);
 
-    float freq = unit->m_freq = ZIN0(1);
-    float rs = unit->m_rs = ZIN0(2);
-    float db = unit->m_db = ZIN0(3);
+    float freq = unit->m_freq = IN0(1);
+    float rs = unit->m_rs = IN0(2);
+    float db = unit->m_db = IN0(3);
     double a = pow(10., (double)db * 0.025);
     double w0 = twopi * (double)freq * SAMPLEDUR;
     double cosw0 = cos(w0);
@@ -5202,9 +5202,9 @@ void BLowShelf_next_aaa(BLowShelf* unit, int inNumSamples) {
 void BLowShelf_next_kkk(BLowShelf* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float nextfreq = ZIN0(1);
-    float nextrs = ZIN0(2);
-    float nextdb = ZIN0(3);
+    float nextfreq = IN0(1);
+    float nextrs = IN0(2);
+    float nextdb = IN0(3);
 
     double a0, a1, a2, b1, b2, a, w0, cosw0, sinw0, alpha, i, j, k, b0rz;
     double y1, y2;
@@ -5275,9 +5275,9 @@ void BHiShelf_Ctor(BHiShelf* unit) {
     else
         SETCALC(BHiShelf_next_kkk);
 
-    float freq = unit->m_freq = ZIN0(1);
-    float rs = unit->m_rs = ZIN0(2);
-    float db = unit->m_db = ZIN0(3);
+    float freq = unit->m_freq = IN0(1);
+    float rs = unit->m_rs = IN0(2);
+    float db = unit->m_db = IN0(3);
     double a = pow(10., (double)db * 0.025);
     double w0 = twopi * (double)freq * SAMPLEDUR;
     double cosw0 = cos(w0);
@@ -5363,9 +5363,9 @@ void BHiShelf_next_aaa(BHiShelf* unit, int inNumSamples) {
 void BHiShelf_next_kkk(BHiShelf* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
-    float nextfreq = ZIN0(1);
-    float nextrs = ZIN0(2);
-    float nextdb = ZIN0(3);
+    float nextfreq = IN0(1);
+    float nextrs = IN0(2);
+    float nextdb = IN0(3);
 
     double a0, a1, a2, b1, b2, a, w0, cosw0, sinw0, alpha, i, j, k, b0rz;
     double y1, y2;

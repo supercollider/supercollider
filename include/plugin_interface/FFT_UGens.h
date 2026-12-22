@@ -88,7 +88,7 @@ SC_INLINE void FFT_ClearUnitOutputs(Unit* unit, int wrongNumSamples) { OUT0(0) =
 
 // for operation on one buffer
 #    define PV_GET_BUF                                                                                                 \
-        float fbufnum = ZIN0(0);                                                                                       \
+        float fbufnum = IN0(0);                                                                                        \
         if (fbufnum < 0.f) {                                                                                           \
             ZOUT0(0) = -1.f;                                                                                           \
             return;                                                                                                    \
@@ -114,8 +114,8 @@ SC_INLINE void FFT_ClearUnitOutputs(Unit* unit, int wrongNumSamples) { OUT0(0) =
 
 // for operation on two input buffers, result goes in first one.
 #    define PV_GET_BUF2                                                                                                \
-        float fbufnum1 = ZIN0(0);                                                                                      \
-        float fbufnum2 = ZIN0(1);                                                                                      \
+        float fbufnum1 = IN0(0);                                                                                       \
+        float fbufnum2 = IN0(1);                                                                                       \
         if (fbufnum1 < 0.f || fbufnum2 < 0.f) {                                                                        \
             ZOUT0(0) = -1.f;                                                                                           \
             return;                                                                                                    \
