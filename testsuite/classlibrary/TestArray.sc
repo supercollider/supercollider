@@ -467,6 +467,19 @@ TestArray : UnitTest {
 		{|error| this.assert(error.isKindOf(PrimitiveFailedError)) }
 	}
 
+	test_clipPut_wrapPut_foldPut_throw_on_empty_array {
+		[\clipPut, \wrapPut, \foldPut].do { |selector|
+			this.assertException({ [].perform(selector, 2, 3) }, PrimitiveFailedError,
+				"% on an empty array should throw".format(selector));
+			this.assertException({ [].perform(selector, [0, 1], 3) }, PrimitiveFailedError,
+				"% with an array of indices on an empty array should throw".format(selector));
+		}
+	}
+
+	test_putEach_with_no_values_puts_nil {
+		this.assertEquals([1, 2].putEach([0], []), [nil, 2],
+			"putEach with keys but no values should put nil, like other collections");
+	}
 } // End class
 
 TestArrayLace : UnitTest {

@@ -495,6 +495,10 @@ int basicClipPut(struct VMGlobals* g, int numArgsPushed) {
 
     if (NotObj(a))
         return errWrongType;
+    // there is no index to clip, wrap or fold into
+    if (obj->size == 0)
+        return errIndexOutOfRange;
+
     int err = slotIntVal(b, &index);
 
     if (!err) {
@@ -536,6 +540,10 @@ int basicWrapPut(struct VMGlobals* g, int numArgsPushed) {
 
     if (NotObj(a))
         return errWrongType;
+    // there is no index to clip, wrap or fold into
+    if (obj->size == 0)
+        return errIndexOutOfRange;
+
     int err = slotIntVal(b, &index);
 
     if (!err) {
@@ -577,6 +585,10 @@ int basicFoldPut(struct VMGlobals* g, int numArgsPushed) {
 
     if (NotObj(a))
         return errWrongType;
+    // there is no index to clip, wrap or fold into
+    if (obj->size == 0)
+        return errIndexOutOfRange;
+
     int err = slotIntVal(b, &index);
 
     if (!err) {
@@ -624,6 +636,9 @@ int prArrayPutEach(struct VMGlobals* g, int numArgsPushed) {
     PyrSlot* values = slotRawObject(c)->slots;
     int size = slotRawObject(b)->size;
     int valsize = slotRawObject(c)->size;
+
+    if (size > 0 && valsize == 0)
+        return errIndexOutOfRange;
 
     for (int i = 0; i < size; ++i) {
         int index;
