@@ -271,9 +271,10 @@ void HelpBrowser::setDocsTheme(const QString& themeName) {
 
     scripts.insert(script);
 
-    // now call the script in case the website is already open
+    // now call the script in case the website is already open. we will also reload such that the navbar can update
     mWebView->page()->runJavaScript(QStringLiteral("window.scIdeDocsTheme = \"%1\";"
-                                                   "if(typeof applyTheme === 'function') applyTheme();")
+                                                   "if(typeof applyTheme === 'function') applyTheme();"
+                                                   "window.location.reload();")
                                         .arg(themeName));
 }
 
@@ -291,8 +292,9 @@ void HelpBrowser::clearDocThemeSync() {
 #    endif
         scripts.remove(script);
 
+    // we need to reload b/c the navbar changes
     mWebView->page()->runJavaScript("delete window.scIdeDocsTheme;"
-                                    "if(typeof applyTheme === 'function') applyTheme();");
+                                    "window.location.reload();");
 }
 
 void HelpBrowser::goHome() {

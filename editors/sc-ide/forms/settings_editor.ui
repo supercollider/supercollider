@@ -618,7 +618,7 @@
               <string>Theme will also be applied to docs (limited to stock themes)</string>
              </property>
              <property name="text">
-              <string>Sync Help Browser's theme with the IDE</string>
+              <string>Sync Help Browser's theme with the IDE (built-in themes only)</string>
              </property>
              <property name="checked">
               <bool>true</bool>
