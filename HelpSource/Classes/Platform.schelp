@@ -71,8 +71,14 @@ platform specific resource directory
 method:: recordingsDir
 platform recordings directory
 
+method:: tempDir
+default directory for temporary files; it does not include the trailing slash - use code::Platform.tempDir +/+ "file.txt":: to construct a full path to a file.
+
+Note:: strong::*** POSSIBLE DATA LOSS WARNING ***:: This method replaces the code::defaultTempDir:: method which was strong::NOT:: cleaned up by the operating system on Windows and macOS, but code::tempDir:: does restore the intended behavior (i.e. files are deleted). This directory is intended only for temporary files, as it is periodically erased by the operating system. Don't use it to store presets, settings, or user code. ::
+
 method:: defaultTempDir
-default directory for temporary files
+Note:: This method is deprecated!::
+deprecated directory for temporary files; note that it is not cleaned up by the operating system on Windows and macOS, but it is on Linux. Use link::#*tempDir:: instead for temporary files.
 
 method:: hasQt
 true if the Qt library is available, false otherwise
@@ -104,7 +110,7 @@ Platform.when(#[\Document, \Window], { "yeehah!".postln });
 
 instancemethods::
 
-private:: shutdown, startup
+private:: shutdown, startup, prTempDir
 
 method:: name
 returns the platform name
@@ -153,8 +159,11 @@ platform recordings directory
 method:: resourceDir
 platform specific resource directory
 
+method:: tempDir
+default directory for temporary files; see link::#*tempDir:: for more information.
+
 method:: defaultTempDir
-default directory for temporary files
+Note::Deprecated! Use link::#-tempDir:: instead for temporary files.:: See link::#*defaultTempDir:: for more information.
 
 method:: formatPathForCmdLine
 

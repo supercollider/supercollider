@@ -850,7 +850,7 @@ discussion:: .loadPaths example
 code::
 // prepare a directory with files containing code:
 (
-~dir = (Platform.defaultTempDir +/+ "loadPaths_exampleDir").mkdir;
+~dir = (Platform.tempDir +/+ "loadPaths_exampleDir").mkdir;
 5.do { |i|
 	var filename = "example_0%.scd".format(i);
     var lo = i * 5;

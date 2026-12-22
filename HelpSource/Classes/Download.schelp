@@ -56,7 +56,7 @@ EXAMPLES::
 code::
 (
 var url = "https://scottwilson.ca/files/flame.mp3";
-var localPath = Platform.defaultTempDir +/+ url.split($/).last;
+var localPath = Platform.tempDir +/+ url.split($/).last;
 
 d = Download(
 	url,
