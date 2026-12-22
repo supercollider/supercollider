@@ -16,6 +16,8 @@ PathName {
 	*tmp {
 		^tmp = tmp ?? {
 			if(thisProcess.platform.name != \linux) {
+				// previously this used Platform.defaultTempDir which wasn't properly cleaned up on macOS and Windows
+				// SC 3.15 introduced Platform.tempDir which is a proper temp directory on all platforms
 				"Initializing PathName.tmp to a temporary directory (Platform.tempDir), which is cleaned up by the OS".warn;
 			};
 			Platform.tempDir
