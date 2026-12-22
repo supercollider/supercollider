@@ -420,7 +420,9 @@ function setStickyHeaderResize() {
         window.addEventListener('scroll', function () {
             if (window.scrollY > 80) {
                 header.classList.add('collapsed');
-            } else {
+            }
+            // 40 to 80 stays collapsed, b/c otherwise the un-collapsing would have triggered a collapsing fb-loop
+            else if (window.scrollY < 40) {
                 header.classList.remove('collapsed');
             }
         });
