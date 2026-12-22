@@ -116,6 +116,8 @@ public:
 
 public slots:
     void applySettings(Settings::Manager*);
+    void setDocsTheme(const QString& themeName);
+    void clearDocThemeSync();
     void goHome();
     void closeDocument();
     void zoomIn();

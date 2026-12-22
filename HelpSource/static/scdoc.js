@@ -269,21 +269,32 @@ const themeNames = [
 ];
 
 function buildThemeSwitcher() {
+    // if ide theme is set, and it matches a stock theme, we lock to this theme and
+    // do not let the user switch it
     create_menubar_item("Theme \u25bc", "#", function (a, li) {
         const themesMenu = $("<div>", { class: "submenu" }).hide()
             .appendTo(li);
 
-
-        themeNames.forEach(function (themeName) {
+        // if ide passed a theme and it is a stock theme, we are in sync
+        if(themeNames.includes(window.scIdeDocsTheme)) {
             var themeLink = $("<a>", {
-                text: themeName,
-                href: "#"
+                text: "Theme is managed by IDE",
+                href: "#",
             });
-            themeLink.on("click", (e) => {
-                setTheme(e.target.text);
-            });
+            themeLink.on("click", (e) => {});
             themeLink.appendTo(themesMenu);
-        });
+        } else {
+            themeNames.forEach(function (themeName) {
+                var themeLink = $("<a>", {
+                    text: themeName,
+                    href: "#"
+                });
+                themeLink.on("click", (e) => {
+                    setTheme(e.target.text);
+                });
+                themeLink.appendTo(themesMenu);
+            });
+        }
 
         themesMenu.append($("<hr>"));
 
@@ -324,7 +335,14 @@ function setTheme(themeName) {
 }
 
 function applyTheme(theme=null) {
-    const themeName = theme ?? localStorage.getItem(scDocsThemeStorageKey) ?? "default";
+    // scIdeDocsTheme may be set from the IDE to sync doc and ide theme
+    const ideTheme = themeNames.includes(window.scIdeDocsTheme) ? window.scIdeDocsTheme : null;
+    let themeName = theme ?? ideTheme ?? localStorage.getItem(scDocsThemeStorageKey) ?? "default";
+
+    if(!themeNames.includes(themeName)) {
+        console.warn(`Unknown theme ${themeName}, falling back to default`);
+        themeName = "default";
+    }
 
     const cssThemeTag = document.getElementById("scdoc-theme");
     if(cssThemeTag===null) {
