@@ -271,29 +271,30 @@ const themeNames = [
 function buildThemeSwitcher() {
     // if ide theme is set, and it matches a stock theme, we lock to this theme and
     // do not let the user switch it
-    if(themeNames.includes(window.scIdeDocsTheme)) {
-        create_menubar_item("Theme \u25bc", "#", function(a, li) {
-            a.attr("title", "Theme is managed by IDE");
-            a.attr("aria-disabled", "true");
-            a.on("click", (e) => e.preventDefault());
-        });
-        return;
-    }
     create_menubar_item("Theme \u25bc", "#", function (a, li) {
         const themesMenu = $("<div>", { class: "submenu" }).hide()
             .appendTo(li);
 
-
-        themeNames.forEach(function (themeName) {
+        // if ide passed a theme and it is a stock theme, we are in sync
+        if(themeNames.includes(window.scIdeDocsTheme)) {
             var themeLink = $("<a>", {
-                text: themeName,
-                href: "#"
+                text: "Theme is managed by IDE",
+                href: "#",
             });
-            themeLink.on("click", (e) => {
-                setTheme(e.target.text);
-            });
+            themeLink.on("click", (e) => {});
             themeLink.appendTo(themesMenu);
-        });
+        } else {
+            themeNames.forEach(function (themeName) {
+                var themeLink = $("<a>", {
+                    text: themeName,
+                    href: "#"
+                });
+                themeLink.on("click", (e) => {
+                    setTheme(e.target.text);
+                });
+                themeLink.appendTo(themesMenu);
+            });
+        }
 
         themesMenu.append($("<hr>"));
 

@@ -169,10 +169,6 @@ a.menu-link:hover {
     text-decoration: none;
     color: var(--color-fg-200);
 }
-a.menu-link[aria-disabled="true"] {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
 
 li.menuitem a.menu-link.home {
     padding-left: 2.5em;
