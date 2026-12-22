@@ -495,7 +495,7 @@ int basicClipPut(struct VMGlobals* g, int numArgsPushed) {
 
     if (NotObj(a))
         return errWrongType;
-    // there is no index to clip, wrap or fold into
+    // there is no index to clip
     if (obj->size == 0)
         return errIndexOutOfRange;
 
@@ -540,7 +540,7 @@ int basicWrapPut(struct VMGlobals* g, int numArgsPushed) {
 
     if (NotObj(a))
         return errWrongType;
-    // there is no index to clip, wrap or fold into
+    // there is no index to wrap
     if (obj->size == 0)
         return errIndexOutOfRange;
 
@@ -585,7 +585,7 @@ int basicFoldPut(struct VMGlobals* g, int numArgsPushed) {
 
     if (NotObj(a))
         return errWrongType;
-    // there is no index to clip, wrap or fold into
+    // there is no index to fold
     if (obj->size == 0)
         return errIndexOutOfRange;
 
