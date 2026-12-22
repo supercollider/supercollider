@@ -550,7 +550,7 @@ SCDoc {
 					};
 				}
 			};
-			rootPaths = if(LanguageConfig.excludeDefaultPaths.or(LanguageConfig.excludeExtensionPaths)) {
+			rootPaths = if(LanguageConfig.excludeDefaultPaths.or({LanguageConfig.excludeExtensionPaths})) {
 				[]
 			} {
 				[thisProcess.platform.userExtensionDir, thisProcess.platform.systemExtensionDir]
