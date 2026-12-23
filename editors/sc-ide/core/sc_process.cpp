@@ -289,6 +289,10 @@ void ScProcess::onNewIpcConnection() {
         // we can handle only one ipc connection at a time
         mIpcSocket->disconnect();
 
+    // make sure we are starting w/ a clean slate
+    mIpcData.clear();
+    mReadSize = 0;
+
     mIpcSocket = mIpcServer->nextPendingConnection();
     connect(mIpcSocket, &QLocalSocket::disconnected, this, &ScProcess::finalizeConnection);
     connect(mIpcSocket, &QLocalSocket::readyRead, this, &ScProcess::onIpcData);
