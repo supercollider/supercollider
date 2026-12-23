@@ -22,6 +22,8 @@
 #    include "../../common/SC_Apple.hpp"
 #endif
 
+#include <boost/algorithm/string.hpp>
+
 #include "SC_World.h"
 #include "SC_WorldOptions.h"
 #include "SC_HiddenWorld.h"
@@ -40,7 +42,6 @@
 #include "SC_Lib_Cintf.h"
 #include "../../common/SC_SndFileHelpers.hpp"
 #include "../../common/Samp.hpp"
-#include "SC_StringParser.h"
 #include "SC_fftlib.hpp"
 #include "SC_Version.hpp"
 
@@ -278,14 +279,13 @@ void World_LoadGraphDefs(World* world) {
     GraphDef* list = nullptr;
     using DirName = SC_Filesystem::DirName;
 
-    if (getenv("SC_SYNTHDEF_PATH")) {
+    if (const char* rawSynthDefPath = getenv("SC_SYNTHDEF_PATH"); rawSynthDefPath && rawSynthDefPath[0] != '\0') {
         if (world->mVerbosity > 0)
-            scprintf("Loading synthdefs from path: %s\n", getenv("SC_SYNTHDEF_PATH"));
-        SC_StringParser sp(getenv("SC_SYNTHDEF_PATH"), SC_STRPARSE_PATHDELIMITER);
-        while (!sp.AtEnd()) {
-            GraphDef* list = nullptr;
-            const char* path = sp.NextToken();
-            list = GraphDef_LoadDir(world, path, list);
+            scprintf("Loading synthdefs from path: %s\n", rawSynthDefPath);
+        std::vector<std::string> synthDefPaths;
+        boost::split(synthDefPaths, rawSynthDefPath, boost::is_any_of(kPathListSeparator));
+        for (const auto& synthDefPath : synthDefPaths) {
+            list = GraphDef_LoadDir(world, synthDefPath, list);
             GraphDef_Define(world, list);
         }
     } else {

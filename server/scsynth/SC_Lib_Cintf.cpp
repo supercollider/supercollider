@@ -18,13 +18,13 @@
     Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
 */
 
+#include <boost/algorithm/string.hpp>
 
 #include "SC_Lib_Cintf.h"
 #include "SC_UnitDef.h"
 #include "SC_BufGen.h"
 #include "SC_World.h"
 #include "SC_WorldOptions.h"
-#include "SC_StringParser.h"
 #include "SC_InterfaceTable.h"
 #include "SC_Codecvt.hpp"
 #include "SC_Filesystem.hpp"
@@ -155,9 +155,10 @@ void loadUGenPlugins(const char* ugensPluginPath) {
 
     // If ugensPluginPath is supplied, it is exclusive.
     if (ugensPluginPath) {
-        SC_StringParser sp(ugensPluginPath, SC_STRPARSE_PATHDELIMITER);
-        while (!sp.AtEnd()) {
-            PlugIn_LoadDir(const_cast<char*>(sp.NextToken()), true);
+        std::vector<std::string> directories;
+        boost::split(directories, ugensPluginPath, boost::is_any_of(kPathListSeparator));
+        for (auto& directory : directories) {
+            PlugIn_LoadDir(directory, true);
         }
     } else {
         using DirName = SC_Filesystem::DirName;
@@ -185,9 +186,13 @@ void loadUGenPlugins(const char* ugensPluginPath) {
         PlugIn_LoadDir(userExtDir, false);
 
         // load user plugin directories
-        SC_StringParser sp(getenv("SC_PLUGIN_PATH"), SC_STRPARSE_PATHDELIMITER);
-        while (!sp.AtEnd()) {
-            PlugIn_LoadDir(sp.NextToken(), true);
+        if (const char* rawUserPluginsDir = getenv("SC_PLUGIN_PATH");
+            rawUserPluginsDir && rawUserPluginsDir[0] != '\0') {
+            std::vector<std::string> userPluginDirectories;
+            boost::split(userPluginDirectories, rawUserPluginsDir, boost::is_any_of(kPathListSeparator));
+            for (auto& directory : userPluginDirectories) {
+                PlugIn_LoadDir(directory, true);
+            }
         }
     }
 #    ifdef __APPLE__

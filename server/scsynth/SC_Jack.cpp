@@ -23,10 +23,11 @@
     Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
 */
 
+#include <boost/algorithm/string.hpp>
+
 #include "SC_CoreAudio.h"
 #include "SC_HiddenWorld.h"
 #include "SC_Prototypes.h"
-#include "SC_StringParser.h"
 #include "SC_WorldOptions.h"
 #include "SC_TimeDLL.hpp"
 #include "SC_Time.hpp"
@@ -213,32 +214,33 @@ SC_JackDriver::~SC_JackDriver() {
 // ====================================================================
 
 bool SC_JackDriver::DriverSetup(int* outNumSamples, double* outSampleRate) {
-    char* clientName = nullptr;
-    char* serverName = nullptr;
+    std::optional<std::string> clientName;
+    std::optional<std::string> serverName;
 
     if (auto devName = mWorld->hw->mInDeviceName; devName && devName[0] != '\0') {
         // parse string <serverName>:<clientName>
-        SC_StringParser sp(devName, ':');
-        if (!sp.AtEnd())
-            serverName = strdup(sp.NextToken());
-        if (!sp.AtEnd())
-            clientName = strdup(sp.NextToken());
-        if (clientName == nullptr) {
-            // no semicolon found
-            clientName = serverName;
-            serverName = nullptr;
-        } else if (clientName[0] == '\0') {
-            free(clientName);
-            clientName = nullptr;
+        std::string_view sv(devName);
+        if (auto pos = sv.find(':'); pos != std::string_view::npos) {
+            serverName = sv.substr(0, pos);
+            auto clientPart = sv.substr(pos + 1);
+
+            // if excessive `:` are found, discard these
+            if (auto secondPos = clientPart.find(':'); secondPos != std::string_view::npos) {
+                clientPart = clientPart.substr(0, secondPos);
+            }
+
+            if (!clientPart.empty()) {
+                clientName = std::string(clientPart);
+            }
+        } else {
+            clientName = std::string(sv);
         }
     }
 
-    mClient = jack_client_open(clientName ? clientName : kJackDefaultClientName,
-                               serverName ? JackServerName : JackNullOption, nullptr, serverName);
-    if (serverName)
-        free(serverName);
-    if (clientName)
-        free(clientName);
+    mClient = jack_client_open(clientName ? clientName->c_str() : kJackDefaultClientName,
+                               serverName ? JackServerName : JackNullOption, nullptr,
+                               serverName ? serverName->c_str() : nullptr);
+
     if (mClient == nullptr)
         return false;
 
@@ -312,7 +314,6 @@ bool SC_JackDriver::DriverStart() {
         return false;
 
     int err;
-    SC_StringParser sp;
     jack_port_t** ports;
     int numPorts;
 
@@ -324,38 +325,43 @@ bool SC_JackDriver::DriverStart() {
     }
 
     // connect default inputs
-    sp = SC_StringParser(getenv("SC_JACK_DEFAULT_INPUTS"), ',');
-    ports = mInputList->mPorts;
-    numPorts = mInputList->mSize;
-    for (int i = 0; !sp.AtEnd() && (i < numPorts); i++) {
-        const char* thatPortName = sp.NextToken();
+    if (const char* rawDefaultInputs = getenv("SC_JACK_DEFAULT_INPUTS");
+        rawDefaultInputs && rawDefaultInputs[0] != '\0') {
+        std::vector<std::string> portNames;
+        boost::split(portNames, rawDefaultInputs, boost::is_any_of(","));
 
-        if (i == 0 && sp.AtEnd() && (strchr(thatPortName, ':') == nullptr)) {
-            ConnectClientInputs(thatPortName);
-            break;
+        if (mInputList->mSize > 0 && portNames.size() == 1 && portNames[0].find(":") == std::string::npos) {
+            ConnectClientInputs(portNames[0].c_str());
+        } else {
+            const auto count = std::min(portNames.size(), static_cast<size_t>(mInputList->mSize));
+            for (size_t i = 0; i < count; ++i) {
+                const auto* thisPortName = jack_port_name(mInputList->mPorts[i]);
+                if (thisPortName && !portNames[i].empty()) {
+                    ConnectPorts(portNames[i].c_str(), thisPortName);
+                }
+            }
         }
-
-        const char* thisPortName = jack_port_name(ports[i]);
-        if (thisPortName && thatPortName)
-            ConnectPorts(thatPortName, thisPortName);
     }
 
     // connect default outputs
-    sp = SC_StringParser(getenv("SC_JACK_DEFAULT_OUTPUTS"), ',');
-    ports = mOutputList->mPorts;
-    numPorts = mOutputList->mSize;
-    for (int i = 0; !sp.AtEnd() && (i < numPorts); i++) {
-        const char* thatPortName = sp.NextToken();
+    if (const char* rawDefaultOutputs = getenv("SC_JACK_DEFAULT_OUTPUTS");
+        rawDefaultOutputs && rawDefaultOutputs[0] != '\0') {
+        std::vector<std::string> portNames;
+        boost::split(portNames, rawDefaultOutputs, boost::is_any_of(","));
 
-        if (i == 0 && sp.AtEnd() && (strchr(thatPortName, ':') == nullptr)) {
-            ConnectClientOutputs(thatPortName);
-            break;
+        if (mOutputList->mSize > 0 && portNames.size() == 1 && portNames[0].find(":") == std::string::npos) {
+            ConnectClientOutputs(portNames[0].c_str());
+        } else {
+            const auto count = std::min(portNames.size(), static_cast<size_t>(mOutputList->mSize));
+            for (size_t i = 0; i < count; ++i) {
+                const auto* thisPortName = jack_port_name(mOutputList->mPorts[i]);
+                if (thisPortName && !portNames[i].empty()) {
+                    ConnectPorts(thisPortName, portNames[i].c_str());
+                }
+            }
         }
-
-        const char* thisPortName = jack_port_name(ports[i]);
-        if (thisPortName && thatPortName)
-            ConnectPorts(thisPortName, thatPortName);
     }
+
     mDLL.Reset(mSampleRate, mNumSamplesPerCallback, SC_TIME_DLL_BW, jackOscTimeSeconds());
 
     return true;

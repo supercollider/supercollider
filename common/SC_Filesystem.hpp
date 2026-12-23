@@ -80,6 +80,12 @@
 
 #include "SC_Codecvt.hpp" // path_to_utf8_str
 
+#ifdef _WIN32
+constexpr char kPathListSeparator[] = ";";
+#else
+constexpr char kPathListSeparator[] = ":";
+#endif
+
 /** \class SC_Filesystem
  *
  *  \brief A singleton class providing SuperCollider filesystem utilities.
