@@ -59,7 +59,16 @@ l = LazyEnvir.push;
 ::
 
 method::proxyClass
-The class that the environment uses as placeholders. These should implement the messages code::source:: and code::source_::.
+The class or class name that the environment uses as placeholders (default:link::Classes/Maybe::). These should implement the messages code::source:: and code::source_::, and optionally respond to code::clear:: by removing its internal object.
+
+code::
+// works like a ProxySpace
+l = LazyEnvir.push;
+l.proxyClass = NodeProxy;
+~x.play;
+~x = { PinkNoise.ar * LFNoise0.kr(20) * 0.1 };
+~x = nil;
+::
 
 method::proxyFunction
 If this function is supplied, it will be called to return a placeholder. The key at which it is called is passed into the function ans the environment itself.
@@ -96,7 +105,7 @@ code::
 // making a pattern space using LazyEnvir
 
 a = LazyEnvir.new;
-a.proxyClass = \PatternProxy;
+a.proxyClass = PatternProxy;
 
 a.push;
 
@@ -120,4 +129,4 @@ method::removeAt
 Removes the placeholder from the environment and clears it.
 
 method::makeProxy
-Returns a new placeholder object. This is used internally and can be overridden to implement other lazy environments.
+Returns a new placeholder object. This is used internally and can be overridden to implement other lazy environments. If provided, it calls the function code::proxyFunction::.
