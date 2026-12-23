@@ -28,6 +28,9 @@
 
 #include <optional>
 #include <thread>
+#include <atomic>
+#include <mutex>
+#include <string>
 
 #define SC_AUDIO_API_COREAUDIO 1
 #define SC_AUDIO_API_JACK 2
@@ -63,6 +66,8 @@
 #    include <AudioToolbox/AUGraph.h>
 #endif
 
+/// Time in milliseconds to check if the audio callback is still running
+constexpr int kStaleServerWatcherWaitMsec = 1000;
 
 struct SC_ScheduledEvent {
     /// Callback function responsible for freeing the OSC packet in the correct thread.
@@ -237,6 +242,11 @@ class SC_CoreAudioDriver : public SC_AudioDriver {
     AudioDeviceID mInputDevice;
     AudioDeviceID mOutputDevice;
 
+    /// The AudioDeviceID only lives as long as it is connected
+    /// The device UID acts as an identifier to detect if the device re-appeared
+    std::string mOutputDeviceUID;
+    std::string mInputDeviceUID;
+
     AudioStreamBasicDescription inputStreamDesc; // info about the default device
     AudioStreamBasicDescription outputStreamDesc; // info about the default device
 
@@ -252,14 +262,39 @@ class SC_CoreAudioDriver : public SC_AudioDriver {
 
     bool isClippingEnabled() const { return mSafetyClipThreshold > 0 && mSafetyClipThreshold < INFINITY; }
 
+    bool startDevice();
+    bool stopDevice();
+
+    // STALE SERVER WATCHER
+
+    /// A thread that watches if the audio callback thread is still running.
+    /// If it is not running, it will try to reconnect the (lost) device.
+    void staleServerWatcher();
+    std::thread mStaleServerWatcherThread;
+    /// used to detect if the audio callback is still running
+    std::atomic<size_t> mCallbackCounter = { 0 };
+    std::mutex mCallbackCancelMutex;
+    bool mStaleServerWatcherStop = false;
+    std::condition_variable mCallbackCancelCondition;
+    /// We need to differentiate if the audio callback starves b/c of a missing
+    /// device or of a long lasting task (which, ofc, shouldn't^{tm} happen).
+    /// With this flag we can check if we are starving b/c of a blocking scsynth
+    /// or b/c of an audio callback which does not call us
+    std::atomic<bool> mInCallback = { false };
+
+    /// tries to restart the audio callback if the output device got lost
+    void tryReconnect();
+    void startWatcher();
+    void stopWatcher();
+
 protected:
     // Driver interface methods
     virtual bool DriverSetup(int* outNumSamplesPerCallback, double* outSampleRate);
     virtual bool DriverStart();
     virtual bool DriverStop();
 
-    AudioDeviceIOProcID mOutputID;
-    AudioDeviceIOProcID mInputID;
+    AudioDeviceIOProcID mOutputID = nullptr;
+    AudioDeviceIOProcID mInputID = nullptr;
 
 public:
     int builtinoutputflag_;
