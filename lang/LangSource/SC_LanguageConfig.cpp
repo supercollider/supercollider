@@ -35,6 +35,8 @@
 
 SC_LanguageConfig::Path SC_LanguageConfig::gConfigFile;
 bool SC_LanguageConfig::gPostInlineWarnings = false;
+bool SC_LanguageConfig::gDisableQuarks = false;
+bool SC_LanguageConfig::gNoYamlConfig = false;
 
 SC_LanguageConfig* gLanguageConfig;
 
@@ -43,29 +45,40 @@ static const std::string EXCLUDE_PATHS = "excludePaths";
 static const std::string POST_INLINE_WARNINGS = "postInlineWarnings";
 static const std::string CLASS_LIB_DIR_NAME = "SCClassLibrary";
 const std::string SCLANG_YAML_CONFIG_FILENAME = "sclang_conf.yaml";
-static std::string EXCLUDE_DEFAULT_PATHS = "excludeDefaultPaths";
+static const std::string EXCLUDE_DEFAULT_PATHS = "excludeDefaultPaths";
 
 using DirName = SC_Filesystem::DirName;
 namespace fs = std::filesystem;
 
-void SC_LanguageConfig::setExcludeDefaultPaths(bool value) {
-    if (mExcludeDefaultPaths != value) {
-        if (value) {
-            mDefaultClassLibraryDirectories.clear();
-        } else {
-            const Path& classLibraryDir =
-                SC_Filesystem::instance().getDirectory(DirName::Resource) / CLASS_LIB_DIR_NAME;
-            addPath(mDefaultClassLibraryDirectories, classLibraryDir);
+SC_PathsConfig getPathsConfig(const bool excludeDefaultPaths, const bool excludeExtensionPaths) {
+    if (excludeDefaultPaths)
+        return SC_PathsConfig::EXCLUDE_DEFAULT_PATHS;
+    if (excludeExtensionPaths)
+        return SC_PathsConfig::EXCLUDE_EXTENSION_PATHS;
+    return SC_PathsConfig::DEFAULT_PATHS;
+}
 
-            const Path& systemExtensionDir = SC_Filesystem::instance().getDirectory(DirName::SystemExtension);
-            addPath(mDefaultClassLibraryDirectories, systemExtensionDir);
+void SC_LanguageConfig::setPathConfig(const SC_PathsConfig pathConfig) {
+    const Path& classLibraryDir = SC_Filesystem::instance().getDirectory(DirName::Resource) / CLASS_LIB_DIR_NAME;
+    mDefaultClassLibraryDirectories.clear();
+    switch (pathConfig) {
+    case SC_PathsConfig::DEFAULT_PATHS: {
+        addPath(mDefaultClassLibraryDirectories, classLibraryDir);
 
-            const Path& userExtensionDir = SC_Filesystem::instance().getDirectory(DirName::UserExtension);
-            addPath(mDefaultClassLibraryDirectories, userExtensionDir);
-        }
+        const Path& systemExtensionDir = SC_Filesystem::instance().getDirectory(DirName::SystemExtension);
+        addPath(mDefaultClassLibraryDirectories, systemExtensionDir);
+
+        const Path& userExtensionDir = SC_Filesystem::instance().getDirectory(DirName::UserExtension);
+        addPath(mDefaultClassLibraryDirectories, userExtensionDir);
+        break;
     }
-
-    mExcludeDefaultPaths = value;
+    case SC_PathsConfig::EXCLUDE_DEFAULT_PATHS:
+        break;
+    case SC_PathsConfig::EXCLUDE_EXTENSION_PATHS:
+        addPath(mDefaultClassLibraryDirectories, classLibraryDir);
+        break;
+    }
+    mPathsConfig = pathConfig;
 }
 
 
@@ -101,39 +114,48 @@ static void processPathList(const std::string& nodeName, YAML::Node& doc,
 }
 
 static void processBool(const std::string& nodeName, YAML::Node& doc, const std::function<void(bool)>& successFunc,
-                        const std::function<void()>& failFunc) {
+                        const std::function<void()>& failFunc = nullptr) {
     const YAML::Node& item = doc[nodeName];
     if (item) {
         try {
-            successFunc(item.as<bool>());
+            if (successFunc)
+                successFunc(item.as<bool>());
         } catch (...) {
             postfl("WARNING: Cannot parse config file entry \"%s\"\n", nodeName.c_str());
-            failFunc();
+            if (failFunc)
+                failFunc();
         }
     } else {
-        failFunc(); // call failFunc if item is not found
+        if (failFunc)
+            failFunc(); // call failFunc if item is not found
     }
 }
 
-bool SC_LanguageConfig::readLibraryConfigYAML(const Path& fileName, bool standalone) {
+bool SC_LanguageConfig::readLibraryConfigYAML(const Path& fileName, const SC_PathsConfig pathConfigFromCli) {
     freeLibraryConfig();
     gLanguageConfig = new SC_LanguageConfig();
 
     using namespace YAML;
     try {
+        // we use an enum to specify which paths should be included in the lib,
+        // but since the language config yaml does not provide any kind of backwards compatibility and versioning,
+        // only the no default paths mode is stored in the yaml - which is called standalone
+        bool excludeDefaultPathsParsed = false;
+
         std::ifstream fin(fileName);
         Node doc = Load(fin);
         if (doc) {
-            processBool(
-                POST_INLINE_WARNINGS, doc, [](bool b) { gPostInlineWarnings = b; }, []() {});
-            processBool(
-                EXCLUDE_DEFAULT_PATHS, doc,
-                [standalone](bool b) { gLanguageConfig->setExcludeDefaultPaths(standalone || b); },
-                [standalone] { gLanguageConfig->setExcludeDefaultPaths(standalone); });
+            processBool(POST_INLINE_WARNINGS, doc, [](bool b) { gPostInlineWarnings = b; });
+            processBool(EXCLUDE_DEFAULT_PATHS, doc,
+                        [&excludeDefaultPathsParsed](bool b) { excludeDefaultPathsParsed = b; });
 
             processPathList(INCLUDE_PATHS, doc, [](const Path& p) { gLanguageConfig->addIncludedDirectory(p); });
             processPathList(EXCLUDE_PATHS, doc, [](const Path& p) { gLanguageConfig->addExcludedDirectory(p); });
         }
+        // cli flags always should be included and take precedence over yaml config
+        gLanguageConfig->setPathConfig(
+            getPathsConfig(pathConfigFromCli == SC_PathsConfig::EXCLUDE_DEFAULT_PATHS || excludeDefaultPathsParsed,
+                           pathConfigFromCli == SC_PathsConfig::EXCLUDE_EXTENSION_PATHS));
         return true;
     } catch (std::exception& e) {
         postfl("Exception while parsing YAML config file: %s\n", e.what());
@@ -171,7 +193,7 @@ bool SC_LanguageConfig::writeLibraryConfigYAML(const Path& fileName) {
     out << Value << gPostInlineWarnings;
 
     out << Key << EXCLUDE_DEFAULT_PATHS;
-    out << Value << gLanguageConfig->mExcludeDefaultPaths;
+    out << Value << (gLanguageConfig->mPathsConfig == SC_PathsConfig::EXCLUDE_DEFAULT_PATHS);
 
     out << EndMap;
 
@@ -180,36 +202,39 @@ bool SC_LanguageConfig::writeLibraryConfigYAML(const Path& fileName) {
     return fout.good();
 }
 
-bool SC_LanguageConfig::defaultLibraryConfig(bool standalone) {
+bool SC_LanguageConfig::defaultLibraryConfig(const SC_PathsConfig pathsConfig) {
     freeLibraryConfig();
     gLanguageConfig = new SC_LanguageConfig();
-    gLanguageConfig->setExcludeDefaultPaths(standalone);
+    gLanguageConfig->setPathConfig(pathsConfig);
     return true;
 }
 
-bool SC_LanguageConfig::readLibraryConfig(bool standalone) {
+bool SC_LanguageConfig::readLibraryConfig(const SC_PathsConfig pathsConfig) {
+    if (getNoYamlConfig()) {
+        return defaultLibraryConfig(pathsConfig);
+    }
     bool configured = false;
 
     if (fs::exists(gConfigFile))
-        configured = readLibraryConfigYAML(gConfigFile, standalone);
+        configured = readLibraryConfigYAML(gConfigFile, pathsConfig);
 
-    if (!configured && !standalone) {
+    if (!configured) {
         const Path userYamlConfigFile =
             SC_Filesystem::instance().getDirectory(DirName::UserConfig) / SCLANG_YAML_CONFIG_FILENAME;
 
         if (fs::exists(userYamlConfigFile))
-            configured = readLibraryConfigYAML(userYamlConfigFile, standalone);
+            configured = readLibraryConfigYAML(userYamlConfigFile, pathsConfig);
 
         if (!configured) {
             const Path globalYamlConfigFile = Path("/etc") / SCLANG_YAML_CONFIG_FILENAME;
 
             if (fs::exists(globalYamlConfigFile))
-                configured = readLibraryConfigYAML(globalYamlConfigFile, standalone);
+                configured = readLibraryConfigYAML(globalYamlConfigFile, pathsConfig);
         }
     }
 
     if (!configured)
-        configured = SC_LanguageConfig::defaultLibraryConfig(standalone);
+        configured = defaultLibraryConfig(pathsConfig);
 
     return configured;
 }

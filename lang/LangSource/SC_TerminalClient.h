@@ -56,7 +56,6 @@ public:
         bool mDaemon = false;
         bool mCallRun = false;
         bool mCallStop = false;
-        bool mStandalone = false;
         std::vector<std::string> mArgs;
     };
 

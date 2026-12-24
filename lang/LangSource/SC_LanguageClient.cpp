@@ -36,6 +36,8 @@
 #include <string>
 #include <thread>
 
+#include "SC_LanguageConfig.hpp"
+
 #ifdef _WIN32
 #    include <stdio.h>
 #    include <direct.h>
@@ -114,8 +116,8 @@ void SC_LanguageClient::shutdownRuntime() {
 #endif
 }
 
-bool SC_LanguageClient::compileLibrary(bool standalone) {
-    return mCompiledSuccessfully = ::compileLibrary(mCompiledSuccessfully, standalone);
+bool SC_LanguageClient::compileLibrary(SC_PathsConfig pathsConfig) {
+    return mCompiledSuccessfully = ::compileLibrary(mCompiledSuccessfully, pathsConfig);
 }
 
 void SC_LanguageClient::shutdownLibrary() {
@@ -123,8 +125,8 @@ void SC_LanguageClient::shutdownLibrary() {
     flush();
 }
 
-bool SC_LanguageClient::recompileLibrary(bool standalone) {
-    return mCompiledSuccessfully = ::compileLibrary(mCompiledSuccessfully, standalone);
+bool SC_LanguageClient::recompileLibrary(SC_PathsConfig pathsConfig) {
+    return mCompiledSuccessfully = ::compileLibrary(mCompiledSuccessfully, pathsConfig);
 }
 
 void SC_LanguageClient::setCmdLine(const char* buf, size_t size, const char* filePath, int lineNumber, int column) {

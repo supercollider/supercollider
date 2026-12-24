@@ -3527,6 +3527,10 @@ static int prLanguageConfig_getCurrentConfigPath(struct VMGlobals* g, int numArg
 }
 
 static int prLanguageConfig_writeConfigFile(struct VMGlobals* g, int numArgsPushed) {
+    // we already check in sclang, but an additional guard if people start to use LanguageConfig*prStore
+    if (SC_LanguageConfig::getNoYamlConfig()) {
+        return errFailed;
+    }
     PyrSlot* fileString = g->sp;
     fs::path config_path;
 
@@ -3569,21 +3573,43 @@ static int prLanguageConfig_setPostInlineWarnings(struct VMGlobals* g, int numAr
     return errNone;
 }
 
+static int prLanguageConfig_getDisableQuarks(struct VMGlobals* g, int numArgsPushed) {
+    PyrSlot* result = g->sp;
+    SetBool(result, SC_LanguageConfig::getDisableQuarks());
+    return errNone;
+}
+
 static int prLanguageConfig_getExcludeDefaultPaths(struct VMGlobals* g, int numArgsPushed) {
     PyrSlot* result = g->sp;
-    SetBool(result, gLanguageConfig->getExcludeDefaultPaths());
+    SetBool(result, gLanguageConfig->getPathConfig() == SC_PathsConfig::EXCLUDE_DEFAULT_PATHS);
     return errNone;
 }
 
 static int prLanguageConfig_setExcludeDefaultPaths(struct VMGlobals* g, int numArgsPushed) {
     PyrSlot* boolSlot = g->sp;
     if (IsTrue(boolSlot))
-        gLanguageConfig->setExcludeDefaultPaths(true);
-    else if (IsFalse(boolSlot))
-        gLanguageConfig->setExcludeDefaultPaths(false);
-    else
+        gLanguageConfig->setPathConfig(SC_PathsConfig::EXCLUDE_DEFAULT_PATHS);
+    else if (IsFalse(boolSlot)) {
+        // only switch to DEFAULT_PATHS in case we were in standalone mode earlier
+        const auto currentMode = gLanguageConfig->getPathConfig();
+        const auto newMode =
+            (currentMode == SC_PathsConfig::EXCLUDE_DEFAULT_PATHS) ? SC_PathsConfig::DEFAULT_PATHS : currentMode;
+        gLanguageConfig->setPathConfig(newMode);
+    } else
         return errWrongType;
 
+    return errNone;
+}
+
+static int prLanguageConfig_getExcludeExtensionPaths(struct VMGlobals* g, int numArgsPushed) {
+    PyrSlot* result = g->sp;
+    SetBool(result, gLanguageConfig->getPathConfig() == SC_PathsConfig::EXCLUDE_EXTENSION_PATHS);
+    return errNone;
+}
+
+static int prLanguageConfig_getNoYamlConfig(struct VMGlobals* g, int numArgsPushed) {
+    PyrSlot* result = g->sp;
+    SetBool(result, SC_LanguageConfig::getNoYamlConfig());
     return errNone;
 }
 
@@ -4294,10 +4320,14 @@ void initPrimitives() {
                     0);
     definePrimitive(base, index++, "_LanguageConfig_setPostInlineWarnings", prLanguageConfig_setPostInlineWarnings, 2,
                     0);
+    definePrimitive(base, index++, "_LanguageConfig_getDisableQuarks", prLanguageConfig_getDisableQuarks, 1, 0);
     definePrimitive(base, index++, "_LanguageConfig_getExcludeDefaultPaths", prLanguageConfig_getExcludeDefaultPaths, 1,
                     0);
     definePrimitive(base, index++, "_LanguageConfig_setExcludeDefaultPaths", prLanguageConfig_setExcludeDefaultPaths, 2,
                     0);
+    definePrimitive(base, index++, "_LanguageConfig_getExcludeExtensionPaths",
+                    prLanguageConfig_getExcludeExtensionPaths, 1, 0);
+    definePrimitive(base, index++, "_LanguageConfig_getNoYamlConfig", prLanguageConfig_getNoYamlConfig, 1, 0);
 
     definePrimitive(base, index++, "_SC_VersionMajor", prVersionMajor, 1, 0);
     definePrimitive(base, index++, "_SC_VersionMinor", prVersionMinor, 1, 0);
