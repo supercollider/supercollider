@@ -289,7 +289,7 @@ void Klank_next(Klank* unit, int inNumSamples);
 
 force_inline bool UnitGetTable(BufUnit* unit, int inNumSamples, const SndBuf*& buf, const float*& bufData,
                                int& tableSize) {
-    float fbufnum = ZIN0(0);
+    float fbufnum = IN0(0);
     if (fbufnum != unit->m_fbufnum) {
         uint32 bufnum = (uint32)fbufnum;
         World* world = unit->mWorld;
@@ -378,7 +378,7 @@ void DegreeToKey_Ctor(DegreeToKey* unit) {
     } else {
         SETCALC(DegreeToKey_next_k);
     }
-    unit->mOctave = (int32)ZIN0(2);
+    unit->mOctave = (int32)IN0(2);
     unit->mPrevIndex = std::numeric_limits<int32>::max();
     unit->mPrevKey = 0.;
     DegreeToKey_next_1(unit, 1);
@@ -395,7 +395,7 @@ void DegreeToKey_next_1(DegreeToKey* unit, int inNumSamples) {
     int32 octave = unit->mOctave;
     float val;
 
-    int32 index = (int32)floor(ZIN0(1));
+    int32 index = (int32)floor(IN0(1));
     if (index == unit->mPrevIndex) {
         val = unit->mPrevKey;
     } else if (index < 0) {
@@ -412,7 +412,7 @@ void DegreeToKey_next_1(DegreeToKey* unit, int inNumSamples) {
         unit->mPrevIndex = index;
         val = unit->mPrevKey = table[index];
     }
-    ZOUT0(0) = val;
+    OUT0(0) = val;
 }
 
 void DegreeToKey_next_k(DegreeToKey* unit, int inNumSamples) {
@@ -427,7 +427,7 @@ void DegreeToKey_next_k(DegreeToKey* unit, int inNumSamples) {
     float octave = unit->mOctave;
     float val;
 
-    int32 index = (int32)floor(ZIN0(1));
+    int32 index = (int32)floor(IN0(1));
     if (index == unit->mPrevIndex) {
         val = unit->mPrevKey;
     } else if (index < 0) {
@@ -497,14 +497,14 @@ void Select_Ctor(Select* unit) {
 
 void Select_next_1(Select* unit, int inNumSamples) {
     int32 maxindex = unit->mNumInputs - 1;
-    int32 index = (int32)ZIN0(0) + 1;
+    int32 index = (int32)IN0(0) + 1;
     index = sc_clip(index, 1, maxindex);
-    ZOUT0(0) = ZIN0(index);
+    OUT0(0) = IN0(index);
 }
 
 void Select_next_k(Select* unit, int inNumSamples) {
     int32 maxindex = unit->mNumInputs - 1;
-    int32 index = (int32)ZIN0(0) + 1;
+    int32 index = (int32)IN0(0) + 1;
     index = sc_clip(index, 1, maxindex);
 
     float* out = OUT(0);
@@ -531,14 +531,14 @@ void Select_next_a(Select* unit, int inNumSamples) {
 static int32 TWindex_chooseNewIndex(TWindex* unit) {
     int maxindex = unit->mNumInputs;
     int32 index = maxindex;
-    float normalize = ZIN0(1);
+    float normalize = IN0(1);
     float maxSum = unit->m_maxSum;
 
     if (maxSum < 0.f) {
         maxSum = 0.f;
         if (normalize == 1) {
             for (int32 k = 2; k < maxindex; ++k) {
-                maxSum += ZIN0(k);
+                maxSum += IN0(k);
             }
         } else
             maxSum = 1.f;
@@ -549,7 +549,7 @@ static int32 TWindex_chooseNewIndex(TWindex* unit) {
     float max = maxSum * rgen.frand();
     float sum = 0.f;
     for (int32 k = 2; k < maxindex; ++k) {
-        sum += ZIN0(k);
+        sum += IN0(k);
         if (sum >= max) {
             index = k - 2;
             break;
@@ -574,7 +574,7 @@ void TWindex_Ctor(TWindex* unit) {
 }
 
 void TWindex_next_k(TWindex* unit, int inNumSamples) {
-    float trig = ZIN0(0);
+    float trig = IN0(0);
     float* out = ZOUT(0);
     int32 index;
     unit->m_maxSum = -1.f;
@@ -625,9 +625,9 @@ void Index_next_1(Index* unit, int inNumSamples) {
     const float* table = bufData;
     int32 maxindex = tableSize - 1;
 
-    int32 index = (int32)ZIN0(1);
+    int32 index = (int32)IN0(1);
     index = sc_clip(index, 0, maxindex);
-    ZOUT0(0) = table[index];
+    OUT0(0) = table[index];
 }
 
 void Index_next_k(Index* unit, int inNumSamples) {
@@ -638,7 +638,7 @@ void Index_next_k(Index* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
 
-    int32 index = (int32)ZIN0(1);
+    int32 index = (int32)IN0(1);
 
     index = sc_clip(index, 0, maxindex);
     float val = table[index];
@@ -679,7 +679,7 @@ void IndexL_next_1(IndexL* unit, int inNumSamples) {
     const float* table = bufData;
     int32 maxindex = tableSize - 1;
 
-    float findex = ZIN0(1);
+    float findex = IN0(1);
     float frac = sc_frac(findex);
 
     int32 index = (int32)findex;
@@ -687,7 +687,7 @@ void IndexL_next_1(IndexL* unit, int inNumSamples) {
 
     float a = table[index];
     float b = table[sc_clip(index + 1, 0, maxindex)];
-    ZOUT0(0) = lininterp(frac, a, b);
+    OUT0(0) = lininterp(frac, a, b);
 }
 
 void IndexL_next_k(IndexL* unit, int inNumSamples) {
@@ -698,7 +698,7 @@ void IndexL_next_k(IndexL* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
 
-    float findex = ZIN0(1);
+    float findex = IN0(1);
     float frac = sc_frac(findex);
 
     int32 index = (int32)findex;
@@ -749,9 +749,9 @@ void FoldIndex_next_1(FoldIndex* unit, int inNumSamples) {
     const float* table = bufData;
     int32 maxindex = tableSize - 1;
 
-    int32 index = (int32)ZIN0(1);
+    int32 index = (int32)IN0(1);
     index = sc_fold(index, 0, maxindex);
-    ZOUT0(0) = table[index];
+    OUT0(0) = table[index];
 }
 
 void FoldIndex_next_k(FoldIndex* unit, int inNumSamples) {
@@ -760,7 +760,7 @@ void FoldIndex_next_k(FoldIndex* unit, int inNumSamples) {
     const float* table = bufData;
     int32 maxindex = tableSize - 1;
 
-    int32 index = (int32)ZIN0(1);
+    int32 index = (int32)IN0(1);
     float* out = ZOUT(0);
 
     index = sc_fold(index, 0, maxindex);
@@ -802,9 +802,9 @@ void WrapIndex_next_1(WrapIndex* unit, int inNumSamples) {
     const float* table = bufData;
     int32 maxindex = tableSize - 1;
 
-    int32 index = (int32)floor(ZIN0(1));
+    int32 index = (int32)floor(IN0(1));
     index = sc_wrap(index, 0, maxindex);
-    ZOUT0(0) = table[index];
+    OUT0(0) = table[index];
 }
 
 void WrapIndex_next_k(WrapIndex* unit, int inNumSamples) {
@@ -815,7 +815,7 @@ void WrapIndex_next_k(WrapIndex* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
 
-    int32 index = (int32)ZIN0(1);
+    int32 index = (int32)IN0(1);
     index = sc_wrap(index, 0, maxindex);
     float val = table[index];
     LOOP1(inNumSamples, ZXP(out) = val;);
@@ -867,8 +867,8 @@ void IndexInBetween_next_1(IndexInBetween* unit, int inNumSamples) {
     const float* table = bufData;
     int32 maxindex = tableSize - 1;
 
-    float in = ZIN0(1);
-    ZOUT0(0) = IndexInBetween_FindIndex(table, in, maxindex);
+    float in = IN0(1);
+    OUT0(0) = IndexInBetween_FindIndex(table, in, maxindex);
 }
 
 void IndexInBetween_next_k(IndexInBetween* unit, int inNumSamples) {
@@ -878,7 +878,7 @@ void IndexInBetween_next_k(IndexInBetween* unit, int inNumSamples) {
     int32 maxindex = tableSize - 1;
 
     float* out = ZOUT(0);
-    float in = ZIN0(1);
+    float in = IN0(1);
 
     float val = IndexInBetween_FindIndex(table, in, maxindex);
     LOOP1(inNumSamples, ZXP(out) = val;);
@@ -931,7 +931,7 @@ void DetectIndex_next_1(DetectIndex* unit, int inNumSamples) {
     const float* table = bufData;
     int32 maxindex = tableSize - 1;
 
-    float in = ZIN0(1);
+    float in = IN0(1);
     int32 index;
     if (in == unit->mPrevIn) {
         index = (int32)unit->mPrev;
@@ -940,7 +940,7 @@ void DetectIndex_next_1(DetectIndex* unit, int inNumSamples) {
         unit->mPrev = index;
         unit->mPrevIn = in;
     }
-    ZOUT0(0) = (float)index;
+    OUT0(0) = (float)index;
 }
 
 void DetectIndex_next_k(DetectIndex* unit, int inNumSamples) {
@@ -950,7 +950,7 @@ void DetectIndex_next_k(DetectIndex* unit, int inNumSamples) {
     int32 maxindex = tableSize - 1;
 
     float* out = ZOUT(0);
-    float in = ZIN0(1);
+    float in = IN0(1);
     int32 index;
     float val;
     if (in == unit->mPrevIn) {
@@ -998,7 +998,7 @@ void Shaper_Ctor(Shaper* unit) {
     } else {
         SETCALC(Shaper_next_k);
     }
-    unit->mPrevIn = ZIN0(1);
+    unit->mPrevIn = IN0(1);
     Shaper_next_1(unit, 1);
 }
 
@@ -1022,7 +1022,7 @@ void Shaper_next_1(Shaper* unit, int inNumSamples) {
     float fmaxindex = (float)(tableSize >> 1) - 0.001;
     float offset = tableSize * 0.25;
 
-    ZOUT0(0) = ShaperPerform(table0, table1, ZIN0(1), offset, fmaxindex);
+    OUT0(0) = ShaperPerform(table0, table1, IN0(1), offset, fmaxindex);
 }
 
 void Shaper_next_k(Shaper* unit, int inNumSamples) {
@@ -1034,7 +1034,7 @@ void Shaper_next_k(Shaper* unit, int inNumSamples) {
     float offset = tableSize * 0.25;
 
     float* out = ZOUT(0);
-    float fin = ZIN0(1);
+    float fin = IN0(1);
 
     if (fin == unit->mPrevIn) {
         LOOP1(inNumSamples, ZXP(out) = ShaperPerform(table0, table1, fin, offset, fmaxindex););
@@ -1068,19 +1068,19 @@ void FSinOsc_Ctor(FSinOsc* unit) {
         SETCALC(FSinOsc_next_i);
     else
         SETCALC(FSinOsc_next);
-    unit->m_freq = ZIN0(0);
-    float iphase = ZIN0(1);
+    unit->m_freq = IN0(0);
+    float iphase = IN0(1);
     float w = unit->m_freq * unit->mRate->mRadiansPerSample;
     unit->m_b1 = b1 = 2. * cos(w);
     unit->m_y1 = y1 = sin(iphase - w);
     unit->m_y2 = y2 = sin(iphase - 2 * w);
 
-    ZOUT0(0) = b1 * y1 - y2;
+    OUT0(0) = b1 * y1 - y2;
 }
 
 void FSinOsc_next(FSinOsc* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    double freq = ZIN0(0);
+    double freq = IN0(0);
     double b1;
     if (freq != unit->m_freq) {
         unit->m_freq = freq;
@@ -1117,9 +1117,9 @@ void FSinOsc_next_i(FSinOsc* unit, int inNumSamples) {
 
 void PSinGrain_Ctor(PSinGrain* unit) {
     SETCALC(PSinGrain_next);
-    float freq = ZIN0(0);
-    float dur = ZIN0(1);
-    float amp = ZIN0(2);
+    float freq = IN0(0);
+    float dur = IN0(1);
+    float amp = IN0(2);
 
     float w = freq * unit->mRate->mRadiansPerSample;
     float sdur = SAMPLERATE * dur;
@@ -1138,7 +1138,7 @@ void PSinGrain_Ctor(PSinGrain* unit) {
     unit->m_y1 = y1 = -sin(w) * amp;
     unit->m_y2 = y2 = -sin(w + w) * amp;
 
-    ZOUT0(0) = b1 * y1 - y2;
+    OUT0(0) = b1 * y1 - y2;
 }
 
 
@@ -1192,8 +1192,8 @@ void PSinGrain_next(PSinGrain* unit, int inNumSamples) {
 template <typename OscType, int FreqInputIndex>
 force_inline void Osc_ikk_perform(OscType* unit, const float* table0, const float* table1, int inNumSamples) {
     float* out = ZOUT(0);
-    float freqin = ZIN0(FreqInputIndex);
-    float phasein = ZIN0(FreqInputIndex + 1);
+    float freqin = IN0(FreqInputIndex);
+    float phasein = IN0(FreqInputIndex + 1);
 
     int32 phase = unit->m_phase;
     int32 lomask = unit->m_lomask;
@@ -1217,7 +1217,7 @@ void SinOsc_next_ikk(SinOsc* unit, int inNumSamples) {
 template <typename OscType, int FreqInputIndex>
 force_inline void Osc_ika_perform(OscType* unit, const float* table0, const float* table1, int inNumSamples) {
     float* out = ZOUT(0);
-    float freqin = ZIN0(FreqInputIndex);
+    float freqin = IN0(FreqInputIndex);
     float* phasein = ZIN(FreqInputIndex + 1);
 
     int32 phase = unit->m_phase;
@@ -1266,7 +1266,7 @@ template <typename OscType, int FreqInputIndex>
 force_inline void Osc_iak_perform(OscType* unit, const float* table0, const float* table1, int inNumSamples) {
     float* out = ZOUT(0);
     float* freqin = ZIN(FreqInputIndex);
-    float phasein = ZIN0(FreqInputIndex + 1);
+    float phasein = IN0(FreqInputIndex + 1);
 
     int32 phase = unit->m_phase;
     int32 lomask = unit->m_lomask;
@@ -1324,7 +1324,7 @@ void SinOsc_next_iai(SinOsc* unit, int inNumSamples) {
 
 void SinOsc_Ctor(SinOsc* unit) {
     int tableSize2 = ft->mSineSize;
-    unit->m_phasein = ZIN0(1);
+    unit->m_phasein = IN0(1);
     unit->m_radtoinc = tableSize2 * (rtwopi * 65536.);
     unit->m_cpstoinc = tableSize2 * SAMPLEDUR * 65536.;
     unit->m_lomask = (tableSize2 - 1) << 3;
@@ -1363,10 +1363,10 @@ void SinOsc_Ctor(SinOsc* unit) {
 
 void SinOscFB_next_kk(SinOscFB* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freqin = ZIN0(0);
+    float freqin = IN0(0);
 
     float feedback = unit->m_feedback;
-    float nextFeedback = ZIN0(1) * unit->m_radtoinc;
+    float nextFeedback = IN0(1) * unit->m_radtoinc;
 
     float* table0 = ft->mSineWavetable;
     float* table1 = table0 + 1;
@@ -1396,7 +1396,7 @@ void SinOscFB_Ctor(SinOscFB* unit) {
     unit->m_radtoinc = tableSize2 * (rtwopi * 65536.);
     unit->m_cpstoinc = tableSize2 * SAMPLEDUR * 65536.;
     unit->m_prevout = 0.;
-    unit->m_feedback = ZIN0(1) * unit->m_radtoinc;
+    unit->m_feedback = IN0(1) * unit->m_radtoinc;
 
     unit->m_phase = 0;
 
@@ -1411,7 +1411,7 @@ void SinOscFB_Ctor(SinOscFB* unit) {
 void Osc_Ctor(Osc* unit) {
     unit->mTableSize = -1;
 
-    float fbufnum = ZIN0(0);
+    float fbufnum = IN0(0);
     uint32 bufnum = (uint32)fbufnum;
     World* world = unit->mWorld;
 
@@ -1432,7 +1432,7 @@ void Osc_Ctor(Osc* unit) {
     int tableSize2 = tableSize >> 1;
     unit->m_radtoinc = tableSize2 * (rtwopi * 65536.); // Osc, OscN, PMOsc
 
-    unit->m_phasein = ZIN0(2);
+    unit->m_phasein = IN0(2);
 
     int32 initphase;
     if (INRATE(1) == calc_FullRate) {
@@ -1527,7 +1527,7 @@ void Osc_next_iak(Osc* unit, int inNumSamples) {
 void OscN_Ctor(OscN* unit) {
     unit->mTableSize = -1;
 
-    float fbufnum = ZIN0(0);
+    float fbufnum = IN0(0);
     uint32 bufnum = (uint32)fbufnum;
     World* world = unit->mWorld;
     SndBuf* buf;
@@ -1546,7 +1546,7 @@ void OscN_Ctor(OscN* unit) {
     int tableSize = buf->samples;
     unit->m_radtoinc = tableSize * (rtwopi * 65536.);
 
-    unit->m_phasein = ZIN0(2);
+    unit->m_phasein = IN0(2);
     int32 initphase;
     if (INRATE(1) == calc_FullRate) {
         if (INRATE(2) == calc_FullRate) {
@@ -1586,8 +1586,8 @@ void OscN_next_nkk(OscN* unit, int inNumSamples) {
         return;
 
     float* out = ZOUT(0);
-    float freqin = ZIN0(1);
-    float phasein = ZIN0(2);
+    float freqin = IN0(1);
+    float phasein = IN0(2);
 
     int32 phase = unit->m_phase;
     int32 lomask = unit->m_lomask;
@@ -1616,7 +1616,7 @@ void OscN_next_nka(OscN* unit, int inNumSamples) {
         return;
 
     float* out = ZOUT(0);
-    float freqin = ZIN0(1);
+    float freqin = IN0(1);
     float* phasein = ZIN(2);
 
     int32 phase = unit->m_phase;
@@ -1675,7 +1675,7 @@ void OscN_next_nak(OscN* unit, int inNumSamples) {
 
     float* out = ZOUT(0);
     float* freqin = ZIN(1);
-    float phasein = ZIN0(2);
+    float phasein = IN0(2);
 
     int32 phase = unit->m_phase;
     int32 lomask = unit->m_lomask;
@@ -1722,8 +1722,8 @@ void COsc_next(COsc* unit, int inNumSamples) {
         return;
 
     float* out = ZOUT(0);
-    float freqin = ZIN0(1);
-    float beats = ZIN0(2) * 0.5f;
+    float freqin = IN0(1);
+    float beats = IN0(2) * 0.5f;
 
     int32 phase1 = unit->m_phase1;
     int32 phase2 = unit->m_phase2;
@@ -1764,7 +1764,7 @@ static inline const SndBuf* VOscGetBuf(int& bufnum, World* world, Unit* unit) {
 }
 
 void VOsc_Ctor(VOsc* unit) {
-    float nextbufpos = ZIN0(0);
+    float nextbufpos = IN0(0);
     unit->m_bufpos = nextbufpos;
     int bufnum = sc_floor(nextbufpos);
     World* world = unit->mWorld;
@@ -1779,7 +1779,7 @@ void VOsc_Ctor(VOsc* unit) {
     unit->m_radtoinc = tableSize2 * (rtwopi * 65536.);
     unit->m_cpstoinc = tableSize2 * SAMPLEDUR * 65536.;
 
-    unit->m_phasein = ZIN0(2);
+    unit->m_phasein = IN0(2);
     unit->m_phaseoffset = (int32)(unit->m_phasein * unit->m_radtoinc);
 
     double initphase;
@@ -1797,9 +1797,9 @@ void VOsc_Ctor(VOsc* unit) {
 
 void VOsc_next_ikk(VOsc* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float nextbufpos = ZIN0(0);
-    float freqin = ZIN0(1);
-    float phasein = ZIN0(2);
+    float nextbufpos = IN0(0);
+    float freqin = IN0(1);
+    float phasein = IN0(2);
 
     float prevbufpos = unit->m_bufpos;
     float bufdiff = nextbufpos - prevbufpos;
@@ -1893,8 +1893,8 @@ void VOsc_next_ikk(VOsc* unit, int inNumSamples) {
 
 void VOsc_next_ika(VOsc* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float nextbufpos = ZIN0(0);
-    float freqin = ZIN0(1);
+    float nextbufpos = IN0(0);
+    float freqin = IN0(1);
     float* phasein = ZIN(2);
 
     float prevbufpos = unit->m_bufpos;
@@ -1993,7 +1993,7 @@ void VOsc_next_ika(VOsc* unit, int inNumSamples) {
 void VOsc3_Ctor(VOsc3* unit) {
     SETCALC(VOsc3_next_ik);
 
-    float nextbufpos = ZIN0(0);
+    float nextbufpos = IN0(0);
     unit->m_bufpos = nextbufpos;
     int32 bufnum = (int32)sc_floor(nextbufpos);
     World* world = unit->mWorld;
@@ -2018,10 +2018,10 @@ void VOsc3_Ctor(VOsc3* unit) {
 
 void VOsc3_next_ik(VOsc3* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float nextbufpos = ZIN0(0);
-    float freq1in = ZIN0(1);
-    float freq2in = ZIN0(2);
-    float freq3in = ZIN0(3);
+    float nextbufpos = IN0(0);
+    float freq1in = IN0(1);
+    float freq2in = IN0(2);
+    float freq3in = IN0(3);
 
     float prevbufpos = unit->m_bufpos;
     float bufdiff = nextbufpos - prevbufpos;
@@ -2174,9 +2174,9 @@ void Formant_Ctor(Formant* unit) {
 
 void Formant_next(Formant* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq1in = ZIN0(0);
-    float freq2in = ZIN0(1);
-    float freq3in = ZIN0(2);
+    float freq1in = IN0(0);
+    float freq2in = IN0(1);
+    float freq3in = IN0(2);
 
     int32 phase1 = unit->m_phase1;
     int32 phase2 = unit->m_phase2;
@@ -2215,8 +2215,8 @@ inline float lookup13(float* table, int32 pphase) {
 
 void Blip_Ctor(Blip* unit) {
     SETCALC(Blip_next);
-    unit->m_freqin = ZIN0(0);
-    unit->m_numharm = (int32)ZIN0(1);
+    unit->m_freqin = IN0(0);
+    unit->m_numharm = (int32)IN0(1);
 
     unit->m_cpstoinc = ft->mSineSize * SAMPLEDUR * 65536. * 0.5;
     int32 N = unit->m_numharm;
@@ -2237,8 +2237,8 @@ void Blip_Ctor(Blip* unit) {
 
 void Blip_next(Blip* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freqin = ZIN0(0);
-    int numharm = (int32)ZIN0(1);
+    float freqin = IN0(0);
+    int numharm = (int32)IN0(1);
 
     int32 phase = unit->m_phase;
 
@@ -2365,7 +2365,7 @@ void Blip_next(Blip* unit, int inNumSamples) {
 
 void Saw_Ctor(Saw* unit) {
     SETCALC(Saw_next);
-    unit->m_freqin = ZIN0(0);
+    unit->m_freqin = IN0(0);
 
     unit->m_cpstoinc = ft->mSineSize * SAMPLEDUR * 65536. * 0.5;
     unit->m_N = (int32)((SAMPLERATE * 0.5) / unit->m_freqin);
@@ -2381,7 +2381,7 @@ void Saw_Ctor(Saw* unit) {
 
 void Saw_next(Saw* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freqin = ZIN0(0);
+    float freqin = IN0(0);
 
     int32 phase = unit->m_phase;
     float y1 = unit->m_y1;
@@ -2505,7 +2505,7 @@ void Saw_next(Saw* unit, int inNumSamples) {
 
 void Pulse_Ctor(Pulse* unit) {
     SETCALC(Pulse_next);
-    unit->m_freqin = ZIN0(0);
+    unit->m_freqin = IN0(0);
 
     unit->m_cpstoinc = ft->mSineSize * SAMPLEDUR * 65536. * 0.5;
     unit->m_N = (int32)((SAMPLERATE * 0.5) / unit->m_freqin);
@@ -2513,13 +2513,13 @@ void Pulse_Ctor(Pulse* unit) {
     unit->m_phase = 0;
     unit->m_phaseoff = 0;
     unit->m_y1 = 0.f;
-    ZOUT0(0) = 0.f;
+    OUT0(0) = 0.f;
 }
 
 void Pulse_next(Pulse* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freqin = ZIN0(0);
-    float duty = ZIN0(1);
+    float freqin = IN0(0);
+    float duty = IN0(1);
 
     int32 phase = unit->m_phase;
     float y1 = unit->m_y1;
@@ -2723,16 +2723,16 @@ void Pulse_next(Pulse* unit, int inNumSamples) {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static float Klang_SetCoefs(Klang* unit) {
-    float freqscale = ZIN0(0) * unit->mRate->mRadiansPerSample;
-    float freqoffset = ZIN0(1) * unit->mRate->mRadiansPerSample;
+    float freqscale = IN0(0) * unit->mRate->mRadiansPerSample;
+    float freqoffset = IN0(1) * unit->mRate->mRadiansPerSample;
 
     float outf = 0.;
     float* coefs = unit->m_coefs - 1;
 
     for (int i = 0, j = 2; i < unit->m_numpartials; ++i, j += 3) {
-        float w = ZIN0(j) * freqscale + freqoffset;
-        float level = ZIN0(j + 1);
-        float phase = ZIN0(j + 2);
+        float w = IN0(j) * freqscale + freqoffset;
+        float level = IN0(j + 1);
+        float phase = IN0(j + 2);
 
         if (phase != 0.f) {
             outf += level * sin(phase);
@@ -2753,7 +2753,7 @@ void Klang_Ctor(Klang* unit) {
     int numcoefs = unit->m_numpartials * 3;
     unit->m_coefs = (float*)RTAlloc(unit->mWorld, numcoefs * sizeof(float));
     ClearUnitIfMemFailed(unit->m_coefs);
-    ZOUT0(0) = Klang_SetCoefs(unit);
+    OUT0(0) = Klang_SetCoefs(unit);
 }
 
 void Klang_Dtor(Klang* unit) { RTFree(unit->mWorld, unit->m_coefs); }
@@ -2903,17 +2903,17 @@ void Klang_next(Klang* unit, int inNumSamples) {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static void Klank_SetCoefs(Klank* unit) {
-    float freqscale = ZIN0(1) * unit->mRate->mRadiansPerSample;
-    float freqoffset = ZIN0(2) * unit->mRate->mRadiansPerSample;
-    float decayscale = ZIN0(3);
+    float freqscale = IN0(1) * unit->mRate->mRadiansPerSample;
+    float freqoffset = IN0(2) * unit->mRate->mRadiansPerSample;
+    float decayscale = IN0(3);
     float* coefs = unit->m_coefs;
     int numpartials = unit->m_numpartials;
     float sampleRate = SAMPLERATE;
 
     for (int i = 0, j = 4; i < numpartials; ++i, j += 3) {
-        float w = ZIN0(j) * freqscale + freqoffset;
-        float level = ZIN0(j + 1);
-        float time = ZIN0(j + 2) * decayscale;
+        float w = IN0(j) * freqscale + freqoffset;
+        float level = IN0(j + 1);
+        float time = IN0(j + 2) * decayscale;
 
         float R = time == 0.f ? 0.f : exp(log001 / (time * sampleRate));
         float twoR = 2.f * R;

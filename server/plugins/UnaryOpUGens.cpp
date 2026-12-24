@@ -196,7 +196,7 @@ void UnaryOpUGen_Ctor(UnaryOpUGen* unit) {
         LOOP1(inNumSamples, ZXP(out) = function(ZXP(a)););                                                             \
     }                                                                                                                  \
                                                                                                                        \
-    extern "C" void name##_1(UnaryOpUGen* unit, int inNumSamples) { ZOUT0(0) = function(ZIN0(0)); }                    \
+    extern "C" void name##_1(UnaryOpUGen* unit, int inNumSamples) { OUT0(0) = function(IN0(0)); }                      \
                                                                                                                        \
     extern "C" void name##_d(UnaryOpUGen* unit, int inNumSamples) {                                                    \
         if (inNumSamples) {                                                                                            \
@@ -428,7 +428,7 @@ void thru_d(UnaryOpUGen* unit, int inNumSamples) {
                                                                                                                        \
     extern "C" void name##_1(UnaryOpUGen* unit, int inNumSamples) {                                                    \
         RGen& rgen = *unit->mParent->mRGen;                                                                            \
-        ZOUT0(0) = rgen.function() * ZIN0(0);                                                                          \
+        OUT0(0) = rgen.function() * IN0(0);                                                                            \
     }                                                                                                                  \
                                                                                                                        \
     extern "C" void name##_d(UnaryOpUGen* unit, int inNumSamples) {                                                    \
@@ -457,8 +457,8 @@ void coin_a(UnaryOpUGen* unit, int inNumSamples) {
 
 void coin_1(UnaryOpUGen* unit, int inNumSamples) {
     RGen& rgen = *unit->mParent->mRGen;
-    float x = ZIN0(0);
-    ZOUT0(0) = (rgen.frand() < x) ? 1.f : 0.f;
+    float x = IN0(0);
+    OUT0(0) = (rgen.frand() < x) ? 1.f : 0.f;
 }
 
 void coin_d(UnaryOpUGen* unit, int inNumSamples) {

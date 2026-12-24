@@ -68,7 +68,7 @@ void PartConv_Dtor(PartConv* unit);
 }
 
 void PartConv_Ctor(PartConv* unit) {
-    unit->m_fftsize = (int)ZIN0(1);
+    unit->m_fftsize = (int)IN0(1);
     unit->m_nover2 = unit->m_fftsize >> 1;
 
     unit->m_scfft = unit->m_scifft = nullptr;
@@ -106,7 +106,7 @@ void PartConv_Ctor(PartConv* unit) {
     // get passed in buffer
     unit->m_fd_accumulate = nullptr;
 
-    uint32 bufnum = (uint32)ZIN0(2);
+    uint32 bufnum = (uint32)IN0(2);
     SndBuf* buf;
 
     if (bufnum >= unit->mWorld->mNumSndBufs) {

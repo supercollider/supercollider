@@ -185,7 +185,7 @@ void BeatTrack2_Ctor(BeatTrack2* unit) {
     unit->m_krlength = kblocklength;
     // N features per block over numphases*2 variants for one of 120 tempi, so need at least 120 blocks to complete
 
-    unit->m_phaseaccuracy = ZIN0(3); // 0.02; //20 msec resolution; could be argument of UGen
+    unit->m_phaseaccuracy = IN0(3); // 0.02; //20 msec resolution; could be argument of UGen
 
     unit->m_pastfeatures = nullptr;
     unit->m_scores = unit->bestscore = nullptr;
@@ -212,7 +212,7 @@ void BeatTrack2_Ctor(BeatTrack2* unit) {
         //	}
     }
 
-    unit->m_numfeatures = (int)(ZIN0(1) + 0.001);
+    unit->m_numfeatures = (int)(IN0(1) + 0.001);
 
 
     // for efficiency
@@ -220,7 +220,7 @@ void BeatTrack2_Ctor(BeatTrack2* unit) {
     ClearUnitIfMemFailed(unit->m_scores);
 
     unit->m_temporalwindowsize =
-        ZIN0(2); // typically small, 2 seconds for fast reactions compared to 6 secs for BeatTrack
+        IN0(2); // typically small, 2 seconds for fast reactions compared to 6 secs for BeatTrack
 
     unit->m_fullwindowsize = unit->m_temporalwindowsize + 1.0
         + 0.1; // plus one to cover all phases of the 60bpm based period, and a further 0.1 for indexing safety; ie
@@ -293,7 +293,7 @@ void BeatTrack2_Ctor(BeatTrack2* unit) {
     // unit->m_frameperiod);
 
 
-    int bufnum = (int)(ZIN0(5) + 0.001f);
+    int bufnum = (int)(IN0(5) + 0.001f);
     if (bufnum >= unit->mWorld->mNumSndBufs)
         bufnum = 0;
 
@@ -317,12 +317,12 @@ void BeatTrack2_Ctor(BeatTrack2* unit) {
     unit->mCalcFunc = (UnitCalcFunc)&BeatTrack2_next;
 
     // initialize outputs
-    ZOUT0(0) = 0.0;
-    ZOUT0(1) = 0.0;
-    ZOUT0(2) = 0.0;
-    ZOUT0(3) = unit->m_outputtempo;
-    ZOUT0(4) = unit->m_outputphase;
-    ZOUT0(5) = unit->m_outputgroove;
+    OUT0(0) = 0.0;
+    OUT0(1) = 0.0;
+    OUT0(2) = 0.0;
+    OUT0(3) = unit->m_outputtempo;
+    OUT0(4) = unit->m_outputphase;
+    OUT0(5) = unit->m_outputgroove;
 }
 
 
@@ -571,7 +571,7 @@ void BeatTrack2_next(BeatTrack2* unit, int wrongNumSamples) {
     // keep updating feature memories
     unit->m_counter = (unit->m_counter + 1) % (unit->m_buffersize);
 
-    int busnum = (int)(ZIN0(0) + 0.001f);
+    int busnum = (int)(IN0(0) + 0.001f);
 
     // unit->m_features = unit->mWorld->mControlBus + busnum;
 
@@ -651,7 +651,7 @@ void BeatTrack2_next(BeatTrack2* unit, int wrongNumSamples) {
 
     // if not locked, update output phase from model phase, else keep a separate output phase
 
-    float lock = ZIN0(4);
+    float lock = IN0(4);
     // printf("lock %f \n",lock);
 
     if (lock < 0.5f) {
@@ -669,41 +669,41 @@ void BeatTrack2_next(BeatTrack2* unit, int wrongNumSamples) {
 
     // 0 is beat, 1 is quaver, 2 is semiquaver, 3 is actual current tempo in bps
     // so no audio accuracy with beats, just asap, may as well be control rate
-    ZOUT0(0) = 0.0;
-    ZOUT0(1) = 0.0;
-    ZOUT0(2) = 0.0;
-    ZOUT0(3) = unit->m_outputtempo; //*0.016666667;
-    ZOUT0(4) = unit->m_outputphase;
-    ZOUT0(5) = unit->m_outputgroove;
+    OUT0(0) = 0.0;
+    OUT0(1) = 0.0;
+    OUT0(2) = 0.0;
+    OUT0(3) = unit->m_outputtempo; //*0.016666667;
+    OUT0(4) = unit->m_outputphase;
+    OUT0(5) = unit->m_outputgroove;
 
     // output beat
     if (unit->m_outputphase >= 1.f) {
         // printf("beat \n");
 
         unit->m_outputphase -= 1.f;
-        ZOUT0(0) = 1.0;
-        ZOUT0(1) = 1.0;
-        ZOUT0(2) = 1.0;
+        OUT0(0) = 1.0;
+        OUT0(1) = 1.0;
+        OUT0(2) = 1.0;
         unit->halftrig = 0;
         unit->q1trig = 0;
         unit->q2trig = 0;
     }
 
     if (unit->m_outputphase >= 0.5 && unit->halftrig == 0) {
-        ZOUT0(1) = 1.0;
-        ZOUT0(2) = 1.0;
+        OUT0(1) = 1.0;
+        OUT0(2) = 1.0;
         unit->halftrig = 1;
     }
 
     float groove = unit->m_outputgroove * 0.07;
 
     if (unit->m_outputphase >= (0.25 + groove) && unit->q1trig == 0) {
-        ZOUT0(2) = 1.0;
+        OUT0(2) = 1.0;
         unit->q1trig = 1;
     }
 
     if (unit->m_outputphase >= (0.75 + groove) && unit->q2trig == 0) {
-        ZOUT0(2) = 1.0;
+        OUT0(2) = 1.0;
         unit->q2trig = 1;
     }
 }

@@ -84,13 +84,6 @@ public:
         return IN(index);
     }
 
-    /// get input signal at index (to be used with ZXP)
-    const float* zin(uint32 index) const {
-        assert(index < mNumInputs);
-        const Unit* unit = this;
-        return ZIN(index);
-    }
-
     /// get first sample of input signal
     float in0(uint32 index) const {
         assert(index < mNumInputs);
@@ -103,13 +96,6 @@ public:
         assert(index < mNumOutputs);
         const Unit* unit = this;
         return OUT(index);
-    }
-
-    /// get output signal at index (to be used with ZXP)
-    float* zout(uint32 index) const {
-        assert(index < mNumOutputs);
-        const Unit* unit = this;
-        return ZOUT(index);
     }
 
     /// get reference to first sample of output signal

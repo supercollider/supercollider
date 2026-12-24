@@ -198,10 +198,10 @@ inline double mod2pi(double in) {
 
 void CuspN_next(CuspN* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double x0 = ZIN0(3);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double x0 = IN0(3);
 
     double xn = unit->xn;
     float counter = unit->counter;
@@ -234,7 +234,7 @@ void CuspN_next(CuspN* unit, int inNumSamples) {
 void CuspN_Ctor(CuspN* unit) {
     SETCALC(CuspN_next);
 
-    unit->x0 = ZIN0(3);
+    unit->x0 = IN0(3);
     unit->xn = unit->x0;
     unit->counter = 0.f;
 
@@ -245,10 +245,10 @@ void CuspN_Ctor(CuspN* unit) {
 
 void CuspL_next(CuspL* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double x0 = ZIN0(3);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double x0 = IN0(3);
 
     double xn = unit->xn;
     float counter = unit->counter;
@@ -298,7 +298,7 @@ void CuspL_next(CuspL* unit, int inNumSamples) {
 void CuspL_Ctor(CuspL* unit) {
     SETCALC(CuspL_next);
 
-    unit->x0 = ZIN0(3);
+    unit->x0 = IN0(3);
     unit->xn = unit->x0;
     unit->xnm1 = unit->x0;
     unit->counter = 0.f;
@@ -311,13 +311,13 @@ void CuspL_Ctor(CuspL* unit) {
 
 void FBSineN_next(FBSineN* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double c = ZIN0(3);
-    double d = ZIN0(4);
-    double x0 = ZIN0(5);
-    double y0 = ZIN0(6);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double c = IN0(3);
+    double d = IN0(4);
+    double x0 = IN0(5);
+    double y0 = IN0(6);
 
     double xn = unit->xn;
     double yn = unit->yn;
@@ -352,8 +352,8 @@ void FBSineN_next(FBSineN* unit, int inNumSamples) {
 
 void FBSineN_Ctor(FBSineN* unit) {
     SETCALC(FBSineN_next);
-    unit->x0 = ZIN0(5);
-    unit->y0 = ZIN0(6);
+    unit->x0 = IN0(5);
+    unit->y0 = IN0(6);
     unit->xn = unit->x0;
     unit->yn = unit->y0;
     unit->counter = 0.f;
@@ -365,13 +365,13 @@ void FBSineN_Ctor(FBSineN* unit) {
 
 void FBSineL_next(FBSineL* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double c = ZIN0(3);
-    double d = ZIN0(4);
-    double x0 = ZIN0(5);
-    double y0 = ZIN0(6);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double c = IN0(3);
+    double d = IN0(4);
+    double x0 = IN0(5);
+    double y0 = IN0(6);
 
     double xn = unit->xn;
     double yn = unit->yn;
@@ -422,8 +422,8 @@ void FBSineL_next(FBSineL* unit, int inNumSamples) {
 
 void FBSineL_Ctor(FBSineL* unit) {
     SETCALC(FBSineL_next);
-    unit->x0 = ZIN0(5);
-    unit->y0 = ZIN0(6);
+    unit->x0 = IN0(5);
+    unit->y0 = IN0(6);
     unit->xn = unit->x0;
     unit->yn = unit->y0;
     unit->xnm1 = unit->x0;
@@ -436,13 +436,13 @@ void FBSineL_Ctor(FBSineL* unit) {
 
 void FBSineC_next(FBSineC* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double c = ZIN0(3);
-    double d = ZIN0(4);
-    double x0 = ZIN0(5);
-    double y0 = ZIN0(6);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double c = IN0(3);
+    double d = IN0(4);
+    double x0 = IN0(5);
+    double y0 = IN0(6);
 
     double xn = unit->xn;
     double xnm1 = unit->xnm1;
@@ -508,8 +508,8 @@ void FBSineC_next(FBSineC* unit, int inNumSamples) {
 void FBSineC_Ctor(FBSineC* unit) {
     SETCALC(FBSineC_next);
 
-    unit->x0 = ZIN0(5);
-    unit->y0 = ZIN0(6);
+    unit->x0 = IN0(5);
+    unit->y0 = IN0(6);
     unit->xn = unit->x0;
     unit->yn = unit->y0;
     unit->xnm1 = unit->xnm2 = unit->xnm3 = unit->x0;
@@ -524,7 +524,7 @@ void FBSineC_Ctor(FBSineC* unit) {
 
 void GbmanN_next(GbmanN* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
+    float freq = IN0(0);
 
     double xn = unit->xn;
     double yn = unit->yn;
@@ -557,8 +557,8 @@ void GbmanN_next(GbmanN* unit, int inNumSamples) {
 
 void GbmanN_Ctor(GbmanN* unit) {
     SETCALC(GbmanN_next);
-    unit->xn = ZIN0(1);
-    unit->yn = ZIN0(2);
+    unit->xn = IN0(1);
+    unit->yn = IN0(2);
     unit->counter = 0.f;
     GbmanN_next(unit, 1);
 }
@@ -567,7 +567,7 @@ void GbmanN_Ctor(GbmanN* unit) {
 
 void GbmanL_next(GbmanL* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
+    float freq = IN0(0);
 
     double xn = unit->xn;
     double yn = unit->yn;
@@ -614,8 +614,8 @@ void GbmanL_next(GbmanL* unit, int inNumSamples) {
 
 void GbmanL_Ctor(GbmanL* unit) {
     SETCALC(GbmanL_next);
-    unit->xn = ZIN0(1);
-    unit->yn = ZIN0(2);
+    unit->xn = IN0(1);
+    unit->yn = IN0(2);
     unit->counter = 0.f;
     unit->frac = 0.f;
     GbmanL_next(unit, 1);
@@ -625,11 +625,11 @@ void GbmanL_Ctor(GbmanL* unit) {
 
 void HenonN_next(HenonN* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double x0 = ZIN0(3);
-    double x1 = ZIN0(4);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double x0 = IN0(3);
+    double x1 = IN0(4);
 
     double xn = unit->xn;
     double xnm1 = unit->xnm1;
@@ -688,13 +688,13 @@ void HenonN_next(HenonN* unit, int inNumSamples) {
 void HenonN_Ctor(HenonN* unit) {
     SETCALC(HenonN_next);
 
-    unit->x0 = ZIN0(3);
-    unit->x1 = ZIN0(4);
+    unit->x0 = IN0(3);
+    unit->x1 = IN0(4);
     unit->xn = unit->x1;
     unit->xnm1 = unit->x0;
     unit->xnm2 = unit->x1;
-    unit->a = ZIN0(1);
-    unit->b = ZIN0(2);
+    unit->a = IN0(1);
+    unit->b = IN0(2);
 
     unit->counter = 0.f;
     unit->stable = true;
@@ -706,11 +706,11 @@ void HenonN_Ctor(HenonN* unit) {
 
 void HenonL_next(HenonL* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double x0 = ZIN0(3);
-    double x1 = ZIN0(4);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double x0 = IN0(3);
+    double x1 = IN0(4);
 
     double xn = unit->xn;
     double xnm1 = unit->xnm1;
@@ -779,13 +779,13 @@ void HenonL_next(HenonL* unit, int inNumSamples) {
 void HenonL_Ctor(HenonL* unit) {
     SETCALC(HenonL_next);
 
-    unit->x0 = ZIN0(3);
-    unit->x1 = ZIN0(4);
+    unit->x0 = IN0(3);
+    unit->x1 = IN0(4);
     unit->xn = unit->x1;
     unit->xnm1 = unit->x0;
     unit->xnm2 = unit->x1;
-    unit->a = ZIN0(1);
-    unit->b = ZIN0(2);
+    unit->a = IN0(1);
+    unit->b = IN0(2);
     unit->counter = 0.f;
     unit->stable = true;
 
@@ -799,11 +799,11 @@ void HenonL_Ctor(HenonL* unit) {
 
 void HenonC_next(HenonC* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double x0 = ZIN0(3);
-    double x1 = ZIN0(4);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double x0 = IN0(3);
+    double x1 = IN0(4);
 
     double xn = unit->xn;
     double xnm1 = unit->xnm1;
@@ -880,13 +880,13 @@ void HenonC_next(HenonC* unit, int inNumSamples) {
 void HenonC_Ctor(HenonC* unit) {
     SETCALC(HenonC_next);
 
-    unit->x0 = ZIN0(3);
-    unit->x1 = ZIN0(4);
+    unit->x0 = IN0(3);
+    unit->x1 = IN0(4);
     unit->xn = unit->x1;
     unit->xnm1 = unit->x0;
     unit->xnm2 = unit->xnm3 = unit->x1;
-    unit->a = ZIN0(1);
-    unit->b = ZIN0(2);
+    unit->a = IN0(1);
+    unit->b = IN0(2);
     unit->counter = 0.f;
     unit->stable = true;
     unit->frac = 0.0;
@@ -899,13 +899,13 @@ void HenonC_Ctor(HenonC* unit) {
 
 void LatoocarfianN_next(LatoocarfianN* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double c = ZIN0(3);
-    double d = ZIN0(4);
-    double x0 = ZIN0(5);
-    double y0 = ZIN0(6);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double c = IN0(3);
+    double d = IN0(4);
+    double x0 = IN0(5);
+    double y0 = IN0(6);
 
     double xn = unit->xn;
     double yn = unit->yn;
@@ -943,8 +943,8 @@ void LatoocarfianN_next(LatoocarfianN* unit, int inNumSamples) {
 void LatoocarfianN_Ctor(LatoocarfianN* unit) {
     SETCALC(LatoocarfianN_next);
 
-    unit->x0 = ZIN0(5);
-    unit->y0 = ZIN0(6);
+    unit->x0 = IN0(5);
+    unit->y0 = IN0(6);
     unit->xn = unit->x0;
     unit->yn = unit->y0;
     unit->counter = 0.f;
@@ -957,13 +957,13 @@ void LatoocarfianN_Ctor(LatoocarfianN* unit) {
 
 void LatoocarfianL_next(LatoocarfianL* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double c = ZIN0(3);
-    double d = ZIN0(4);
-    double x0 = ZIN0(5);
-    double y0 = ZIN0(6);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double c = IN0(3);
+    double d = IN0(4);
+    double x0 = IN0(5);
+    double y0 = IN0(6);
 
     double xn = unit->xn;
     double yn = unit->yn;
@@ -1016,8 +1016,8 @@ void LatoocarfianL_next(LatoocarfianL* unit, int inNumSamples) {
 void LatoocarfianL_Ctor(LatoocarfianL* unit) {
     SETCALC(LatoocarfianL_next);
 
-    unit->x0 = ZIN0(5);
-    unit->y0 = ZIN0(6);
+    unit->x0 = IN0(5);
+    unit->y0 = IN0(6);
     unit->xn = unit->x0;
     unit->yn = unit->y0;
     unit->xnm1 = unit->x0;
@@ -1031,13 +1031,13 @@ void LatoocarfianL_Ctor(LatoocarfianL* unit) {
 
 void LatoocarfianC_next(LatoocarfianC* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double c = ZIN0(3);
-    double d = ZIN0(4);
-    double x0 = ZIN0(5);
-    double y0 = ZIN0(6);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double c = IN0(3);
+    double d = IN0(4);
+    double x0 = IN0(5);
+    double y0 = IN0(6);
 
     double xn = unit->xn;
     double xnm1 = unit->xnm1;
@@ -1102,8 +1102,8 @@ void LatoocarfianC_next(LatoocarfianC* unit, int inNumSamples) {
 void LatoocarfianC_Ctor(LatoocarfianC* unit) {
     SETCALC(LatoocarfianC_next);
 
-    unit->x0 = ZIN0(5);
-    unit->y0 = ZIN0(6);
+    unit->x0 = IN0(5);
+    unit->y0 = IN0(6);
     unit->xn = unit->x0;
     unit->yn = unit->y0;
     unit->xnm1 = unit->xnm2 = unit->xnm3 = unit->x0;
@@ -1118,10 +1118,10 @@ void LatoocarfianC_Ctor(LatoocarfianC* unit) {
 
 void LinCongN_next(LinCongN* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1); // multiplier
-    double c = ZIN0(2); // increment
-    double m = sc_max(ZIN0(3), 0.001f); // modulus
+    float freq = IN0(0);
+    double a = IN0(1); // multiplier
+    double c = IN0(2); // increment
+    double m = sc_max(IN0(3), 0.001f); // modulus
 
     double xn = unit->xn;
     float counter = unit->counter;
@@ -1153,7 +1153,7 @@ void LinCongN_next(LinCongN* unit, int inNumSamples) {
 
 void LinCongN_Ctor(LinCongN* unit) {
     SETCALC(LinCongN_next);
-    unit->xn = ZIN0(4); // initial x
+    unit->xn = IN0(4); // initial x
     unit->counter = 0.f;
     LinCongN_next(unit, 1);
 }
@@ -1162,10 +1162,10 @@ void LinCongN_Ctor(LinCongN* unit) {
 
 void LinCongL_next(LinCongL* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1); // multiplier
-    double c = ZIN0(2); // increment
-    double m = sc_max(ZIN0(3), 0.001f); // modulus
+    float freq = IN0(0);
+    double a = IN0(1); // multiplier
+    double c = IN0(2); // increment
+    double m = sc_max(IN0(3), 0.001f); // modulus
 
     double xn = unit->xn;
     float counter = unit->counter;
@@ -1212,7 +1212,7 @@ void LinCongL_next(LinCongL* unit, int inNumSamples) {
 
 void LinCongL_Ctor(LinCongL* unit) {
     SETCALC(LinCongL_next);
-    unit->xn = ZIN0(4);
+    unit->xn = IN0(4);
     unit->counter = 0.f;
     unit->xnm1 = unit->xn;
     unit->frac = 0.f;
@@ -1223,10 +1223,10 @@ void LinCongL_Ctor(LinCongL* unit) {
 
 void LinCongC_next(LinCongC* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1); // multiplier
-    double c = ZIN0(2); // increment
-    double m = sc_max(ZIN0(3), 0.001f); // modulus
+    float freq = IN0(0);
+    double a = IN0(1); // multiplier
+    double c = IN0(2); // increment
+    double m = sc_max(IN0(3), 0.001f); // modulus
 
     double xn = unit->xn;
     double xnm1 = unit->xnm1;
@@ -1286,7 +1286,7 @@ void LinCongC_next(LinCongC* unit, int inNumSamples) {
 void LinCongC_Ctor(LinCongC* unit) {
     SETCALC(LinCongC_next);
 
-    unit->x0 = ZIN0(4);
+    unit->x0 = IN0(4);
     unit->xn = unit->x0;
     unit->xnm1 = unit->xnm2 = unit->xnm3 = unit->x0;
     unit->counter = 0.f;
@@ -1300,14 +1300,14 @@ void LinCongC_Ctor(LinCongC* unit) {
 
 void LorenzL_next(LorenzL* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double s = ZIN0(1);
-    double r = ZIN0(2);
-    double b = ZIN0(3);
-    double h = ZIN0(4);
-    double x0 = ZIN0(5);
-    double y0 = ZIN0(6);
-    double z0 = ZIN0(7);
+    float freq = IN0(0);
+    double s = IN0(1);
+    double r = IN0(2);
+    double b = IN0(3);
+    double h = IN0(4);
+    double x0 = IN0(5);
+    double y0 = IN0(6);
+    double z0 = IN0(7);
 
     double xn = unit->xn;
     double yn = unit->yn;
@@ -1403,9 +1403,9 @@ void LorenzL_next(LorenzL* unit, int inNumSamples) {
 void LorenzL_Ctor(LorenzL* unit) {
     SETCALC(LorenzL_next);
 
-    unit->x0 = unit->xn = unit->xnm1 = ZIN0(5);
-    unit->y0 = unit->yn = unit->ynm1 = ZIN0(6);
-    unit->z0 = unit->zn = unit->znm1 = ZIN0(7);
+    unit->x0 = unit->xn = unit->xnm1 = IN0(5);
+    unit->y0 = unit->yn = unit->ynm1 = IN0(6);
+    unit->z0 = unit->zn = unit->znm1 = IN0(7);
     unit->counter = 0.f;
     unit->frac = 0.f;
 
@@ -1416,11 +1416,11 @@ void LorenzL_Ctor(LorenzL* unit) {
 
 void QuadN_next(QuadN* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double c = ZIN0(3);
-    double x0 = ZIN0(4);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double c = IN0(3);
+    double x0 = IN0(4);
 
     double xn = unit->xn;
     float counter = unit->counter;
@@ -1452,7 +1452,7 @@ void QuadN_next(QuadN* unit, int inNumSamples) {
 void QuadN_Ctor(QuadN* unit) {
     SETCALC(QuadN_next);
 
-    unit->x0 = ZIN0(4);
+    unit->x0 = IN0(4);
     unit->xn = unit->x0;
     unit->counter = 0.f;
 
@@ -1463,11 +1463,11 @@ void QuadN_Ctor(QuadN* unit) {
 
 void QuadL_next(QuadL* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double c = ZIN0(3);
-    double x0 = ZIN0(4);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double c = IN0(3);
+    double x0 = IN0(4);
 
     double xn = unit->xn;
     float counter = unit->counter;
@@ -1517,7 +1517,7 @@ void QuadL_next(QuadL* unit, int inNumSamples) {
 void QuadL_Ctor(QuadL* unit) {
     SETCALC(QuadL_next);
 
-    unit->x0 = ZIN0(4);
+    unit->x0 = IN0(4);
     unit->xn = unit->x0;
     unit->xnm1 = unit->x0;
     unit->counter = 0.f;
@@ -1530,11 +1530,11 @@ void QuadL_Ctor(QuadL* unit) {
 
 void QuadC_next(QuadC* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double a = ZIN0(1);
-    double b = ZIN0(2);
-    double c = ZIN0(3);
-    double x0 = ZIN0(4);
+    float freq = IN0(0);
+    double a = IN0(1);
+    double b = IN0(2);
+    double c = IN0(3);
+    double x0 = IN0(4);
 
     double xn = unit->xn;
     double xnm1 = unit->xnm1;
@@ -1595,7 +1595,7 @@ void QuadC_next(QuadC* unit, int inNumSamples) {
 void QuadC_Ctor(QuadC* unit) {
     SETCALC(QuadC_next);
 
-    unit->x0 = ZIN0(4);
+    unit->x0 = IN0(4);
     unit->xn = unit->x0;
     unit->xnm1 = unit->xnm2 = unit->xnm3 = unit->x0;
     unit->c0 = unit->c1 = unit->c2 = unit->c3 = unit->x0;
@@ -1609,10 +1609,10 @@ void QuadC_Ctor(QuadC* unit) {
 
 void StandardN_next(StandardN* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double k = ZIN0(1);
-    double x0 = ZIN0(2);
-    double y0 = ZIN0(3);
+    float freq = IN0(0);
+    double k = IN0(1);
+    double x0 = IN0(2);
+    double y0 = IN0(3);
 
     double xn = unit->xn;
     double output = (xn - PI) * RECPI;
@@ -1654,8 +1654,8 @@ void StandardN_next(StandardN* unit, int inNumSamples) {
 void StandardN_Ctor(StandardN* unit) {
     SETCALC(StandardN_next);
 
-    unit->x0 = ZIN0(2);
-    unit->y0 = ZIN0(3);
+    unit->x0 = IN0(2);
+    unit->y0 = IN0(3);
     unit->xn = unit->x0;
     unit->yn = unit->y0;
     unit->counter = 0.f;
@@ -1667,10 +1667,10 @@ void StandardN_Ctor(StandardN* unit) {
 
 void StandardL_next(StandardL* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
-    double k = ZIN0(1);
-    double x0 = ZIN0(2);
-    double y0 = ZIN0(3);
+    float freq = IN0(0);
+    double k = IN0(1);
+    double x0 = IN0(2);
+    double y0 = IN0(3);
 
     double xn = unit->xn;
     double yn = unit->yn;
@@ -1726,8 +1726,8 @@ void StandardL_next(StandardL* unit, int inNumSamples) {
 void StandardL_Ctor(StandardL* unit) {
     SETCALC(StandardL_next);
 
-    unit->x0 = ZIN0(2);
-    unit->y0 = ZIN0(3);
+    unit->x0 = IN0(2);
+    unit->y0 = IN0(3);
     unit->xn = unit->x0;
     unit->yn = unit->y0;
     unit->xnm1 = unit->x0;

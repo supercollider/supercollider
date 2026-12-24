@@ -82,8 +82,8 @@ void Gendy1_Ctor(Gendy1* unit) {
     unit->mNextAmp = 0.0f;
     unit->mSpeed = 100.f;
 
-    unit->mMemorySize = (int)ZIN0(8); // default is 12
-    // printf("memsize %d %f", unit->mMemorySize, ZIN0(8));
+    unit->mMemorySize = (int)IN0(8); // default is 12
+    // printf("memsize %d %f", unit->mMemorySize, IN0(8));
     if (unit->mMemorySize < 1)
         unit->mMemorySize = 1;
     unit->mIndex = 0;
@@ -204,14 +204,14 @@ void Gendy1_next_k(Gendy1* unit, int inNumSamples) {
     float* out = ZOUT(0);
 
     // distribution choices for amp and dur and constants of distribution
-    int whichamp = (int)ZIN0(0);
-    int whichdur = (int)ZIN0(1);
-    float aamp = ZIN0(2);
-    float adur = ZIN0(3);
-    float minfreq = ZIN0(4);
-    float maxfreq = ZIN0(5);
-    float scaleamp = ZIN0(6);
-    float scaledur = ZIN0(7);
+    int whichamp = (int)IN0(0);
+    int whichdur = (int)IN0(1);
+    float aamp = IN0(2);
+    float adur = IN0(3);
+    float minfreq = IN0(4);
+    float maxfreq = IN0(5);
+    float scaleamp = IN0(6);
+    float scaledur = IN0(7);
 
     float rate = unit->mDur;
 
@@ -233,7 +233,7 @@ void Gendy1_next_k(Gendy1* unit, int inNumSamples) {
             phase -= 1.0;
 
             int index = unit->mIndex;
-            int num = (int)(ZIN0(9)); //(unit->mMemorySize);(((int)ZIN0(9))%(unit->mMemorySize))+1;
+            int num = (int)(IN0(9)); //(unit->mMemorySize);(((int)IN0(9))%(unit->mMemorySize))+1;
             if ((num > (unit->mMemorySize)) || (num < 1))
                 num = unit->mMemorySize;
 
@@ -315,8 +315,8 @@ void Gendy2_Ctor(Gendy2* unit) {
     unit->mNextAmp = 0.0f;
     unit->mSpeed = 100.f;
 
-    unit->mMemorySize = (int)ZIN0(8); // default is 12
-    // printf("memsize %d %f", unit->mMemorySize, ZIN0(8));
+    unit->mMemorySize = (int)IN0(8); // default is 12
+    // printf("memsize %d %f", unit->mMemorySize, IN0(8));
     if (unit->mMemorySize < 1)
         unit->mMemorySize = 1;
     unit->mIndex = 0;
@@ -371,14 +371,14 @@ void Gendy2_next_k(Gendy2* unit, int inNumSamples) {
     float* out = ZOUT(0);
 
     // distribution choices for amp and dur and constants of distribution
-    int whichamp = (int)ZIN0(0);
-    int whichdur = (int)ZIN0(1);
-    float aamp = ZIN0(2);
-    float adur = ZIN0(3);
-    float minfreq = ZIN0(4);
-    float maxfreq = ZIN0(5);
-    float scaleamp = ZIN0(6);
-    float scaledur = ZIN0(7);
+    int whichamp = (int)IN0(0);
+    int whichdur = (int)IN0(1);
+    float aamp = IN0(2);
+    float adur = IN0(3);
+    float minfreq = IN0(4);
+    float maxfreq = IN0(5);
+    float scaleamp = IN0(6);
+    float scaledur = IN0(7);
 
     float rate = unit->mDur;
 
@@ -399,7 +399,7 @@ void Gendy2_next_k(Gendy2* unit, int inNumSamples) {
             phase -= 1.0;
 
             int index = unit->mIndex;
-            int num = (int)(ZIN0(9)); //(unit->mMemorySize);(((int)ZIN0(9))%(unit->mMemorySize))+1;
+            int num = (int)(IN0(9)); //(unit->mMemorySize);(((int)IN0(9))%(unit->mMemorySize))+1;
             if ((num > (unit->mMemorySize)) || (num < 1))
                 num = unit->mMemorySize;
 
@@ -408,8 +408,8 @@ void Gendy2_next_k(Gendy2* unit, int inNumSamples) {
 
             // using last amp value as seed
             // random values made using a lehmer number generator xenakis style
-            float a = ZIN0(10);
-            float c = ZIN0(11);
+            float a = IN0(10);
+            float c = IN0(11);
 
             float lehmerxen = fmod(((amp)*a) + c, 1.0f);
 
@@ -480,7 +480,7 @@ void Gendy3_Ctor(Gendy3* unit) {
     unit->mInterpMult = 1.0f;
     unit->mSpeed = 100.f;
 
-    unit->mMemorySize = (int)ZIN0(7);
+    unit->mMemorySize = (int)IN0(7);
     if (unit->mMemorySize < 1)
         unit->mMemorySize = 1;
     unit->mIndex = 0;
@@ -520,13 +520,13 @@ void Gendy3_next_k(Gendy3* unit, int inNumSamples) {
     float* out = ZOUT(0);
 
     // distribution choices for amp and dur and constants of distribution
-    int whichamp = (int)ZIN0(0);
-    int whichdur = (int)ZIN0(1);
-    float aamp = ZIN0(2);
-    float adur = ZIN0(3);
-    float freq = ZIN0(4);
-    float scaleamp = ZIN0(5);
-    float scaledur = ZIN0(6);
+    int whichamp = (int)IN0(0);
+    int whichdur = (int)IN0(1);
+    float aamp = IN0(2);
+    float adur = IN0(3);
+    float freq = IN0(4);
+    float scaleamp = IN0(5);
+    float scaledur = IN0(6);
 
     double phase = unit->mPhase;
     float amp = unit->mAmp;
@@ -549,7 +549,7 @@ void Gendy3_next_k(Gendy3* unit, int inNumSamples) {
         if (phase >= 1.) { // calculate all targets for new period
             phase -= 1.;
 
-            int num = (int)(ZIN0(8));
+            int num = (int)(IN0(8));
             if ((num > (unit->mMemorySize)) || (num < 1))
                 num = unit->mMemorySize;
 

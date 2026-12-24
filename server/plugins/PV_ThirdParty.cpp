@@ -32,7 +32,7 @@ void PV_ConformalMap_next(PV_Unit* unit, int inNumSamples);
 
 void PV_ConformalMap_Ctor(PV_Unit* unit) {
     SETCALC(PV_ConformalMap_next);
-    ZOUT0(0) = ZIN0(0);
+    OUT0(0) = IN0(0);
 }
 
 
@@ -41,8 +41,8 @@ void PV_ConformalMap_next(PV_Unit* unit, int inNumSamples) {
 
     SCComplexBuf* p = ToComplexApx(buf);
 
-    float real2 = ZIN0(1);
-    float imag2 = ZIN0(2);
+    float real2 = IN0(1);
+    float imag2 = IN0(2);
 
     for (int i = 0; i < numbins; ++i) {
         float real1 = p->bin[i].real;

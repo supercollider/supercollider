@@ -95,7 +95,7 @@ void LFDNoise0_next(LFDNoise0* unit, int inNumSamples) {
 
 void LFDNoise0_next_k(LFDNoise0* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
+    float freq = IN0(0);
     float level = unit->mLevel;
     float phase = unit->mPhase;
     float smpdur = SAMPLEDUR;
@@ -150,7 +150,7 @@ void LFDNoise1_next(LFDNoise1* unit, int inNumSamples) {
 
 void LFDNoise1_next_k(LFDNoise1* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
+    float freq = IN0(0);
     float prevLevel = unit->mPrevLevel;
     float nextLevel = unit->mNextLevel;
     float phase = unit->mPhase;
@@ -215,7 +215,7 @@ void LFDNoise3_next(LFDNoise3* unit, int inNumSamples) {
 
 void LFDNoise3_next_k(LFDNoise3* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
+    float freq = IN0(0);
     float a = unit->mLevelA;
     float b = unit->mLevelB;
     float c = unit->mLevelC;
@@ -279,7 +279,7 @@ void LFDClipNoise_next(LFDClipNoise* unit, int inNumSamples) {
 
 void LFDClipNoise_next_k(LFDClipNoise* unit, int inNumSamples) {
     float* out = ZOUT(0);
-    float freq = ZIN0(0);
+    float freq = IN0(0);
     float level = unit->mLevel;
     float phase = unit->mPhase;
     float smpdur = SAMPLEDUR;

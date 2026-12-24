@@ -100,7 +100,7 @@ void Loudness_Ctor(Loudness* unit) {
 void Loudness_Dtor(Loudness* unit) { RTFree(unit->mWorld, unit->m_ERBbands); }
 
 void Loudness_next(Loudness* unit, int wrongNumSamples) {
-    float fbufnum = ZIN0(0);
+    float fbufnum = IN0(0);
 
     // next FFT bufffer ready, update
     // assuming at this point that buffer precalculated for any resampling
@@ -113,7 +113,7 @@ void Loudness_next(Loudness* unit, int wrongNumSamples) {
     // printf("sones %f phontotal %f \n",outval, unit->m_phontotal);
 
     // control rate output
-    ZOUT0(0) = unit->m_sones;
+    OUT0(0) = unit->m_sones;
 }
 
 // temporal masking over ERB bands: peaks take a while to decay
@@ -152,8 +152,8 @@ void Loudness_dofft(Loudness* unit, uint32 ibufnum) {
 
     float loudsum = 0.0;
 
-    float smask = ZIN0(1);
-    float tmask = ZIN0(2);
+    float smask = IN0(1);
+    float tmask = IN0(2);
 
     for (int k = 0; k < unit->m_numbands; ++k) {
         int bandstart = eqlbandbins[k];

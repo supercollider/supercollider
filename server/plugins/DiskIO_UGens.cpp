@@ -268,7 +268,7 @@ void DiskIn_next(DiskIn* unit, int inNumSamples) {
             // send a message to read
             DiskIOMsg msg;
             msg.mWorld = unit->mWorld;
-            msg.mCommand = (int)ZIN0(1) ? kDiskCmd_ReadLoop : kDiskCmd_Read;
+            msg.mCommand = (int)IN0(1) ? kDiskCmd_ReadLoop : kDiskCmd_Read;
             msg.mBufNum = (int)fbufnum;
             msg.mPos = bufFrames2 - unit->m_framepos;
             msg.mFrames = bufFrames2;
@@ -282,7 +282,7 @@ void DiskIn_next(DiskIn* unit, int inNumSamples) {
                 return;
             sf_count_t count;
 
-            if ((int)ZIN0(1)) { // loop
+            if ((int)IN0(1)) { // loop
                 if (!bufr->sndfile)
                     memset(bufr->data + mPos * bufr->channels, 0, bufFrames2 * bufr->channels * sizeof(float));
                 count = sf_readf_float(GETSNDFILE(bufr), bufr->data + mPos * bufr->channels, bufFrames2);
@@ -435,7 +435,7 @@ static void VDiskIn_request_buffer(VDiskIn* unit, float fbufnum, uint32 bufFrame
     if (unit->mWorld->mRealTime) {
         DiskIOMsg msg;
         msg.mWorld = unit->mWorld;
-        msg.mCommand = (int)ZIN0(2) ? kDiskCmd_ReadLoop : kDiskCmd_Read;
+        msg.mCommand = (int)IN0(2) ? kDiskCmd_ReadLoop : kDiskCmd_Read;
         msg.mBufNum = (int)fbufnum;
         uint32 thisPos;
         if ((uint32)bufPos >= bufFrames2)
@@ -447,10 +447,10 @@ static void VDiskIn_request_buffer(VDiskIn* unit, float fbufnum, uint32 bufFrame
         msg.mChannels = bufChannels;
         gDiskIO->Write(msg);
 
-        if ((int)ZIN0(3)) {
+        if ((int)IN0(3)) {
             //	float outval = bufPos + sc_mod((float)(unit->m_count * bufFrames2), (float)buf->fileinfo.frames);
             float outval = bufPos + (float)(unit->m_count * bufFrames2);
-            SendNodeReply(&unit->mParent->mNode, (int)ZIN0(3), "/diskin", 1, &outval);
+            SendNodeReply(&unit->mParent->mNode, (int)IN0(3), "/diskin", 1, &outval);
         }
     } else {
         SndBuf* bufr = World_GetNRTBuf(unit->mWorld, (int)fbufnum);
@@ -464,7 +464,7 @@ static void VDiskIn_request_buffer(VDiskIn* unit, float fbufnum, uint32 bufFrame
             return;
         sf_count_t count;
 
-        if ((int)ZIN0(2)) { // loop
+        if ((int)IN0(2)) { // loop
             if (!bufr->sndfile)
                 memset(bufr->data + mPos * bufr->channels, 0, bufFrames2 * bufr->channels * sizeof(float));
             count = sf_readf_float(GETSNDFILE(bufr), bufr->data + mPos * bufr->channels, bufFrames2);
