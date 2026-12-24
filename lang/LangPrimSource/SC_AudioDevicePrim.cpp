@@ -31,7 +31,7 @@
 #include "PyrPrimitive.h"
 #include "GC.h"
 
-enum { OUT = 0, IN, BOTH };
+enum class AudioDeviceType { Out = 0, In, Both };
 
 #if defined(SC_AUDIO_API_COREAUDIO)
 int listDevices(VMGlobals* g, int type) {
@@ -58,8 +58,8 @@ int listDevices(VMGlobals* g, int type) {
 
     int i;
 
-    if (type < BOTH) {
-        if (type < IN) {
+    if (type < AudioDeviceType::Both) {
+        if (type < AudioDeviceType::In) {
             propertyAddress.mScope = kAudioDevicePropertyScopeOutput;
         } else {
             propertyAddress.mScope = kAudioDevicePropertyScopeInput;
@@ -145,10 +145,10 @@ int listDevices(VMGlobals* g, int type) {
     std::vector<const PaDeviceInfo*> deviceInfos;
     for (PaDeviceIndex i = 0; i < numDevices; i++) {
         auto* pdi = Pa_GetDeviceInfo(i);
-        if (type == IN) {
+        if (type == AudioDeviceType::In) {
             if (pdi->maxInputChannels > 0)
                 deviceInfos.push_back(pdi);
-        } else if (type == OUT) {
+        } else if (type == AudioDeviceType::Out) {
             if (pdi->maxOutputChannels > 0)
                 deviceInfos.push_back(pdi);
         } else
@@ -187,11 +187,11 @@ int prListAudioDevices(VMGlobals* g, int numArgsPushed) {
 
     int type;
     if (in && out)
-        type = BOTH;
+        type = AudioDeviceType::Both;
     else if (in)
-        type = IN;
+        type = AudioDeviceType::In;
     else
-        type = OUT;
+        type = AudioDeviceType::Out;
 
     if (listDevices(g, type))
         return errNone;
