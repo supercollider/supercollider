@@ -151,7 +151,7 @@ LocalBuf : WidthFirstUGen {
 		// SynthDefV2, where it might have to create a MaxLocalBufs instance and add it to the SynthDef
 		// *before* this UGen! See SynthDefOld.sc.
 		var bufnum = UGen.buildSynthDef.allocateLocalBuffer;
-		^super.new.rate_(rate).addToSynth.init(bufnum, *args);
+		^super.new.rate_(rate).addToSynth.init(*args ++ bufnum);
 	}
 
 	*newFrom { arg list;
