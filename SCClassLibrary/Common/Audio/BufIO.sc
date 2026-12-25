@@ -143,7 +143,7 @@ Tap : UGen {
 
 LocalBuf : WidthFirstUGen {
 	*new { arg numFrames = 1, numChannels = 1;
-		^this.multiNew('scalar', numChannels, numFrames)
+		^this.multiNew('scalar', numFrames, numChannels)
 	}
 
 	*new1 { arg rate ... args;
