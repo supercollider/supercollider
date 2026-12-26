@@ -111,6 +111,46 @@ RecordBuf : UGen {
 }
 
 
+BufRdArray : MultiOutUGen {
+	*ar { arg numOutputs, bufnum=0, channel=0, startFrame=0;
+		^this.multiNew('audio', numOutputs, bufnum, channel, startFrame)
+	}
+
+	*kr { arg numOutputs, bufnum=0, channel=0, startFrame=0;
+		^this.multiNew('control', numOutputs, bufnum, channel, startFrame)
+	}
+
+	init { arg argNumChannels ... theInputs;
+		inputs = theInputs;
+		^this.initOutputs(argNumChannels, rate);
+	}
+	argNamesInputsOffset { ^2 }
+
+	checkInputs {
+		^this.checkValidInputs;
+	}
+}
+
+BufWrArray : UGen {
+	*ar { arg inputArray, bufnum=0, channel=0, startFrame=0.0;
+		^this.multiNewList(['audio', bufnum, channel,
+			startFrame.asAudioRateInput] ++ inputArray.asArray)
+	}
+	*kr { arg inputArray, bufnum=0, channel=0, startFrame=0.0;
+		^this.multiNewList(['control', bufnum, channel,
+			startFrame] ++ inputArray.asArray)
+	}
+	checkInputs {
+		if (rate == 'audio') {
+			if(inputs[3..].any { |x| x.rate != 'audio' }) {
+				^"inputArray input is not audio rate: % %".format(inputs[3..], inputs[3..].collect(_.rate))
+			}
+		};
+		^this.checkValidInputs
+	}
+}
+
+
 ScopeOut : UGen {
 	*ar { arg inputArray , bufnum=0;
 		this.multiNewList(['audio', bufnum] ++ inputArray.asArray);
