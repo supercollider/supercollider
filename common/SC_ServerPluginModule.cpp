@@ -291,6 +291,7 @@ ServerPluginModule::ServerPluginModule(const std::filesystem::path& path): m_pat
 
     const ServerPluginInfo* info = nullptr;
 
+    // check if the plugin exports 'plugin_info'. If yes, call it to obtain the plugin info.
     auto infoFunc = reinterpret_cast<PluginInfoFunction>(getSymbol(handle, "plugin_info"));
     if (infoFunc) {
         info = infoFunc();
@@ -345,12 +346,14 @@ ServerPluginModule::~ServerPluginModule() { close(); }
 
 ServerPluginModule::ServerPluginModule(ServerPluginModule&& other) noexcept:
     m_module(std::exchange(other.m_module, nullptr)),
+    m_name(std::move(other.m_name)),
     m_path(std::move(other.m_path)) {}
 
 ServerPluginModule& ServerPluginModule::operator=(ServerPluginModule&& other) noexcept {
     if (&other != this) {
         close();
         m_module = std::exchange(other.m_module, nullptr);
+        m_name = std::move(other.m_name);
         m_path = std::move(other.m_path);
     }
     return *this;

@@ -333,13 +333,13 @@ World* World_New(WorldOptions* inOptions) {
     World* world = nullptr;
 
     try {
-        static bool gLibInitted = false;
-        if (!gLibInitted) {
+        // thread-safe one-time initialization
+        static bool initialized = [&]() {
             InterfaceTable_Init();
-            initializeLibrary(inOptions->mUGensPluginPath);
+            initializeLibrary(inOptions->mUGensPluginPath, inOptions->mExcludeExtensionDirs);
             initializeScheduler();
-            gLibInitted = true;
-        }
+            return true;
+        }();
 
         world = (World*)zalloc(1, sizeof(World));
 

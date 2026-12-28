@@ -39,6 +39,7 @@ struct WorldOptions {
     int mVerbosity = 0;
     const char* mUGensPluginPath = nullptr;
     const char* mRestrictedPath = nullptr;
+    bool mExcludeExtensionDirs = false;
     bool mLoadGraphDefs = true;
 
     // synth options
