@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - job-name: "32-bit with ctest"
+          - job-name: "32-bit with ctest unity build"
             fftw-arch: "x86"
             cmake-arch: "Win32"
             os-version: "2022"
@@ -27,7 +27,7 @@ jobs:
             qt-modules: "qtwebengine"
             ctest: true
             ctest-cmd: "RUN_TESTS"
-            extra-cmake-flags: "-D USE_VCPKG_FFTW=OFF -D USE_VCPKG_LIBSNDFILE=OFF"
+            extra-cmake-flags: "-D USE_VCPKG_FFTW=OFF -D USE_VCPKG_LIBSNDFILE=OFF -D FINAL_BUILD=ON"
             # artifact-suffix: "win32" # set if needed - will trigger artifact upload
             # create-installer: ${{ startsWith(github.ref, 'refs/tags/') }}
             # installer-suffix: "win32-installer"

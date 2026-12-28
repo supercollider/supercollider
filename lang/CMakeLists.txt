@@ -205,7 +205,13 @@ add_library(libsclang STATIC ${sclang_sources} ${sclang_parser_source})
 set_property(TARGET libsclang PROPERTY FOLDER Libs)
 
 if(FINAL_BUILD)
+    # exclude files that cause issues with unity build
     set_source_files_properties(${sclang_parser_source} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+    set_source_files_properties(${CMAKE_SOURCE_DIR}/SCDoc/lex.scdoc.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+    set_source_files_properties(${CMAKE_SOURCE_DIR}/lang/LangSource/PyrLexer.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+    if(MSVC)
+        target_compile_options(libsclang PRIVATE "/bigobj")
+    endif()
     set_target_properties(libsclang PROPERTIES
         UNITY_BUILD ON
         UNITY_BUILD_BATCH_SIZE 16
