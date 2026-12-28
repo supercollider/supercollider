@@ -149,6 +149,39 @@ PanAz : MultiOutUGen {
 	checkInputs { ^this.checkNInputs(1) }
 }
 
+PanN : PanAz {
+	*ar { arg numChans, in, pos = 0.0, level = 1.0, width = 2.0, orientation = 0.0;
+		^PanAz.multiNew('audio', numChans, in, (pos.clip2 + 1) * (numChans-1) / numChans, level, width, orientation)
+	}
+	*kr { arg numChans, in, pos = 0.0, level = 1.0, width = 2.0, orientation = 0.0;
+		^PanAz.multiNew('control', numChans, in, (pos.clip2 + 1) * (numChans-1) / numChans, level, width, orientation)
+	}
+}
+
+LinPanAz : MultiOutUGen {
+	*ar { arg numChans, in, pos = 0.0, level = 1.0, width = 2.0, orientation = 0.5;
+		^this.multiNew('audio', numChans, in, pos, level, width, orientation )
+	}
+	*kr { arg numChans, in, pos = 0.0, level = 1.0, width = 2.0, orientation = 0.5;
+		^this.multiNew('control', numChans, in, pos, level, width, orientation )
+	}
+	init { arg numChans ... theInputs;
+		inputs = theInputs;
+		channels = Array.fill(numChans, { arg i; OutputProxy(rate,this, i) });
+		^channels
+	}
+	checkInputs { ^this.checkNInputs(1) }
+}
+
+LinPanN : LinPanAz {
+	*ar { arg numChans, in, pos = 0.0, level = 1.0, width = 2.0, orientation = 0.0;
+		^LinPanAz.multiNew('audio', numChans, in, (pos.clip2 + 1) * (numChans-1) / numChans, level, width, orientation)
+	}
+	*kr { arg numChans, in, pos = 0.0, level = 1.0, width = 2.0, orientation = 0.0;
+		^LinPanAz.multiNew('control', numChans, in, (pos.clip2 + 1) * (numChans-1) / numChans, level, width, orientation)
+	}
+}
+
 
 XFade2 : UGen {
 	// equal power two channel cross fade
