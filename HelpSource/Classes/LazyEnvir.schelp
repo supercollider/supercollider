@@ -9,7 +9,7 @@ Environment with deferred evaluation and default values.
 Consequently, calculations can be done with nonexisting objects which can then be assigned later.
 Per default, a LazyEnvir returns instances of link::Classes/Maybe::. See also link::Classes/Fdef::.
 
-note::While the method put is treated as transparent and implicitly creates a placeholder, all other methods, like at, collect, do, etc. pass the placeholder. In order to retrieve the object itself, use .source - in order to reduce it to a value, use: value::
+note::While the method put is treated as a transparent and implicitly creates a placeholder, all other methods, like at, collect, do, etc. pass the placeholder. The usual convention is, for retrieving the object itself, to use .source - and in order to reduce it to a value, to use: value::.
 
 code::
 e = LazyEnvir.new;
@@ -27,6 +27,7 @@ Sets the value of the reference at key.
 
 method::at
 Returns a reference to the object at key.
+
 
 code::
 l = LazyEnvir.push;
@@ -57,6 +58,38 @@ l = LazyEnvir.push;
 )
 ::
 
+method::proxyClass
+The class or class name that the environment uses as placeholders (default:link::Classes/Maybe::). These should implement the messages code::source:: and code::source_::, and optionally respond to code::clear:: by removing its internal object.
+
+code::
+// works like a ProxySpace
+l = LazyEnvir.push;
+l.proxyClass = NodeProxy;
+~x.play;
+~x = { PinkNoise.ar * LFNoise0.kr(20) * 0.1 };
+~x = nil;
+::
+
+method::proxyFunction
+If this function is supplied, it will be called to return a placeholder. The key at which it is called is passed into the function ans the environment itself.
+
+code::
+l = LazyEnvir.push;
+l.proxyFunction = { |key| if(key.asString.beginsWith("p_")) { NodeProxy.new } { Maybe.new } };
+
+~b = 10;
+~c = 15;
+~result = ~b + ~c;
+~result.value;
+
+// keys starting with p_ now work like a ProxySpace:
+~p_signal = { Blip.ar(9) };
+~p_signal.play;
+~p_signal.end;
+
+l.pop;
+::
+
 method::copy
 Copies the environment into a new one, with each placeholder being copied as well.
 
@@ -72,7 +105,7 @@ code::
 // making a pattern space using LazyEnvir
 
 a = LazyEnvir.new;
-a.proxyClass = \PatternProxy;
+a.proxyClass = PatternProxy;
 
 a.push;
 
@@ -96,4 +129,4 @@ method::removeAt
 Removes the placeholder from the environment and clears it.
 
 method::makeProxy
-Returns a new placeholder object. This is used internally and can be overridden to implement other lazy environments.
+Returns a new placeholder object. This is used internally and can be overridden to implement other lazy environments. If provided, it calls the function code::proxyFunction::.

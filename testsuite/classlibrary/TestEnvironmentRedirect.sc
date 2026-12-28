@@ -78,7 +78,7 @@ TestEnvironmentRedirect : UnitTest {
 
 }
 
-TestLazyEnvir : TestEnvironmentRedirect {
+TestLazyEnvirDispatch : TestEnvironmentRedirect {
 	setUp {
 		envir = LazyEnvir();
 		envir.dispatch = { |key, val|
@@ -99,4 +99,18 @@ TestLazyEnvir : TestEnvironmentRedirect {
 
 	test_dispatch_nil_nonexisting { super.test_dispatch_nil_nonexisting }
 	test_dispatch_remove_nonexisting { super.test_dispatch_remove_nonexisting }
+}
+
+
+TestLazyEnvir : UnitTest {
+
+	test_proxyFunction {
+
+		var envir = LazyEnvir();
+		envir.proxyFunction = { (source_: { |self, value| self.put(\value, value) }) };
+		this.assert(envir.at(\x).isKindOf(Event), "Lazy Envir proxyFunction should be called to initialize a slot when avialable");
+		envir.use { ~a = 9 };
+		this.assert(envir.at(\a).at(\value) == 9, "Lazy Envir proxyFunction should be called with source_ when avialable");
+	}
+
 }
