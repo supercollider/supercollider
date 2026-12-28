@@ -1177,6 +1177,20 @@ TestCoreUGens : UnitTest {
 		test.value(3, SynthDef);
 	}
 
+
+	test_LocalBuf_inputs {
+		var buffers;
+		{
+			buffers = { LocalBuf(numFrames: 3, numChannels: 7) }.dup;
+			0.0
+		}.play;
+
+		server.sync;
+
+		this.assertEquals(buffers[0].numChannels, 7, "LocalBuf should return the correct number of channels");
+		this.assertEquals(buffers[0].numFrames, 3, "LocalBuf should return the correct number of frames");
+	}
+
 	test_LocalBufWithWrongArguments {
 		var test = { |numFrames, numChannels|
 			var def, success, synth, bus, cond = Condition(), result;

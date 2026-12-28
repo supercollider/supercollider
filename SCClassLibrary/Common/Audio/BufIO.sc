@@ -164,8 +164,8 @@ LocalBuf : WidthFirstUGen {
 		^buf
 	}
 
-	numFrames { ^inputs[1] }
-	numChannels { ^inputs[0] }
+	numFrames { ^inputs[2] }
+	numChannels { ^inputs[1] }
 
 	set { arg values, offset = 0;
 		SetBuf(this, values.asArray, offset);
