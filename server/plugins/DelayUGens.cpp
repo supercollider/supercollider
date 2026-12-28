@@ -631,12 +631,12 @@ void LocalBuf_Ctor(LocalBuf* unit) {
         return;
     }
 
-    int32 bufnum = (int32)IN0(0);
+    int32 bufnum = (int32)IN0(2);
     if (bufnum >= 0 && bufnum < parent->mNumLocalSndBufs) {
         unit->m_buf = parent->mLocalSndBufs + bufnum;
 
         if (unit->m_buf->data == nullptr) {
-            LocalBuf_allocBuffer(unit, unit->m_buf, (int)IN0(1), (int)IN0(2));
+            LocalBuf_allocBuffer(unit, unit->m_buf, (int)IN0(1), (int)IN0(0));
             if (unit->chunk) {
                 fbufnum = (float)(unit->mWorld->mNumSndBufs + bufnum);
             }
