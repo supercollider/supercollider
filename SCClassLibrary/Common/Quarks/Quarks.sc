@@ -12,8 +12,21 @@ Quarks {
 		installedPaths,
 		installing;
 
+	// quarks can be disabled via CLI argument
+	*prCheckEnabled {
+		if(LanguageConfig.disableQuarks, {
+			Error("Quarks are disabled (sclang was started with --disable-quarks)").throw;
+		});
+		if(LanguageConfig.noYamlConfig, {
+			// Quarks always write to LanguageConfig on modifications - so disable
+			// them if we are running without such a config file
+			Error("Quarks are disabled (sclang was started with --no-yaml-config)").throw;
+		});
+	}
+
 	*install { |name, refspec|
 		var path, quark;
+		Quarks.prCheckEnabled;
 		if(Quarks.isPath(name).not, {
 			quark = Quark(name, refspec);
 			this.installQuark(quark);
@@ -35,6 +48,7 @@ Quarks {
 		});
 	}
 	*uninstall { |name|
+		Quarks.prCheckEnabled;
 		// by quark name or local path
 		this.installed.do { |q|
 			if(q.name == name, {
@@ -43,12 +57,14 @@ Quarks {
 		};
 	}
 	*uninstallQuark { |quark|
+		Quarks.prCheckEnabled;
 		quark.runHook(\preUninstall);
 		this.unlink(quark.localPath);
 		quark.runHook(\postUninstall);
 		this.clearCache;
 	}
 	*clear {
+		Quarks.prCheckEnabled;
 		this.installed.do({ |quark|
 			LanguageConfig.removeIncludePath(quark.localPath);
 		});
@@ -63,6 +79,7 @@ Quarks {
 		// install a list of quarks from a text file
 		var file, line, dir,re, nameRe;
 		var match, localPath, url, name, refspec, q;
+		Quarks.prCheckEnabled;
 		// localPath=url[@refspec]
 		re = "^([^=]+)=?([^@]+)@?(.*)$";
 		// quarkname[@refspec]
@@ -119,6 +136,7 @@ Quarks {
 		// save currently installed quarks to a text file
 		// localPath=url[@refspec]
 		var file, dir, lines;
+		Quarks.prCheckEnabled;
 		path = this.asAbsolutePath(path);
 		dir = path.dirname;
 		lines = this.installed.collect({ |quark|
@@ -149,6 +167,7 @@ Quarks {
 		// resolving / ~/ ./
 		// is it a git
 		var quark, localPath;
+		Quarks.prCheckEnabled;
 		if(name.isNil, {
 			("Missing required argument: quark name").throw;
 		});
@@ -183,20 +202,22 @@ Quarks {
 		this.folder.openOS;
 	}
 	*gui {
+		Quarks.prCheckEnabled;
 		^QuarksGui.new
 	}
 
 	*installQuark { |quark|
-		var
-			deps,
-			incompatible = { |name|
-				(quark.name
-					+ "reports an incompatibility with this SuperCollider version"
-					+ "or with other already installed quarks."
-				).postln;
-				false
-			},
-			prev = this.installed.detect({ |q| q.name == quark.name });
+		var deps, incompatible, prev;
+		Quarks.prCheckEnabled;
+
+		incompatible = { |name|
+			(quark.name
+				+ "reports an incompatibility with this SuperCollider version"
+				+ "or with other already installed quarks."
+			).postln;
+			false
+		};
+		prev = this.installed.detect({ |q| q.name == quark.name });
 
 		if(prev.notNil and: { prev.localPath != quark.localPath }) {
 			("A version of % is already installed at %".format(quark, prev.localPath)).error;
@@ -232,6 +253,7 @@ Quarks {
 	}
 
 	*link { |path|
+		Quarks.prCheckEnabled;
 		path = path.withoutTrailingSlash;
 		if(LanguageConfig.includePaths.includesEqual(path).not, {
 			path.debug("Adding path");
@@ -243,6 +265,7 @@ Quarks {
 		^false
 	}
 	*unlink { |path|
+		Quarks.prCheckEnabled;
 		path = path.withoutTrailingSlash;
 		if(LanguageConfig.includePaths.includesEqual(path), {
 			path.debug("Removing path");
@@ -255,9 +278,10 @@ Quarks {
 	}
 
 	*initClass {
+		Class.initClassTree(LanguageConfig);
 		folder = Platform.userAppSupportDir +/+ "downloaded-quarks";
 		additionalFolders = additionalFolders ? [];
-		if(File.exists(folder).not, {
+		if(File.exists(folder).not.and(LanguageConfig.disableQuarks.not), {
 			folder.mkdir();
 		});
 		this.clearCache;
@@ -276,6 +300,7 @@ Quarks {
 	}
 	*at { |name|
 		var q;
+		Quarks.prCheckEnabled;
 		^cache[name] ?? {
 			q = Quark(name);
 			cache.put(name, q);
@@ -327,9 +352,12 @@ Quarks {
 		^all.atAll(all.order)
 	}
 	*fetchDirectory { |force=true|
+		var dirTxtPath, fetch;
+		Quarks.prCheckEnabled;
+
 		// will only pull every 15 minutes unless force is true
-		var dirTxtPath = Quarks.folder +/+ "quarks" +/+ "directory.txt",
-			fetch = true;
+		dirTxtPath = Quarks.folder +/+ "quarks" +/+ "directory.txt";
+		fetch = true;
 
 		if(File.exists(dirTxtPath), {
 			fetch = force // or: fetched.not
@@ -357,6 +385,7 @@ Quarks {
 		});
 	}
 	*checkForUpdates { |done, quarkAction|
+		Quarks.prCheckEnabled;
 		forkIfNeeded({
 			this.all.do { arg quark;
 				if(quark.isGit, {
