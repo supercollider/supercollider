@@ -14,6 +14,10 @@ note::
 UnitTests for the Common library classes are kept in the code::testsuite/classlibrary:: directory of the SuperCollider sources.
 
 To install, link::https://github.com/supercollider/supercollider##download the sources:: and add the directory to your code::sclang_conf.yaml::, either by editing it or via the ScIDE preferences.
+
+From within an existing instance of SuperCollider, you can also run:
+
+code::Quarks.install("https://github.com/supercollider/supercollider/tree/develop/testsuite/classlibrary");::
 ::
 
 
