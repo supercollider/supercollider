@@ -64,6 +64,115 @@ void sc_SetDenormalFlags();
 
 #if SC_AUDIO_API == SC_AUDIO_API_COREAUDIO || SC_AUDIO_API == SC_AUDIO_API_AUDIOUNITS
 
+namespace {
+std::optional<std::string> getDeviceUID(AudioDeviceID deviceId) {
+    AudioObjectPropertyAddress propertyAddress = { kAudioDevicePropertyDeviceUID, kAudioObjectPropertyScopeGlobal,
+                                                   kAudioObjectPropertyElementMain };
+    CFStringRef uidRef = nullptr;
+    UInt32 dataSize = sizeof(CFStringRef);
+
+    OSStatus status = AudioObjectGetPropertyData(deviceId, &propertyAddress, 0, nullptr, &dataSize, &uidRef);
+
+    if (status != noErr || uidRef == nullptr) {
+        scprintf("Could not obtain UID from audio device - watcher will not work\n");
+        return {};
+    }
+
+    char buffer[256];
+    std::string result;
+    if (CFStringGetCString(uidRef, buffer, sizeof(buffer), kCFStringEncodingUTF8)) {
+        result = buffer;
+    };
+    CFRelease(uidRef);
+    return result;
+}
+
+AudioDeviceID getDeviceByUID(const std::string& uid) {
+    CFStringRef uidRef = CFStringCreateWithCString(kCFAllocatorDefault, uid.c_str(), kCFStringEncodingUTF8);
+    if (!uidRef) {
+        return kAudioObjectUnknown;
+    }
+
+    AudioObjectPropertyAddress propertyAddress = { kAudioHardwarePropertyTranslateUIDToDevice,
+                                                   kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+    AudioDeviceID deviceID = kAudioDeviceUnknown;
+    UInt32 dataSize = sizeof(AudioDeviceID);
+
+    OSStatus status = AudioObjectGetPropertyData(kAudioObjectSystemObject, &propertyAddress, sizeof(CFStringRef),
+                                                 &uidRef, &dataSize, &deviceID);
+
+    CFRelease(uidRef);
+
+    if (status != noErr) {
+        return kAudioObjectUnknown;
+    }
+
+    return deviceID;
+}
+
+std::optional<double> getSamplerate(AudioDeviceID deviceID) {
+    if (deviceID == kAudioObjectUnknown)
+        return {};
+
+    AudioObjectPropertyAddress propertyAddress = { kAudioDevicePropertyNominalSampleRate,
+                                                   kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+
+    Float64 sampleRate = 0.0;
+    UInt32 dataSize = sizeof(Float64);
+
+    OSStatus status = AudioObjectGetPropertyData(deviceID, &propertyAddress, 0, nullptr, &dataSize, &sampleRate);
+    if (status != noErr || sampleRate == 0.0) {
+        scprintf("Could not obtain sampling rate from device\n");
+        return {};
+    }
+    return sampleRate;
+}
+
+bool stopAndDestroyIOProc(const char* name, AudioDeviceID device, AudioDeviceIOProcID& procID) {
+    if (procID == nullptr) {
+        return true;
+    }
+    bool ok = true;
+    OSStatus err = AudioDeviceStop(device, procID);
+    if (err != kAudioHardwareNoError) {
+        scprintf("AudioDeviceStop failed for %s device %u: %d\n", name, device, err);
+        ok = false;
+    }
+    err = AudioDeviceDestroyIOProcID(device, procID);
+    if (err != kAudioHardwareNoError) {
+        scprintf("AudioDeviceDestroyIOProcID failed for %s device %u: %d\n", name, device, err);
+        ok = false;
+    }
+    procID = nullptr;
+    return ok;
+}
+
+std::optional<UInt32> getHardwareBufferSize(AudioDeviceID device) {
+    UInt32 hardwareBufferSize = 0;
+    UInt32 dataSize = sizeof(UInt32);
+
+    AudioObjectPropertyAddress propertyAddress = { kAudioDevicePropertyBufferFrameSize, kAudioObjectPropertyScopeGlobal,
+                                                   kAudioObjectPropertyElementMain };
+
+    OSStatus status = AudioObjectGetPropertyData(device, &propertyAddress, 0, nullptr, &dataSize, &hardwareBufferSize);
+    if (status != noErr || hardwareBufferSize == 0) {
+        scprintf("Could not obtain hardware buffer size from device %u\n", device);
+        return {};
+    }
+    return hardwareBufferSize;
+}
+
+/// returns true iff we can set the buffer size to the desired size for the device
+bool ensureBufferSize(AudioDeviceID device, UInt32 frames) {
+    if (getHardwareBufferSize(device) == frames)
+        return true;
+    AudioObjectPropertyAddress propertyAddress = { kAudioDevicePropertyBufferFrameSize, kAudioObjectPropertyScopeGlobal,
+                                                   kAudioObjectPropertyElementMain };
+    AudioObjectSetPropertyData(device, &propertyAddress, 0, nullptr, sizeof(frames), &frames);
+    return getHardwareBufferSize(device) == frames;
+}
+} // end namespace
+
 int64 gOSCoffset = 0;
 
 int32 server_timeseed() {
@@ -1285,6 +1394,12 @@ OSStatus appIOProc(AudioDeviceID device, const AudioTimeStamp* inNow, const Audi
     SC_CoreAudioDriver* def = (SC_CoreAudioDriver*)defptr;
     int64 oscTime = CoreAudioHostTimeToOSC(inOutputTime->mHostTime);
 
+    // allows the stale server watcher to detect if we are just blocking the synth
+    // or if we are actually disconnected
+    // !!! do NOT return early from this function anymore !!!
+    def->mInCallback.store(true);
+    def->mCallbackCounter.fetch_add(1);
+
     double hostSecs = (double)AudioConvertHostTimeToNanos(inOutputTime->mHostTime) * 1e-9;
     double sampleTime = inOutputTime->mSampleTime;
     if (def->mStartHostSecs == 0) {
@@ -1312,11 +1427,12 @@ OSStatus appIOProc(AudioDeviceID device, const AudioTimeStamp* inNow, const Audi
 
     if (!def->UseSeparateIO()) {
         def->Run<IsClipping>(inInputData, outOutputData, oscTime);
-        return kAudioHardwareNoError;
+    } else {
+        def->Run<IsClipping>(def->mInputBufList, outOutputData, oscTime);
     }
 
+    def->mInCallback.store(false);
 
-    def->Run<IsClipping>(def->mInputBufList, outOutputData, oscTime);
     return kAudioHardwareNoError;
 }
 
@@ -1469,6 +1585,101 @@ void SC_CoreAudioDriver::Run(const AudioBufferList* inInputData, AudioBufferList
     }
 
     mAudioSync.Signal();
+}
+
+/// Server Watcher
+
+void SC_CoreAudioDriver::startWatcher() {
+    mStaleServerWatcherStop = false;
+    mStaleServerWatcherThread = std::thread(&SC_CoreAudioDriver::staleServerWatcher, this);
+}
+
+void SC_CoreAudioDriver::stopWatcher() {
+    {
+        std::lock_guard lock(mCallbackCancelMutex);
+        mStaleServerWatcherStop = true;
+    }
+    mCallbackCancelCondition.notify_one();
+    if (mStaleServerWatcherThread.joinable()) {
+        mStaleServerWatcherThread.join();
+    }
+}
+
+void SC_CoreAudioDriver::staleServerWatcher() {
+    scprintf("Starting stale server watcher\n");
+    std::unique_lock lock(mCallbackCancelMutex);
+    size_t staleCounter = 0;
+    auto last = mCallbackCounter.load();
+    while (!mCallbackCancelCondition.wait_for(lock, std::chrono::milliseconds(kStaleServerWatcherWaitMsec),
+                                              [this] { return mStaleServerWatcherStop; })) {
+        auto now = mCallbackCounter.load();
+        // if we are in the callback everything is fine b/c we may run into a blocking synth
+        // which should not trigger a reconnection
+        if (now != last || mInCallback.load()) {
+            last = now;
+            staleCounter = 0;
+        } else {
+            staleCounter++;
+            // account for e.g. that there may be a mismatch in wakeup order
+            if (staleCounter >= 3) {
+                tryReconnect();
+                staleCounter = 0;
+            }
+        }
+    }
+}
+
+void SC_CoreAudioDriver::tryReconnect() {
+    if (mOutputDevice == kAudioObjectUnknown) {
+        return;
+    }
+    scprintf("Try reconnecting to audio device...\n");
+
+    auto outDeviceID = getDeviceByUID(mOutputDeviceUID);
+    if (outDeviceID == kAudioObjectUnknown) {
+        return;
+    }
+    if (getSamplerate(outDeviceID) != mSampleRate) {
+        scprintf("Sample rate of audio out device has changed - can not reconnect!\n");
+        return;
+    }
+
+    auto inDeviceID = mInputDevice;
+    if (UseInput()) {
+        inDeviceID = getDeviceByUID(mInputDeviceUID);
+        if (inDeviceID == kAudioObjectUnknown) {
+            return;
+        }
+        if (getSamplerate(inDeviceID) != mSampleRate) {
+            scprintf("Sample rate of audio in device has changed - can not reconnect!\n");
+            return;
+        }
+    }
+
+    if (!ensureBufferSize(outDeviceID, mNumSamplesPerCallback)) {
+        scprintf("Hardware buffer size of out device has changed - can not reconnect!\n");
+        return;
+    }
+
+    scprintf("Start reconnecting...\n");
+
+    stopDevice();
+    // only assign the devices here so we don't clean up our new devices ;)
+    mOutputDevice = outDeviceID;
+    mInputDevice = inDeviceID;
+    // reset state
+    mStartHostSecs = 0;
+    mPrevHostSecs = 0;
+    mStartSampleTime = 0;
+    mPrevSampleTime = 0;
+    mSmoothSampleRate = mSampleRate;
+    syncOSCOffsetWithTimeOfDay();
+    if (!startDevice()) {
+        scprintf("Failed to re-start device!\n");
+        stopDevice();
+    } else {
+        scprintf("Reconnected!\n");
+    }
 }
 
 
@@ -1656,6 +1867,25 @@ OSStatus hardwareListenerProc(AudioHardwarePropertyID inPropertyID, void* inClie
 OSStatus AddDeviceListeners(AudioDeviceID inDevice, void* inClientData);
 
 bool SC_CoreAudioDriver::DriverStart() {
+    if (!startDevice())
+        return false;
+
+    auto outDeviceUID = getDeviceUID(mOutputDevice);
+    if (outDeviceUID) {
+        if (UseInput()) {
+            if (auto inDeviceUID = getDeviceUID(mInputDevice)) {
+                mInputDeviceUID = *inDeviceUID;
+            }
+        }
+        mOutputDeviceUID = *outDeviceUID;
+        startWatcher();
+    } else {
+        scprintf("Could not obtain device UID - watcher will be disabled!\n");
+    }
+    return true;
+}
+
+bool SC_CoreAudioDriver::startDevice() {
     if (mWorld->mVerbosity >= 1) {
         scprintf("->SC_CoreAudioDriver::DriverStart\n");
     }
@@ -1682,7 +1912,7 @@ bool SC_CoreAudioDriver::DriverStart() {
 
             err = AudioDeviceCreateIOProcID(mOutputDevice, appIOProcFunc, (void*)this, &mOutputID);
             if (err != kAudioHardwareNoError) {
-                scprintf("AudioDeviceAddIOProc failed %s %d\n", &err, (int)err);
+                scprintf("Output CreateIOProcID failed: device %u, err %d\n", mOutputDevice, (int)err);
                 return false;
             }
             //		err = AudioDeviceAddIOProc(mInputDevice, appIOProcSeparateIn, (void *) this);		// setup In
@@ -1690,7 +1920,7 @@ bool SC_CoreAudioDriver::DriverStart() {
             err = AudioDeviceCreateIOProcID(mInputDevice, appIOProcSeparateIn, (void*)this, &mInputID);
 
             if (err != kAudioHardwareNoError) {
-                scprintf("AudioDeviceAddIOProc failed %s %d\n", &err, (int)err);
+                scprintf("Input CreateIOProcID failed: device %u, err %d\n", mInputDevice, (int)err);
                 return false;
             }
 
@@ -1739,16 +1969,16 @@ bool SC_CoreAudioDriver::DriverStart() {
                 err = AudioObjectSetPropertyData(mOutputDevice, &propertyAddress, 0, NULL, propertySize, su);
             }
 
-            err = AudioDeviceStart(mInputDevice, appIOProcSeparateIn); // start playing sound through the device
+            err = AudioDeviceStart(mInputDevice, mInputID); // start playing sound through the device
             if (err != kAudioHardwareNoError) {
-                scprintf("AudioDeviceStart failed %d\n", (int)err);
+                scprintf("AudioDeviceStart failed for input device %u: %d\n", mInputDevice, (int)err);
                 return false;
             }
 
-            err = AudioDeviceStart(mOutputDevice, appIOProcFunc); // start playing sound through the device
+            err = AudioDeviceStart(mOutputDevice, mOutputID); // start playing sound through the device
             if (err != kAudioHardwareNoError) {
-                scprintf("AudioDeviceStart failed %d\n", (int)err);
-                err = AudioDeviceStop(mInputDevice, appIOProcSeparateIn); // stop playing sound through the device
+                scprintf("AudioDeviceStart failed for output device %u: %d\n", mOutputDevice, (int)err);
+                err = AudioDeviceStop(mInputDevice, mInputID); // stop playing sound through the device
                 return false;
             }
         } else {
@@ -1804,7 +2034,7 @@ bool SC_CoreAudioDriver::DriverStart() {
                 err = AudioObjectSetPropertyData(mOutputDevice, &propertyAddress, 0, NULL, propertySize, su);
             }
 
-            err = AudioDeviceStart(mOutputDevice, appIOProcFunc); // start playing sound through the device
+            err = AudioDeviceStart(mOutputDevice, mOutputID); // start playing sound through the device
             if (err != kAudioHardwareNoError) {
                 scprintf("AudioDeviceStart failed %d\n", (int)err);
                 return false;
@@ -1838,56 +2068,24 @@ bool SC_CoreAudioDriver::StopStart() {
     return test && test2;
 }
 
-
 bool SC_CoreAudioDriver::DriverStop() {
+    stopWatcher();
+    return stopDevice();
+}
+
+bool SC_CoreAudioDriver::stopDevice() {
     if (mWorld->mVerbosity >= 1) {
         scprintf("->SC_CoreAudioDriver::DriverStop\n");
     }
-    OSStatus err = kAudioHardwareNoError;
-
     auto appIOProcFunc = isClippingEnabled() ? appIOProc<true> : appIOProc<false>;
 
-    if (UseSeparateIO()) {
-        err = AudioDeviceStop(mOutputDevice, appIOProcFunc);
-        if (err != kAudioHardwareNoError) {
-            scprintf("Output AudioDeviceStop failed %p\n", err);
-            return false;
-        }
+    bool outputOk = stopAndDestroyIOProc("Output", mOutputDevice, mOutputID);
+    bool inputOk = stopAndDestroyIOProc("Input", mInputDevice, mInputID);
 
-        err = AudioDeviceDestroyIOProcID(mOutputDevice, mOutputID);
-        if (err != kAudioHardwareNoError) {
-            scprintf("Output AudioDeviceDestroyIOProcID failed %p\n", err);
-            return false;
-        }
-
-        err = AudioDeviceStop(mInputDevice, appIOProcSeparateIn);
-        if (err != kAudioHardwareNoError) {
-            scprintf("Input AudioDeviceStop failed %p\n", err);
-            return false;
-        }
-
-        err = AudioDeviceDestroyIOProcID(mInputDevice, mInputID);
-        if (err != kAudioHardwareNoError) {
-            scprintf("Input AudioDeviceDestroyIOProcID failed %p\n", err);
-            return false;
-        }
-    } else {
-        err = AudioDeviceStop(mOutputDevice, appIOProcFunc);
-        if (err != kAudioHardwareNoError) {
-            scprintf("AudioDeviceStop B failed %p\n", err);
-            return false;
-        }
-
-        err = AudioDeviceDestroyIOProcID(mOutputDevice, mOutputID);
-        if (err != kAudioHardwareNoError) {
-            scprintf("AudioDeviceDestroyIOProcID B failed %p\n", err);
-            return false;
-        }
-    }
     if (mWorld->mVerbosity >= 1) {
         scprintf("<-SC_CoreAudioDriver::DriverStop\n");
     }
-    return true;
+    return outputOk && inputOk;
 }
 
 
