@@ -62,7 +62,7 @@
 }")
 )
 
-
+OSCresponder.removeAddr(s.addr, '/tr')
 
 // here is a short form, folded into a string, suggested by Tim Walters, updated by Julian Rohrhuber
 
