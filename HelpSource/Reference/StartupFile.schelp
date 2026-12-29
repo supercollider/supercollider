@@ -1,47 +1,148 @@
 title:: Sclang Startup File
-summary:: The sclang startup file
+summary:: Code to run whenever the interpreter (sclang) boots, used for custom settings.
 categories:: Language
 
-Once the class library is finished compiling the interpreter looks for a file at code::Platform.userConfigDir +/+ "startup.scd":: and if such a
-file exists, executes any code within it (this happens within link::Classes/Main#-startup::). By creating a file in this location you can make user
-specific customizations.
+Once the class library is finished compiling, the interpreter looks for a file at code::Platform.userConfigDir +/+ "startup.scd"::, 
+and if such a file exists, executes any code within it (this happens within link::Classes/Main#-startup::). 
+By creating a file in this location you can make user-specific customizations.
+This is entirely optional, and there are link::#Other ways to automatically execute code at startup#other ways to automatically execute code at startup::.
 
 definitionList::
-## Linux   || teletype::~/.config/SuperCollider/startup.scd::, according to the xdg base directory specification
-## macOS   || teletype::~/Library/Application Support/SuperCollider/startup.scd::
-## Windows || teletype::C:\\SuperCollider\\startup.scd:: (or similar, depending on the location of the SuperCollider installation)
+## Linux   || teletype::/home/YourUserName/.config/SuperCollider/startup.scd::, 
+				i.e. in teletype::$XDG_CONFIG_HOME:: according to the link::https://specifications.freedesktop.org/basedir/latest/#basics#xdg base directory specification::
+## macOS   || teletype::/Users/YourUserName/Library/Application Support/SuperCollider/startup.scd:: for the link::Guides/SCIde##SuperCollider_IDE::.
+
+				More precisely, this location is checked only when teletype::$XDG_CONFIG_HOME:: is not defined. 
+				This means that if you run sclang in a terminal or in a different IDE,
+				the location might be set to teletype::/Users/YourUserName/.config/SuperCollider/startup.scd::.
+## Windows || teletype::C:\Users\YourUserName\AppData\Local\SuperCollider\startup.scd::
+			(or similar, depending on the location of the SuperCollider installation)
 ::
 
-
-A common example would be to alter the options of the local and internal Servers:
+Make SCIDE's editor show your startup file programmatically:
 code::
-// placing the following code in the file will cause these modifications to be made
-// at startup (see also: ServerOptions)
-
-Server.local.options.numOutputBusChannels = 4;	// change number of input and output channels
-Server.local.options.numInputBusChannels = 4;
-Server.internal.options.numOutputBusChannels = 4;
-Server.internal.options.numInputBusChannels = 4;
-
-Server.local.options.device = "Built-in Audio";	// use a specific soundcard
-Server.local.options.device = "MOTU Traveler";
-Server.local.options.device = "TASCAM US-122";
-Server.local.options.device = "Jack Router";
-Server.local.options.device = nil;				// use the system default soundcard
-
-Server.local.options.blockSize = 128; // increase block size (default is 64)
-Server.internal.options.blockSize = 128;
-
-Server.local.options.sampleRate = 96000; // increase sampling rate (if your hardware supports it)
-Server.internal.options.sampleRate = 96000;
-Server.internal.options.sampleRate = nil;	// use the currently selected samplerate of the soundcard
-
-// change the standard archive path to a custom one:
-Archive.archiveDir = "~/scwork".standardizePath;
-
-// hook up jack ports to audio channels
-"SC_JACK_DEFAULT_INPUTS".setenv("system");
-"SC_JACK_DEFAULT_OUTPUTS".setenv("system");
-
+Document.open(Platform.userConfigDir +/+ "startup.scd")
+// this may not work outside of SCIDE
 ::
-Naturally the file must contain only valid SC expressions.
+
+section:: What to put in your startup file
+
+There are no restrictions on what code can be placed in the startup file, 
+as long as it only contains valid sclang expressions.
+
+For instance, it can be used also to initialize GUI elements, 
+print information to the post window, 
+or register a link::Classes/Pattern:: to be played once the server has booted.
+Here are some common cases:
+
+
+
+subsection:: Server Settings
+A common use of the startup file would be to alter your server's link::Classes/ServerOptions##.options::.
+This means that emphasis::the next time:: that server boots, it will boot with those options.
+(I.e., they do not come into effect immediately)
+
+code::
+s.options.numOutputBusChannels = 2; // this is the default anyway
+s.options.memSize = 2**18 // server will allocate (2**18)/1024 = 256MB of real time memory
+::
+
+However, it might be more sensible to (also) handle these settings on a per-project basis,
+rather than in just one global startup file.
+For instance, interactive projects require shorter latencies than non-interactive ones;
+the number of in/out channels may depend on the location;
+memory requirements depend on use cases, etc.
+See link::#Project Organization::.
+
+
+subsection:: Hearing Protection: An always-on limiter
+
+The startup file may also be a good place for general hearing/equipment protection precautions:
+E.g., an always-on limiter such as the SafetyNet Quark 
+(which does not need further setup after installation).
+
+code::
+Quarks.install("SafetyNet") // this will also check if the Quark is already installed, in which case it will not install it again.
+::
+
+
+subsection:: Scheduling setup for after the server has booted
+Some setup might need to wait until after the server has booted.
+A common example is loading SynthDefs into the server: 
+If the server is not yet running, it can't load any SynthDefs!
+Setup such as this can be scheduled using a link::Classes/Server#-doWhenBooted:: or link::Classes/Server#-waitForBoot:: hook:
+
+code::
+~addFancySynthDef = { SynthDef(\fancy, {
+	Out.ar(0,SinOsc.ar() * 0.1)
+	}).add;
+}; // example synthdef: Not for actual use.
+s.doWhenBooted( ~addFancySynthDef )
+::
+
+subsection:: Executing files and/or opening them in the editor
+
+If you don't want to put all your setup code in the startup file itself, 
+you can make it run code from other files via link::Classes/String#-load:::
+
+code::
+"/path/to/more/scd/files/containing/more/setup.scd".load 
+::
+
+You can also make it link::Classes/Document#*open#open:: (_not_ execute) files in the IDE:
+
+code::
+Document.open(thisProcess.platform.userConfigDir +/+ "startup.scd") //opens the startup file in the editor
+::
+
+section:: Order of execution when sclang starts:
+numberedlist::
+## Compilation of class library
+## Class initialization (link::Classes/Class#*initClass::)
+## Startup file (and whatever other files are executed from within that file)
+## StartUp system actions
+::
+
+Note that the startup strong::file:: described here is distinct from the StartUp link::Classes/AbstractSystemAction:::
+the StartUp sytem action is intended for use in the class library,
+and is not usually used for personal setup.
+(e.g. certain utility Classes such as link::Classes/FreqScope:: might need to add their own SynthDefs,
+or prepare GUI related variables).
+
+section::Other ways to automatically execute code at startup
+subsection::Project Organization
+
+Not all setup needs to be handled by the sclang startup file.
+Instead, it could be a good idea to handle initialization on a per-project basis.
+For instance, your project could have the following directory structure:
+tree::
+## teletype::myProject::
+	tree::
+## teletype::main.scd::
+	The file you open when you run the project
+## teletype::serverSetup.scd::
+	a file that sets server options, like the link::#Server Settings#above::
+## teletype::gui.scd::
+	a file that initializes gui elements
+::
+::
+Then, from within teletype::myProject/main.scd::, you could call
+code::
+"serverSetup.scd".resolveRelative.load;
+::
+to execute the code in teletype::myProject/serverSetup.scd::.
+
+This is a common strategy for organizing computer programs and is in no way specific to SuperCollider.
+
+subsection:: When you should rather use the initClass method
+If the setup relates to custom classes,
+it can be a better idea to handle any setup relating to said classes in their respective link::Classes/Class#*initClass:: methods.
+
+
+section:: Additional links that might help you put together your own startup file
+list::
+## link::Reference/AudioDeviceSelection:: - find out what devices are available, 
+and what they are called: (code::ServerOptions.devices::)
+## link::Classes/ServerOptions:: - what do all these options mean?
+## link::Guides/Server-Guide#Local vs. Internal:: - What are the default, local, internal servers?
+::
