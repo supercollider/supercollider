@@ -89,4 +89,8 @@ OSXPlatform : UnixPlatform {
 		};
 		cmd.unixCmd;
 	}
+
+	killAll { |cmdLineArgs, force = true|
+		"killall -% -q % && echo \"Killed %\"".format(force.if({"KILL"}, {"TERM"}), cmdLineArgs, cmdLineArgs).unixCmd;
+	}
 }

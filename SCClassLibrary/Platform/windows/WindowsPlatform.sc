@@ -41,7 +41,7 @@ WindowsPlatform : Platform {
 	}
 
 	killAll { |cmdLineArgs, force = true|
-		"taskkill % /im %".format(force.if({"/f"}, {""}), cmdLineArgs).unixCmd;
+		"taskkill % /im % 2>nul".format(force.if({"/f"}, {""}), cmdLineArgs).unixCmd;
 	}
 
 	tempDir {

@@ -298,11 +298,7 @@ UnixPlatform : Platform {
 		^arch.asSymbol;
 	}
 
-	// killProcessByID moved to LinuxPlatform and OSXPlatform due to different implementations
-
-	killAll { |cmdLineArgs, force = true|
-		"killall -% %".format(force.if({"KILL"}, {"TERM"}), cmdLineArgs).unixCmd;
-	}
+	// killProcessByID and killAll moved to LinuxPlatform and OSXPlatform due to different implementations
 
 	tempDir {
 		^super.prTempDir("TMPDIR".getenv  ?? {"/tmp"});

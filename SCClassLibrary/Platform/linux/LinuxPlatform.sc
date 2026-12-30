@@ -54,6 +54,10 @@ LinuxPlatform : UnixPlatform {
 		cmd.unixCmd;
 	}
 
+	killAll { |cmdLineArgs, force = true|
+		"killall -% -vq %".format(force.if({"KILL"}, {"TERM"}), cmdLineArgs).unixCmd;
+	}
+
 	*getTerminalEmulatorCmd {
 		"LinuxPlatform: searching for a supported terminal emulator".postln;
 		[
