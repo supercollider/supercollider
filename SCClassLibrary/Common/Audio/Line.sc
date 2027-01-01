@@ -18,7 +18,26 @@ XLine : UGen {
 
 LinExp : PureUGen {
 	checkInputs { ^this.checkSameRateAsFirstInput }
+	*ensurePairs { |inMin, inMax, outMin, outMax|
+        var error = false;
+        case
+        {inMin.rate != \audio} {
+            if(inMax.rate == \audio) { error = true }
+        }
+        {inMax.rate != \audio} { error = true };
+
+        case
+        {outMin.rate != \audio} {
+            if(outMax.rate == \audio) { error = true }
+        }
+        {outMax.rate != \audio} { error = true };
+
+        if(error) {
+            Error("LinExp: each min/max pair must have same rate").throw
+        }
+    }
 	*ar { arg in=0.0, srclo = 0.0, srchi = 1.0, dstlo = 1.0, dsthi = 2.0;
+        this.ensurePairs(srclo, srchi, dstlo, dsthi);
 		^this.multiNew('audio', in, srclo, srchi, dstlo, dsthi)
 	}
 	*kr { arg in=0.0, srclo = 0.0, srchi = 1.0, dstlo = 1.0, dsthi = 2.0;
