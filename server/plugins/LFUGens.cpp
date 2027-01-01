@@ -19,7 +19,10 @@
 */
 
 
+#include "SC_InterfaceTable.h"
 #include "SC_PlugIn.h"
+#include "SC_Rate.h"
+#include "SC_Unit.h"
 #include "SIMD_Unit.hpp"
 #include <limits.h>
 #include <cstdio>
@@ -265,7 +268,7 @@ void InRange_Ctor(InRange* unit);
 void InRect_next(InRect* unit, int inNumSamples);
 void InRect_Ctor(InRect* unit);
 
-void LinExp_next(LinExp* unit, int inNumSamples);
+void LinExp_next_i(LinExp* unit, int inNumSamples);
 void LinExp_next_kk(LinExp* unit, int inNumSamples);
 void LinExp_next_ak(LinExp* unit, int inNumSamples);
 void LinExp_next_ka(LinExp* unit, int inNumSamples);
@@ -2200,7 +2203,7 @@ void InRect_Ctor(InRect* unit) {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
-void LinExp_next(LinExp* unit, int inNumSamples) {
+void LinExp_next_i(LinExp* unit, int inNumSamples) {
     float* out = ZOUT(0);
     float* in = ZIN(0);
     float dstlo = unit->m_dstlo;
@@ -2235,7 +2238,7 @@ static inline void LinExp_next_nova_loop(float* out, const float* in, int inNumS
     } while (--unroll);
 }
 
-FLATTEN static void LinExp_next_nova(LinExp* unit, int inNumSamples) {
+FLATTEN static void LinExp_next_nova_i(LinExp* unit, int inNumSamples) {
     float* out = OUT(0);
     float* in = IN(0);
 
@@ -2318,20 +2321,43 @@ void LinExp_next_ka(LinExp* unit, int inNumSamples) {
 
 
 static void LinExp_SetCalc(LinExp* unit) {
-    if (INRATE(1) == calc_FullRate || INRATE(2) == calc_FullRate) {
-        if (INRATE(3) == calc_FullRate || INRATE(4) == calc_FullRate) {
+    if (INRATE(1) == INRATE(2) && INRATE(1) == calc_FullRate) {
+        if (INRATE(3) == INRATE(4) && INRATE(3) == calc_FullRate) {
             SETCALC(LinExp_next_aa);
             return;
+        } else if (INRATE(3) != calc_FullRate && INRATE(4) != calc_FullRate) {
+            SETCALC(LinExp_next_ak);
+            return;
         } else {
+            Print("WARNING: LinExp: dstlo and dsthi inputs should be of same rate. "
+                  "Falling back to control rate for both\n");
             SETCALC(LinExp_next_ak);
             return;
         }
-    } else {
-        if (INRATE(3) == calc_FullRate || INRATE(4) == calc_FullRate) {
+    } else if (INRATE(1) != calc_FullRate && INRATE(2) != calc_FullRate) { // both k or i
+        if (INRATE(3) == INRATE(4) && INRATE(3) == calc_FullRate) {
             SETCALC(LinExp_next_ka);
             return;
+        } else if (INRATE(3) != calc_FullRate && INRATE(4) != calc_FullRate) {
+            // kk
+        } else {
+            Print("WARNING: LinExp: dstlo and dsthi inputs should be of same rate. "
+                  "Falling back to control rate for both\n");
+            // kk
+        }
+    } else {
+        Print("WARNING: LinExp: srclo and srchi inputs should be of same rate. "
+              "Falling back to control rate for both\n");
+        if (INRATE(3) == INRATE(4) && INRATE(3) == calc_FullRate) {
+            SETCALC(LinExp_next_ka);
+            return;
+        } else if (INRATE(3) == calc_FullRate || INRATE(4) == calc_FullRate) {
+            Print("WARNING: LinExp: dstlo and dsthi inputs should be of same rate. "
+                  "Falling back to control rate for both\n");
+            // kk
         }
     }
+
 
     bool allScalar = true;
     for (int i = 1; i < 5; i++) {
@@ -2344,13 +2370,13 @@ static void LinExp_SetCalc(LinExp* unit) {
 #ifdef NOVA_SIMD
     if ((BUFLENGTH % (2 * nova::vec<float>::size)) == 0)
         if (allScalar)
-            SETCALC(LinExp_next_nova);
+            SETCALC(LinExp_next_nova_i);
         else
             SETCALC(LinExp_next_nova_kk);
     else
 #endif
         if (allScalar)
-        SETCALC(LinExp_next);
+        SETCALC(LinExp_next_i);
     else
         SETCALC(LinExp_next_kk);
 
@@ -2368,7 +2394,7 @@ void LinExp_Ctor(LinExp* unit) {
     unit->m_dstratio = dsthi / dstlo;
     unit->m_rsrcrange = 1. / (srchi - srclo);
     unit->m_rrminuslo = unit->m_rsrcrange * -srclo;
-    LinExp_next(unit, 1);
+    LinExp_next_i(unit, 1);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////

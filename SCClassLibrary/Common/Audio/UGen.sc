@@ -219,6 +219,7 @@ UGen : AbstractFunction {
 	}
 
 	linexp { arg inMin, inMax, outMin, outMax, clip = \minmax;
+        LinExp.ensurePairs(inMin, inMax, outMin, outMax); // error if rate mismatch
 		^LinExp.multiNew(this.rate, this.prune(inMin, inMax, clip),
 						inMin, inMax, outMin, outMax)
 	}
